@@ -1,3 +1,4 @@
+using AppBureau.Music;
 using AppBureau.Pages;
 using AppBureau.Profiles;
 using AppBureau.Shell;
@@ -308,6 +309,7 @@ public sealed partial class MainWindow : Window
 
         args.Cancel = true;
         AppWindow.Hide();
+        MusicPlayer.IfCreated?.Pause(); // fermer la fenêtre = on ne veut plus de musique
         Status.Stop();
         _clock.Stop();
 

@@ -36,6 +36,33 @@ internal static class GameInstalls
     /// <summary>Exe de Wuthering Waves (Steam, Epic ou launcher Kuro), trouvé par son entrée de désinstallation.</summary>
     public static string? WuwaExe()
     {
+        var folders = UninstallFolders("Wuthering Waves");
+        folders.Add(@"C:\Wuthering Waves");
+
+        return folders
+            .SelectMany(f => new[] { Path.Combine(f, "Wuthering Waves Game", "Wuthering Waves.exe"), Path.Combine(f, "launcher.exe") })
+            .FirstOrDefault(File.Exists);
+    }
+
+    /// <summary>Exe de Zenless Zone Zero (Steam, Epic ou HoYoPlay), trouvé par son entrée de désinstallation.</summary>
+    public static string? ZzzExe()
+    {
+        var folders = UninstallFolders("Zenless Zone Zero");
+        folders.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "HoYoPlay"));
+
+        return folders
+            .SelectMany(f => new[]
+            {
+                Path.Combine(f, "games", "ZenlessZoneZero Game", "ZenlessZoneZero.exe"),
+                Path.Combine(f, "ZenlessZoneZero Game", "ZenlessZoneZero.exe"),
+                Path.Combine(f, "ZenlessZoneZero.exe"),
+            })
+            .FirstOrDefault(File.Exists);
+    }
+
+    /// <summary>Dossiers d'installation notés par les entrées de désinstallation qui portent ce nom.</summary>
+    private static List<string> UninstallFolders(string displayName)
+    {
         var folders = new List<string>();
         foreach (var root in new[] { Microsoft.Win32.Registry.LocalMachine, Microsoft.Win32.Registry.CurrentUser })
         foreach (var path in new[] { @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall" })
@@ -46,7 +73,7 @@ internal static class GameInstalls
                 foreach (var name in uninstall?.GetSubKeyNames() ?? [])
                 {
                     using var app = uninstall!.OpenSubKey(name);
-                    if (app?.GetValue("DisplayName") is "Wuthering Waves" && app.GetValue("InstallLocation") is string folder)
+                    if (app?.GetValue("DisplayName") as string == displayName && app.GetValue("InstallLocation") is string folder)
                         folders.Add(folder);
                 }
             }
@@ -54,11 +81,7 @@ internal static class GameInstalls
             {
             }
         }
-        folders.Add(@"C:\Wuthering Waves");
-
-        return folders
-            .SelectMany(f => new[] { Path.Combine(f, "Wuthering Waves Game", "Wuthering Waves.exe"), Path.Combine(f, "launcher.exe") })
-            .FirstOrDefault(File.Exists);
+        return folders;
     }
 
     public static string? ValorantExe()

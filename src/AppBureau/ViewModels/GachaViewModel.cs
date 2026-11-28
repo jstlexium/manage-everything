@@ -5,22 +5,23 @@ using Microsoft.UI.Xaml.Media;
 
 namespace AppBureau.ViewModels;
 
-/// <summary>Vignette d'une bannière Wuthering Waves (en cours ou à venir), avec son compte à rebours.</summary>
-public sealed class WuwaBannerItem(WuwaBanner banner) : ObservableObject
+/// <summary>Vignette d'une bannière (en cours ou à venir), avec son compte à rebours.</summary>
+public sealed class GachaBannerItem(GachaBanner banner, GachaGame game) : ObservableObject
 {
     private ImageSource? _image;
     private string _countdown = "";
 
-    public WuwaBanner Banner { get; } = banner;
-    public string Featured => WuwaNames.Show(Banner.Featured);
-    public string Title => WuwaNames.Show(Banner.Title);
+    public GachaBanner Banner { get; } = banner;
+    public GachaGame Game { get; } = game;
+    public string Featured => string.Join(", ", Banner.Featured.Select(Game.Show));
+    public string Title => Game.Show(Banner.Title);
     public override string ToString() => $"{Featured} · {Title}";
     public ImageSource? Image => _image ??= GameFormat.Image(Banner.ImageUrl, 640);
 
-    public string KindText => Banner.IsWeapon ? Loc.T("Arme") : Loc.T("Personnage");
+    public string KindText => Loc.T(Banner.IsWeapon ? Game.WeaponKind : Game.CharacterKind);
 
-    /// <summary>« 4★ : Aalto, Youhu, Yangyang ».</summary>
-    public string FourStarText => Banner.FourStars.Count > 0 ? Loc.F("4★ : {0}", string.Join(", ", Banner.FourStars.Select(WuwaNames.Show))) : "";
+    /// <summary>« 4★ : Aalto, Youhu, Yangyang », « A : Piper Wheel, Seth Lowell ».</summary>
+    public string FourStarText => Banner.FourStars.Count > 0 ? Loc.F("{0} : {1}", Game.LowRank, string.Join(", ", Banner.FourStars.Select(Game.Show))) : "";
 
     /// <summary>« du 12 nov. au 3 déc. », en heure locale.</summary>
     public string DatesText => Loc.F("du {0} au {1}", Day(Banner.Start), Day(Banner.End));
@@ -43,13 +44,13 @@ public sealed class WuwaBannerItem(WuwaBanner banner) : ObservableObject
 }
 
 /// <summary>
-/// Wuthering Waves : version en cours, bannières en cours et à venir (wiki communautaire, relu toutes les heures).
+/// Jeu gacha (Wuthering Waves, ZZZ) : version en cours, bannières en cours et à venir (wiki communautaire, relu toutes les heures).
 /// </summary>
-public sealed class WuwaViewModel : ObservableObject, IDisposable
+public sealed class GachaViewModel : ObservableObject, IDisposable
 {
     private readonly DispatcherQueueTimer _timer;
     private CancellationTokenSource? _cts;
-    private WuwaSchedule? _schedule;
+    private GachaSchedule? _schedule;
     private bool _started;
     private bool _isLoading;
     private string _message = "";
@@ -57,15 +58,20 @@ public sealed class WuwaViewModel : ObservableObject, IDisposable
     private string _versionEndsIn = "";
     private ImageSource? _versionImage;
 
-    public WuwaViewModel()
+    public GachaViewModel(GachaGame game)
     {
+        Game = game;
         _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _timer.Interval = TimeSpan.FromSeconds(1);
         _timer.Tick += (_, _) => Tick();
     }
 
-    public ObservableCollection<WuwaBannerItem> Current { get; } = [];
-    public ObservableCollection<WuwaBannerItem> Upcoming { get; } = [];
+    public GachaGame Game { get; }
+    public string NotAnnouncedText => Loc.T(Game.NotAnnounced);
+    public string SourceText => Loc.T(Game.Source);
+
+    public ObservableCollection<GachaBannerItem> Current { get; } = [];
+    public ObservableCollection<GachaBannerItem> Upcoming { get; } = [];
 
     public bool HasSchedule => _schedule is not null;
     public bool HasNoSchedule => _schedule is null;
@@ -109,7 +115,7 @@ public sealed class WuwaViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string VersionTitle => _schedule?.Version?.Title is { } title ? WuwaNames.Show(title) : "";
+    public string VersionTitle => _schedule?.Version?.Title is { } title ? Game.Show(title) : "";
 
     /// <summary>« Fin de la version dans 22 j 10 h 03 min ».</summary>
     public string VersionEndsIn
@@ -136,7 +142,7 @@ public sealed class WuwaViewModel : ObservableObject, IDisposable
         if (_started)
             return;
         _started = true;
-        if (WuwaBannerService.LoadCached() is { } cached)
+        if (Game.LoadCached() is { } cached)
             Show(cached);
         _timer.Start();
         // Le wiki change peu : on ne relit que si le cache a plus d'une heure.
@@ -153,7 +159,7 @@ public sealed class WuwaViewModel : ObservableObject, IDisposable
         IsLoading = true;
         try
         {
-            var schedule = await WuwaBannerService.FetchAsync(cts.Token);
+            var schedule = await Game.FetchAsync(cts.Token);
             if (cts.IsCancellationRequested)
                 return;
             Message = schedule.Banners.Count == 0 ? Loc.T("Aucune bannière trouvée sur le wiki pour l'instant.") : "";
@@ -175,14 +181,14 @@ public sealed class WuwaViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void Show(WuwaSchedule schedule)
+    private void Show(GachaSchedule schedule)
     {
         _schedule = schedule;
         var now = DateTimeOffset.UtcNow;
         Current.Clear();
         Upcoming.Clear();
         foreach (var banner in schedule.Banners.Where(b => b.End > now))
-            (banner.Start <= now ? Current : Upcoming).Add(new WuwaBannerItem(banner));
+            (banner.Start <= now ? Current : Upcoming).Add(new GachaBannerItem(banner, Game));
         VersionImage = GameFormat.Image(schedule.Version?.ImageUrl, 1200);
         foreach (var name in new[] { nameof(HasSchedule), nameof(HasNoSchedule), nameof(HasUpcoming), nameof(HasNoUpcoming),
                      nameof(VersionText), nameof(VersionTitle), nameof(NextVersionText), nameof(FetchedText) })
@@ -191,7 +197,7 @@ public sealed class WuwaViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Phase de la version : rang de la date de début des bannières en cours parmi celles de la version.</summary>
-    private int Phase(WuwaVersion version)
+    private int Phase(GachaVersion version)
     {
         var now = DateTimeOffset.UtcNow;
         var starts = _schedule!.Banners.Where(b => b.Version == version.Number).Select(b => b.Start.Date).Distinct().Order().ToList();

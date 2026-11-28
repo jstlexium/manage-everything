@@ -16,6 +16,9 @@ $setup = Join-Path $PSScriptRoot 'dist\ManageEverything-Setup.exe'
 $version = "$((Get-Item $setup).VersionInfo.FileVersion)".Trim()  # Inno complète la version avec des espaces
 if (-not $version) { throw 'Version du setup introuvable.' }
 
+# git écrit ses avertissements (LF/CRLF…) sur stderr, que PowerShell 5.1 prend pour des erreurs : les échecs sont vus par $LASTEXITCODE.
+$ErrorActionPreference = 'Continue'
+
 git add -A
 git diff --cached --quiet
 if ($LASTEXITCODE -ne 0) {

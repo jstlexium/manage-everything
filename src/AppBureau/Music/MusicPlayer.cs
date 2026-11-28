@@ -30,8 +30,8 @@ public sealed class DownloadItem(MusicTrack track) : ObservableObject
 }
 
 /// <summary>
-/// Le lecteur intégré, unique pour toute l'app : il continue de jouer quand on change de page ou que la
-/// fenêtre est rangée dans la zone de notification. Titres YouTube Music lus en direct (flux donné par
+/// Le lecteur intégré, unique pour toute l'app : il continue de jouer quand on change de page ; la croix
+/// de la fenêtre le met en pause. Titres YouTube Music lus en direct (flux donné par
 /// yt-dlp) ou depuis le cache quand ils ont été préchargés ; fichiers téléchargés lus tels quels.
 /// Les touches multimédia et l'encart média de Windows passent par les contrôles système du MediaPlayer.
 /// </summary>

@@ -49,7 +49,6 @@ internal static class GameStrings
         ["Vidéo YouTube"] = "YouTube video",
         // Wuthering Waves
         ["Personnage"] = "Resonator",
-        ["4★ : {0}"] = "4★: {0}",
         ["du {0} au {1}"] = "{0} to {1}",
         ["Fin dans {0}"] = "Ends in {0}",
         ["Dans {0}"] = "In {0}",
@@ -70,6 +69,10 @@ internal static class GameStrings
         ["Pas encore annoncées : les bannières suivantes apparaissent ici dès que Kuro Games les dévoile (souvent au livestream de la version)."] = "Not announced yet: the next banners show up here as soon as Kuro Games reveals them (usually at the version livestream).",
         ["Bannières lues sur le wiki communautaire de Wuthering Waves (Fandom), relu toutes les heures ; heures du serveur Europe. Clique sur une bannière pour la présentation vidéo de ses vedettes."] = "Banners read from the Wuthering Waves community wiki (Fandom), checked every hour; Europe server times. Click a banner for its featured characters' showcase videos.",
         ["Bannières en cours, à venir et version du jeu"] = "Current and upcoming banners, game version",
+        // Zenless Zone Zero
+        ["Présentations : vidéos YouTube (celles de HoYoverse quand elles existent). Bannières : wiki Zenless Zone Zero (Fandom)."] = "Showcases: YouTube videos (HoYoverse's own when they exist). Banners: Zenless Zone Zero wiki (Fandom).",
+        ["Pas encore annoncées : les bannières suivantes apparaissent ici dès que HoYoverse les dévoile (souvent au programme spécial de la version)."] = "Not announced yet: the next banners show up here as soon as HoYoverse reveals them (usually at the version Special Program).",
+        ["Bannières lues sur le wiki communautaire de Zenless Zone Zero (Fandom), relu toutes les heures ; heures du serveur Europe. Clique sur une bannière pour la présentation vidéo de ses vedettes."] = "Banners read from the Zenless Zone Zero community wiki (Fandom), checked every hour; Europe server times. Click a banner for its featured agents' showcase videos.",
         // Casier Valorant (catégories du jeu)
         ["ARMES DE POING"] = "SIDEARMS",
         ["PISTOLETS-MITRAILLEURS"] = "SMGS",
@@ -201,7 +204,7 @@ internal static class GameStrings
         ["CONTENU"] = "CONTENTS",
         ["Jeux"] = "Games",
         ["Boutiques et infos du jour de tes jeux, mises à jour toutes seules"] = "Today's shops and info for your games, updated automatically",
-        ["Boutiques Fortnite et Valorant, bannières Wuthering Waves"] = "Fortnite and Valorant shops, Wuthering Waves banners",
+        ["Boutiques Fortnite et Valorant, bannières Wuthering Waves et Zenless Zone Zero"] = "Fortnite and Valorant shops, Wuthering Waves and Zenless Zone Zero banners",
         ["Boutique Fortnite"] = "Fortnite shop",
         ["Toute la boutique du jour, mise à jour à minuit UTC"] = "Today's whole shop, updated at midnight UTC",
         ["Boutique Valorant"] = "Valorant store",

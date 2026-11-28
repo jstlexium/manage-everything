@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using AppBureau.Apps;
 using AppBureau.Games;
 using AppBureau.ViewModels;
@@ -12,7 +13,7 @@ namespace AppBureau.Pages;
 /// Page Jeux : liste des jeux à gauche (comme le mélangeur), contenu du jeu choisi à droite.
 /// Fortnite : boutique du jour (clic = fiche avec vidéo) et Sauver le monde. Valorant : boutique personnelle.
 /// </summary>
-public sealed partial class GamesPage : Page
+public sealed partial class GamesPage : Page, INotifyPropertyChanged
 {
     // Jeu affiché en dernier (retrouvé en revenant sur la page, ou après un changement de langue).
     private static string _lastGame = "fortnite";
@@ -20,6 +21,7 @@ public sealed partial class GamesPage : Page
     private readonly GameEntry _fortniteEntry = new("fortnite", "Fortnite", "");
     private readonly GameEntry _valorantEntry = new("valorant", "Valorant", "");
     private readonly GameEntry _wuwaEntry = new("wuwa", "Wuthering Waves", "");
+    private readonly GameEntry _zzzEntry = new("zzz", "Zenless Zone Zero", "");
     private object? _detail;
     private CancellationTokenSource? _previewCts;
     private static readonly Microsoft.UI.Xaml.Media.Imaging.BitmapImage VpIcon =
@@ -32,8 +34,9 @@ public sealed partial class GamesPage : Page
         FortniteTracker = new FortniteTrackerViewModel();
         Valorant = new ValorantViewModel();
         Locker = new ValorantLockerViewModel();
-        Wuwa = new WuwaViewModel();
-        Games = [_fortniteEntry, _valorantEntry, _wuwaEntry];
+        Wuwa = new GachaViewModel(GachaGame.Wuwa);
+        Zzz = new GachaViewModel(GachaGame.Zzz);
+        Games = [_fortniteEntry, _valorantEntry, _wuwaEntry, _zzzEntry];
         InitializeComponent();
 
         AccountPicker.ViewModel = Valorant;
@@ -43,11 +46,12 @@ public sealed partial class GamesPage : Page
             if (e.PropertyName == nameof(FortniteViewModel.Summary))
                 _fortniteEntry.Subtitle = Fortnite.Summary;
         };
-        Wuwa.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(WuwaViewModel.Summary))
-                _wuwaEntry.Subtitle = Wuwa.Summary;
-        };
+        foreach (var (gacha, entry) in new[] { (Wuwa, _wuwaEntry), (Zzz, _zzzEntry) })
+            gacha.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(GachaViewModel.Summary))
+                    entry.Subtitle = gacha.Summary;
+            };
         Valorant.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ValorantViewModel.Summary))
@@ -71,6 +75,7 @@ public sealed partial class GamesPage : Page
             Valorant.Dispose();
             Locker.Dispose();
             Wuwa.Dispose();
+            Zzz.Dispose();
             CareerView.Career.Cancel();
             VideoView.Close();
         };
@@ -81,7 +86,13 @@ public sealed partial class GamesPage : Page
 
     public FortniteTrackerViewModel FortniteTracker { get; }
     public ValorantLockerViewModel Locker { get; }
-    public WuwaViewModel Wuwa { get; }
+    public GachaViewModel Wuwa { get; }
+    public GachaViewModel Zzz { get; }
+
+    /// <summary>Jeu gacha montré dans le panneau commun (Wuthering Waves ou ZZZ).</summary>
+    public GachaViewModel Gacha => _lastGame == "zzz" ? Zzz : Wuwa;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
     public ObservableCollection<GameEntry> Games { get; }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -92,6 +103,7 @@ public sealed partial class GamesPage : Page
         Fortnite.Start();
         Valorant.Start();
         Wuwa.Start();
+        Zzz.Start();
 
         if (GameInstalls.FortniteExe() is { } fortnite)
             _fortniteEntry.Icon = await IconLoader.LoadAsync(fortnite);
@@ -99,6 +111,8 @@ public sealed partial class GamesPage : Page
             _valorantEntry.Icon = await IconLoader.LoadAsync(valorant);
         if (GameInstalls.WuwaExe() is { } wuwa)
             _wuwaEntry.Icon = await IconLoader.LoadAsync(wuwa);
+        if (GameInstalls.ZzzExe() is { } zzz)
+            _zzzEntry.Icon = await IconLoader.LoadAsync(zzz);
     }
 
     // ======================= Jeux =======================
@@ -116,14 +130,15 @@ public sealed partial class GamesPage : Page
         _lastGame = game.Key;
         FortnitePanel.Visibility = game == _fortniteEntry ? Visibility.Visible : Visibility.Collapsed;
         ValorantPanel.Visibility = game == _valorantEntry ? Visibility.Visible : Visibility.Collapsed;
-        WuwaPanel.Visibility = game == _wuwaEntry ? Visibility.Visible : Visibility.Collapsed;
+        GachaPanel.Visibility = game == _wuwaEntry || game == _zzzEntry ? Visibility.Visible : Visibility.Collapsed;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Gacha)));
         FortniteVbucks.Visibility = FortnitePanel.Visibility;
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e)
     {
-        if (_lastGame == "wuwa")
-            Wuwa.Refresh();
+        if (_lastGame is "wuwa" or "zzz")
+            Gacha.Refresh();
         else if (_lastGame == "valorant" && _valorantTab == "locker")
             Locker.Refresh();
         else if (_lastGame == "valorant" && _valorantTab == "career")
@@ -334,29 +349,30 @@ public sealed partial class GamesPage : Page
                 "", null, item.Image, item.Glow);
     }
 
-    // ---- Fiche Wuthering Waves : présentation du personnage (ou de l'arme) en vedette, puis des 4★ ----
+    // ---- Fiche Wuthering Waves ou ZZZ : présentation des vedettes (personnage ou arme), du plus haut rang au plus bas ----
 
-    private void WuwaBanner_Click(object sender, RoutedEventArgs e)
+    private void GachaBanner_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.Tag is WuwaBannerItem item)
-            OpenWuwa(item);
+        if ((sender as FrameworkElement)?.Tag is GachaBannerItem item)
+            OpenGacha(item);
     }
 
-    private async void OpenWuwa(WuwaBannerItem item)
+    private async void OpenGacha(GachaBannerItem item)
     {
         _detail = item;
         _previewCts?.Cancel();
         var cts = _previewCts = new CancellationTokenSource();
         var banner = item.Banner;
+        var game = item.Game;
 
         DetailName.Text = item.Featured;
-        DetailType.Text = $"{item.KindText} 5★ · {item.Title}";
+        DetailType.Text = $"{item.KindText} {game.TopRank} · {item.Title}";
         DetailPrice.Text = "";
         DetailVbuck.Source = null;
         DetailRegularPrice.Visibility = Visibility.Collapsed;
         SetText(DetailDescription, Loc.F("Version {0} · {1}", banner.Version, item.DatesText));
         SetText(DetailSet, item.FourStarText);
-        SetText(DetailIntro, Loc.T("Présentations : vidéos YouTube (celles de Kuro Games quand elles existent). Bannières : wiki Wuthering Waves (Fandom)."));
+        SetText(DetailIntro, Loc.T(game.Credits));
         MediaArea.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black);
         YouTubeLink.Visibility = Visibility.Collapsed;
 
@@ -375,16 +391,15 @@ public sealed partial class GamesPage : Page
         try
         {
             // Une recherche par vedette, en parallèle (gardées en mémoire : rouvrir la fiche est immédiat).
-            var names = banner.FourStars.Prepend(banner.Featured).ToList();
-            var icons = banner.FourStarIcons.Prepend(banner.FeaturedIcon).ToList();
+            var names = banner.Featured.Concat(banner.FourStars).ToList();
+            var icons = banner.FeaturedIcons.Concat(banner.FourStarIcons).ToList();
             var videos = await Task.WhenAll(names.Select(n => YouTubeSearch.FirstVideoAsync(
-                banner.IsWeapon ? $"Wuthering Waves {n} weapon showcase" : $"Wuthering Waves Resonator Showcase {n}",
-                "Wuthering Waves", cts.Token)));
+                game.ShowcaseQuery(n, banner.IsWeapon), game.Name, cts.Token)));
             if (cts.IsCancellationRequested)
                 return;
             // Recherche YouTube avec le nom anglais (celui des vidéos), affichage dans la langue de l'app.
-            var rows = names.Select((n, i) => new ValorantVariantItem(WuwaNames.Show(n),
-                (i == 0 ? "5★" : "4★") + (videos[i] is null ? "" : " · " + Loc.T("Vidéo YouTube")),
+            var rows = names.Select((n, i) => new ValorantVariantItem(game.Show(n),
+                (i < banner.Featured.Count ? game.TopRank : game.LowRank) + (videos[i] is null ? "" : " · " + Loc.T("Vidéo YouTube")),
                 icons.ElementAtOrDefault(i), null, null, null, videos[i])).ToList();
             VariantList.ItemsSource = rows;
             if (rows.FirstOrDefault(r => r.HasVideo) is { } first)

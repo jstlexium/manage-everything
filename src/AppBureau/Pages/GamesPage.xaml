@@ -181,9 +181,9 @@
             </StackPanel>
         </DataTemplate>
 
-        <!-- Bannière Wuthering Waves : affiche officielle, vedette 5★, compte à rebours (clic = présentation vidéo). -->
-        <DataTemplate x:Key="WuwaBannerTemplate" x:DataType="vm:WuwaBannerItem">
-            <Button Click="WuwaBanner_Click" Tag="{x:Bind}" Padding="0" CornerRadius="10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+        <!-- Bannière Wuthering Waves ou ZZZ : affiche officielle, vedette 5★ / S, compte à rebours (clic = présentation vidéo). -->
+        <DataTemplate x:Key="GachaBannerTemplate" x:DataType="vm:GachaBannerItem">
+            <Button Click="GachaBanner_Click" Tag="{x:Bind}" Padding="0" CornerRadius="10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                     Background="{ThemeResource AppCardBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
                     AutomationProperties.Name="{x:Bind ToString()}" ToolTipService.ToolTip="{x:Bind ToString()}">
@@ -1014,27 +1014,27 @@
                     </Grid>
                 </Grid>
             </Border>
-            <!-- ===================== Wuthering Waves ===================== -->
-            <Border x:Name="WuwaPanel" Grid.Column="1" Style="{StaticResource AppPanelStyle}" Visibility="Collapsed">
+            <!-- ===================== Wuthering Waves, Zenless Zone Zero ===================== -->
+            <Border x:Name="GachaPanel" Grid.Column="1" Style="{StaticResource AppPanelStyle}" Visibility="Collapsed">
                 <Grid>
                     <!-- Pas encore de bannières (premier lancement hors ligne) -->
                     <StackPanel Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520"
-                                Visibility="{x:Bind Wuwa.HasNoSchedule, Mode=OneWay}">
-                        <ProgressRing IsActive="{x:Bind Wuwa.IsLoading, Mode=OneWay}" Visibility="{x:Bind Wuwa.IsLoading, Mode=OneWay}" />
-                        <TextBlock Text="{x:Bind Wuwa.Message, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center"
-                                   Foreground="{ThemeResource AppWarningBrush}" Visibility="{x:Bind Wuwa.HasMessage, Mode=OneWay}" />
+                                Visibility="{x:Bind Gacha.HasNoSchedule, Mode=OneWay}">
+                        <ProgressRing IsActive="{x:Bind Gacha.IsLoading, Mode=OneWay}" Visibility="{x:Bind Gacha.IsLoading, Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind Gacha.Message, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center"
+                                   Foreground="{ThemeResource AppWarningBrush}" Visibility="{x:Bind Gacha.HasMessage, Mode=OneWay}" />
                         <Button Style="{StaticResource AppToolbarButtonStyle}" HorizontalAlignment="Center" l:Tr.Content="Réessayer"
-                                Click="{x:Bind Wuwa.Refresh}" Visibility="{x:Bind Wuwa.HasMessage, Mode=OneWay}" />
+                                Click="Refresh_Click" Visibility="{x:Bind Gacha.HasMessage, Mode=OneWay}" />
                     </StackPanel>
 
-                    <ScrollViewer Visibility="{x:Bind Wuwa.HasSchedule, Mode=OneWay}">
+                    <ScrollViewer Visibility="{x:Bind Gacha.HasSchedule, Mode=OneWay}">
                         <StackPanel Padding="18,16,18,18" Spacing="12">
-                            <InfoBar IsOpen="{x:Bind Wuwa.HasMessage, Mode=OneWay}" IsClosable="False" Severity="Warning"
-                                     Message="{x:Bind Wuwa.Message, Mode=OneWay}" />
+                            <InfoBar IsOpen="{x:Bind Gacha.HasMessage, Mode=OneWay}" IsClosable="False" Severity="Warning"
+                                     Message="{x:Bind Gacha.Message, Mode=OneWay}" />
 
                             <!-- Version en cours : numéro, phase, titre, fin de la version -->
                             <Grid Height="132" CornerRadius="10" Background="#1FE8C77A" BorderBrush="#99E8C77A" BorderThickness="1">
-                                <Image Source="{x:Bind Wuwa.VersionImage, Mode=OneWay}" Stretch="UniformToFill" VerticalAlignment="Center" />
+                                <Image Source="{x:Bind Gacha.VersionImage, Mode=OneWay}" Stretch="UniformToFill" VerticalAlignment="Center" />
                                 <Border Padding="18,12">
                                     <Border.Background>
                                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
@@ -1043,38 +1043,38 @@
                                         </LinearGradientBrush>
                                     </Border.Background>
                                     <StackPanel VerticalAlignment="Center" Spacing="2">
-                                        <TextBlock Text="{x:Bind Wuwa.VersionText, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" CharacterSpacing="60"
+                                        <TextBlock Text="{x:Bind Gacha.VersionText, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" CharacterSpacing="60"
                                                    Foreground="#E8C77A" />
-                                        <TextBlock Text="{x:Bind Wuwa.VersionTitle, Mode=OneWay}" FontSize="22" FontWeight="Bold" Foreground="White" />
-                                        <TextBlock Text="{x:Bind Wuwa.VersionEndsIn, Mode=OneWay}" FontSize="13" Foreground="#E6FFFFFF" />
-                                        <TextBlock Text="{x:Bind Wuwa.NextVersionText, Mode=OneWay}" FontSize="12" Foreground="#B3FFFFFF" />
+                                        <TextBlock Text="{x:Bind Gacha.VersionTitle, Mode=OneWay}" FontSize="22" FontWeight="Bold" Foreground="White" />
+                                        <TextBlock Text="{x:Bind Gacha.VersionEndsIn, Mode=OneWay}" FontSize="13" Foreground="#E6FFFFFF" />
+                                        <TextBlock Text="{x:Bind Gacha.NextVersionText, Mode=OneWay}" FontSize="12" Foreground="#B3FFFFFF" />
                                     </StackPanel>
                                 </Border>
                                 <ProgressRing Width="16" Height="16" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                              IsActive="{x:Bind Wuwa.IsLoading, Mode=OneWay}" Visibility="{x:Bind Wuwa.IsLoading, Mode=OneWay}" />
+                                              IsActive="{x:Bind Gacha.IsLoading, Mode=OneWay}" Visibility="{x:Bind Gacha.IsLoading, Mode=OneWay}" />
                             </Grid>
 
                             <TextBlock l:Tr.Text="BANNIÈRES EN COURS" Style="{StaticResource GameSectionTitleStyle}" Margin="0,6,0,0" />
-                            <ItemsRepeater ItemsSource="{x:Bind Wuwa.Current}" ItemTemplate="{StaticResource WuwaBannerTemplate}">
+                            <ItemsRepeater ItemsSource="{x:Bind Gacha.Current, Mode=OneWay}" ItemTemplate="{StaticResource GachaBannerTemplate}">
                                 <ItemsRepeater.Layout>
                                     <UniformGridLayout MinItemWidth="320" MinItemHeight="236" MinColumnSpacing="12" MinRowSpacing="12" ItemsStretch="Fill" />
                                 </ItemsRepeater.Layout>
                             </ItemsRepeater>
 
                             <TextBlock l:Tr.Text="À VENIR" Style="{StaticResource GameSectionTitleStyle}" Margin="0,10,0,0" />
-                            <ItemsRepeater ItemsSource="{x:Bind Wuwa.Upcoming}" ItemTemplate="{StaticResource WuwaBannerTemplate}"
-                                           Visibility="{x:Bind Wuwa.HasUpcoming, Mode=OneWay}">
+                            <ItemsRepeater ItemsSource="{x:Bind Gacha.Upcoming, Mode=OneWay}" ItemTemplate="{StaticResource GachaBannerTemplate}"
+                                           Visibility="{x:Bind Gacha.HasUpcoming, Mode=OneWay}">
                                 <ItemsRepeater.Layout>
                                     <UniformGridLayout MinItemWidth="320" MinItemHeight="236" MinColumnSpacing="12" MinRowSpacing="12" ItemsStretch="Fill" />
                                 </ItemsRepeater.Layout>
                             </ItemsRepeater>
-                            <TextBlock Style="{StaticResource AppCaptionStyle}" Visibility="{x:Bind Wuwa.HasNoUpcoming, Mode=OneWay}"
-                                       l:Tr.Text="Pas encore annoncées : les bannières suivantes apparaissent ici dès que Kuro Games les dévoile (souvent au livestream de la version)." />
+                            <TextBlock Style="{StaticResource AppCaptionStyle}" Visibility="{x:Bind Gacha.HasNoUpcoming, Mode=OneWay}"
+                                       Text="{x:Bind Gacha.NotAnnouncedText, Mode=OneWay}" />
 
                             <TextBlock Style="{StaticResource AppCaptionStyle}" Margin="0,8,0,0">
-                                <Run l:Tr.Text="Bannières lues sur le wiki communautaire de Wuthering Waves (Fandom), relu toutes les heures ; heures du serveur Europe. Clique sur une bannière pour la présentation vidéo de ses vedettes." />
+                                <Run Text="{x:Bind Gacha.SourceText, Mode=OneWay}" />
                                 <Run Text="  " />
-                                <Run Text="{x:Bind Wuwa.FetchedText, Mode=OneWay}" />
+                                <Run Text="{x:Bind Gacha.FetchedText, Mode=OneWay}" />
                             </TextBlock>
                         </StackPanel>
                     </ScrollViewer>

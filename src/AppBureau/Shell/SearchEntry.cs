@@ -71,11 +71,12 @@ public sealed record SearchEntry(
         new("Programmes au démarrage", "Activer ou désactiver le lancement à l'ouverture de session", "Applications", "", "Apps", Keywords: "startup démarrage automatique"),
         new("Applications de démarrage de Windows", "Ouvre les Paramètres Windows", "Windows", "", SettingsUri: "ms-settings:startupapps", Keywords: "startup démarrage"),
 
-        new("Jeux", "Boutiques Fortnite et Valorant, bannières Wuthering Waves", "Page", "", "Games", Keywords: "jeux games boutique shop"),
+        new("Jeux", "Boutiques Fortnite et Valorant, bannières Wuthering Waves et Zenless Zone Zero", "Page", "", "Games", Keywords: "jeux games boutique shop"),
         new("Boutique Fortnite", "Toute la boutique du jour, mise à jour à minuit UTC", "Jeux", "", "Games", Keywords: "fortnite shop skins vbucks v-bucks"),
         new("Boutique Valorant", "Tes 4 skins du jour, packs et marché nocturne", "Jeux", "", "Games", Keywords: "valorant riot shop skins vp marché nocturne night market"),
         new("Sauver le monde", "Missions V-Bucks de Fortnite", "Jeux", "", "Games", Keywords: "fortnite stw save the world vbucks missions"),
         new("Wuthering Waves", "Bannières en cours, à venir et version du jeu", "Jeux", "", "Games", Keywords: "wuwa gacha bannière banner convene invocation"),
+        new("Zenless Zone Zero", "Bannières en cours, à venir et version du jeu", "Jeux", "", "Games", Keywords: "zzz gacha bannière banner signal search recherche agent w-engine"),
 
         new("Musique", "Spotify, ou le lecteur intégré YouTube Music", "Page", "", "Music", Keywords: "music spotify youtube lecteur écouter chanson titre playlist"),
         new("Lecteur intégré", "YouTube Music en direct, radio, préchargement", "Musique", "", "Music", Keywords: "youtube music yt-dlp radio file d'attente"),
