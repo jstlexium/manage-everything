@@ -28,6 +28,9 @@ public sealed class MusicSettings
     /// <summary>Compléter les infos (pochette HD, album, année) avec Spotify quand il est connecté.</summary>
     public bool SpotifyMetadata { get; set; } = true;
 
+    /// <summary>Playlists Spotify ajoutées par lien (identifiants), affichées en tête de la bibliothèque.</summary>
+    public List<string> ImportedPlaylists { get; set; } = [];
+
     public double Volume { get; set; } = 0.8;
 
     /// <summary>Le conseil « télécharge tes titres » a été fermé (« Compris »).</summary>

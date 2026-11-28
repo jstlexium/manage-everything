@@ -520,7 +520,7 @@
                     </Grid>
                 </Border>
 
-                <AutoSuggestBox Grid.Row="1" Grid.Column="1" l:Tr.Placeholder="Rechercher sur Spotify…" QueryIcon="Find"
+                <AutoSuggestBox Grid.Row="1" Grid.Column="1" l:Tr.Placeholder="Rechercher, ou coller un lien de playlist Spotify…" QueryIcon="Find"
                                 Text="{x:Bind ViewModel.Spotify.SpotifyQuery, Mode=TwoWay}" QuerySubmitted="SpotifySearch_QuerySubmitted" />
 
                 <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource AppPanelStyle}">

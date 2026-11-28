@@ -157,8 +157,11 @@ public sealed class SpotifyViewModel : ObservableObject, IDisposable
             }
             if (Playlists.Count == 0)
             {
+                foreach (var id in MusicSettings.Current.ImportedPlaylists.ToList())
+                    Playlists.Add(await SpotifyClient.GetPlaylistAsync(id, CancellationToken.None));
                 foreach (var p in await SpotifyClient.GetPlaylistsAsync(CancellationToken.None))
-                    Playlists.Add(p);
+                    if (!Playlists.Any(x => x.Id == p.Id))
+                        Playlists.Add(p);
                 if (SpotifyTracks.Count == 0)
                     await ShowLikedAsync();
             }
@@ -173,13 +176,51 @@ public sealed class SpotifyViewModel : ObservableObject, IDisposable
         () => SpotifyClient.GetLikedAsync(CancellationToken.None));
 
     public async Task ShowPlaylistAsync(SpotifyPlaylist playlist) => await LoadListAsync(playlist.Name, playlist.Uri,
-        () => SpotifyClient.GetPlaylistTracksAsync(playlist, CancellationToken.None), playlist.Owner);
+        async () =>
+        {
+            try
+            {
+                return await SpotifyClient.GetPlaylistTracksAsync(playlist, CancellationToken.None);
+            }
+            catch (SpotifyException ex) when (ex.Status is 403 or 404)
+            {
+                return []; // playlist d'un autre : contenu refusé, « Tout lire » (Premium) marche quand même
+            }
+        }, playlist.Owner);
+
+    /// <summary>Ajoute une playlist à partir de son lien Spotify (gardée entre les sessions) et l'ouvre.</summary>
+    private async Task ImportPlaylistAsync(string id)
+    {
+        SpotifyQuery = "";
+        var playlist = Playlists.FirstOrDefault(p => p.Id == id);
+        if (playlist is null)
+        {
+            try
+            {
+                playlist = await SpotifyClient.GetPlaylistAsync(id, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                SpotifyMessage = ex.Message;
+                return;
+            }
+            Playlists.Insert(0, playlist);
+            MusicSettings.Current.ImportedPlaylists.Add(id);
+            MusicSettings.Current.Save();
+        }
+        await ShowPlaylistAsync(playlist);
+    }
 
     public async void SearchSpotify()
     {
         var q = SpotifyQuery.Trim();
         if (q.Length == 0)
             return;
+        if (SpotifyClient.ParsePlaylistLink(q) is { } playlistId)
+        {
+            await ImportPlaylistAsync(playlistId);
+            return;
+        }
         _spotifySearchCts?.Cancel();
         _spotifySearchCts = new CancellationTokenSource();
         var token = _spotifySearchCts.Token;

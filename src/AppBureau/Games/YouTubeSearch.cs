@@ -64,6 +64,10 @@ internal static class YouTubeSearch
         return found;
     }
 
+    /// <summary>Miniature 16:9 (320×180, toujours présente) de la première vidéo trouvée ; null si rien.</summary>
+    public static async Task<string?> ThumbnailAsync(string query, string? preferChannel, CancellationToken ct) =>
+        await FirstVideoAsync(query, preferChannel, ct) is { } id ? $"https://i.ytimg.com/vi/{id}/mqdefault.jpg" : null;
+
     /// <summary>Les « videoRenderer » dans l'ordre des résultats (la réponse est profondément imbriquée).</summary>
     private static void Collect(JsonElement e, List<(string, string)> videos)
     {

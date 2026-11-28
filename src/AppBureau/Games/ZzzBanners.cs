@@ -75,6 +75,12 @@ public static class ZzzBannerService
             .OrderBy(b => b.Start).ThenBy(b => b.IsWeapon).ThenBy(b => b.Page)
             .ToList();
 
+        // Pas encore d'image sur le wiki (W-Engine nouveau) : miniature de sa vidéo de présentation.
+        for (var i = 0; i < banners.Count; i++)
+            if (banners[i].ImageUrl is null && await YouTubeSearch.ThumbnailAsync(
+                    GachaGame.Zzz.ShowcaseQuery(banners[i].Featured[0], banners[i].IsWeapon), GachaGame.Zzz.Name, ct) is { } thumb)
+                banners[i] = banners[i] with { ImageUrl = thumb };
+
         var schedule = new GachaSchedule(now, version is null ? null : version with { ImageUrl = Url(versionImage) }, banners);
         GameHttp.WriteCache(CacheName, JsonSerializer.Serialize(schedule));
         return schedule;

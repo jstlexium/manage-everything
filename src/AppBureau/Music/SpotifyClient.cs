@@ -434,6 +434,29 @@ public static class SpotifyClient
         return result;
     }
 
+    /// <summary>Identifiant d'une playlist dans un lien (open.spotify.com/…/playlist/ID?si=… ou spotify:playlist:ID), sinon null.</summary>
+    public static string? ParsePlaylistLink(string text) =>
+        System.Text.RegularExpressions.Regex.Match(text, @"playlist[/:]([A-Za-z0-9]{22})") is { Success: true } m ? m.Groups[1].Value : null;
+
+    /// <summary>Playlist d'un lien (nom, auteur, pochette) ; un nom générique si Spotify refuse ses infos.</summary>
+    public static async Task<SpotifyPlaylist> GetPlaylistAsync(string id, CancellationToken ct)
+    {
+        try
+        {
+            using var doc = await SendAsync(HttpMethod.Get, $"playlists/{id}?fields=name,owner(display_name),images", null, ct);
+            if (doc is not null)
+            {
+                var p = doc.RootElement;
+                return new SpotifyPlaylist(id, "spotify:playlist:" + id, Str(p, "name"),
+                    p.TryGetProperty("owner", out var o) ? Str(o, "display_name") : "", FirstImage(p), 0);
+            }
+        }
+        catch (SpotifyException ex) when (ex.Status is 403 or 404)
+        {
+        }
+        return new SpotifyPlaylist(id, "spotify:playlist:" + id, Loc.T("Playlist importée"), "", null, 0);
+    }
+
     /// <summary>Titres d'une playlist (Spotify ne les donne que pour les playlists de l'utilisateur ou partagées avec lui).</summary>
     public static async Task<IReadOnlyList<MusicTrack>> GetPlaylistTracksAsync(SpotifyPlaylist playlist, CancellationToken ct)
     {
