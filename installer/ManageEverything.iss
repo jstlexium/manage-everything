@@ -1,0 +1,78 @@
+﻿; Installeur de Manage Everything (Inno Setup 6). Ne pas compiler à la main :
+; install.ps1 compile l'app puis appelle ISCC avec /DAppVersion et /DSourceDir.
+; Le .NET et le Windows App SDK sont embarqués dans l'app (self-contained) : rien d'autre à installer.
+
+#ifndef AppVersion
+  #define AppVersion "0.0.0.0"
+#endif
+#ifndef SourceDir
+  #error SourceDir manquant : lancer install.ps1
+#endif
+
+[Setup]
+; Ne jamais changer AppId : c'est lui qui fait qu'un nouveau setup met à jour l'ancienne installation.
+AppId={{6E3B1C52-9A47-4D0B-B8F1-2C7E5D9A4F13}
+AppName=Manage Everything
+AppVersion={#AppVersion}
+AppVerName=Manage Everything {#AppVersion}
+AppPublisher=Tino
+VersionInfoVersion={#AppVersion}
+; Installation pour l'utilisateur courant, sans droits administrateur (même dossier que l'ancien install.ps1).
+PrivilegesRequired=lowest
+DefaultDirName={localappdata}\Programs\Manage Everything
+DisableProgramGroupPage=yes
+DisableDirPage=auto
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0.19041
+SetupIconFile={#SourceDir}\Assets\AppIcon.ico
+UninstallDisplayIcon={app}\ManageEverything.exe
+UninstallDisplayName=Manage Everything
+OutputDir=..\dist
+OutputBaseFilename=ManageEverything-Setup
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+CloseApplications=no
+
+[Languages]
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis :"
+
+[InstallDelete]
+; Repart d'un dossier propre à chaque mise à jour (l'app ne stocke rien dedans).
+Type: filesandordirs; Name: "{app}\*"
+
+[Files]
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{userprograms}\Manage Everything"; Filename: "{app}\ManageEverything.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Assets\AppIcon.ico"
+Name: "{userdesktop}\Manage Everything"; Filename: "{app}\ManageEverything.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Assets\AppIcon.ico"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\ManageEverything.exe"; Description: "Lancer Manage Everything"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// L'app reste dans la zone de notification : on la ferme avant de remplacer ou supprimer ses fichiers.
+procedure CloseRunningApp();
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM ManageEverything.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(500);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  CloseRunningApp();
+  Result := '';
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  CloseRunningApp();
+  Result := True;
+end;

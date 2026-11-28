@@ -1,0 +1,836 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="AppBureau.Pages.WallpaperPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:AppBureau.Shell"
+    xmlns:vm="using:AppBureau.ViewModels"
+    Background="Transparent">
+
+    <Page.Resources>
+        <!-- Une vignette : aperçu 16:9, titre, type ; contour violet sur le fond affiché. -->
+        <DataTemplate x:Key="WallpaperTileTemplate" x:DataType="vm:WallpaperItem">
+            <Grid Width="200" RowSpacing="8" Padding="0,0,0,6" Background="Transparent">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="113" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ContextFlyout>
+                    <MenuFlyout Opening="TileMenu_Opening">
+                        <MenuFlyoutItem l:Tr.Text="Appliquer" Tag="{x:Bind}" Click="ApplyMenu_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE7F4;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem l:Tr.Text="Ouvrir le dossier" Tag="{x:Bind}" Click="OpenFolder_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE838;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem l:Tr.Text="Voir sur le Workshop" Tag="{x:Bind}" Click="OpenWorkshop_Click"
+                                        Visibility="{x:Bind IsWorkshop}">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE774;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </Grid.ContextFlyout>
+
+                <Border CornerRadius="8" Background="{ThemeResource AppCardBrush}"
+                        BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1">
+                    <Grid>
+                        <FontIcon Glyph="&#xE91B;" FontSize="26" Foreground="{ThemeResource AppTextTertiaryBrush}"
+                                  Visibility="{x:Bind NoPreviewVisibility}" />
+                        <Image Source="{x:Bind Preview}" Stretch="UniformToFill"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+                <Border CornerRadius="8" BorderThickness="2" BorderBrush="{ThemeResource AppAccentBrush}"
+                        Visibility="{x:Bind IsCurrent, Mode=OneWay}" />
+                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" Padding="7,1,7,2" CornerRadius="4"
+                        Background="#E68B7CF6" Visibility="{x:Bind IsCurrent, Mode=OneWay}">
+                    <TextBlock Text="{x:Bind CurrentOn, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="White" />
+                </Border>
+                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Width="22" Height="22" CornerRadius="11"
+                        Background="#B3000000" Visibility="{x:Bind IsFavorite, Mode=OneWay}"
+                        l:Tr.ToolTip="Favori">
+                    <FontIcon Glyph="&#xE735;" FontSize="11" Foreground="#FFD166" />
+                </Border>
+
+                <StackPanel Grid.Row="1" Spacing="1" Padding="2,0">
+                    <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" FontSize="12"
+                               Foreground="{ThemeResource AppTextPrimaryBrush}" ToolTipService.ToolTip="{x:Bind Title}" />
+                    <TextBlock Text="{x:Bind Subtitle}" FontSize="11" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Une vignette Workshop : « Installé » si déjà dans la bibliothèque, sinon « S'abonner ». -->
+        <DataTemplate x:Key="WorkshopTileTemplate" x:DataType="vm:WorkshopItem">
+            <Grid Width="200" RowSpacing="8" Padding="0,0,0,6" Background="Transparent">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="113" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ContextFlyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem l:Tr.Text="Ouvrir dans Steam" Tag="{x:Bind}" Click="WorkshopSteam_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE8A7;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem l:Tr.Text="Ouvrir dans le navigateur" Tag="{x:Bind}" Click="WorkshopWeb_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE774;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </Grid.ContextFlyout>
+
+                <Border CornerRadius="8" Background="{ThemeResource AppCardBrush}"
+                        BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1">
+                    <Image Source="{x:Bind Preview}" Stretch="UniformToFill"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" Padding="7,1,7,2" CornerRadius="4"
+                        Background="#E62EA043" Visibility="{x:Bind IsInstalled, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <FontIcon Glyph="&#xE73E;" FontSize="10" Foreground="White" />
+                        <TextBlock l:Tr.Text="Installé" FontSize="11" FontWeight="SemiBold" Foreground="White" />
+                    </StackPanel>
+                </Border>
+                <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="6" Padding="7,2" CornerRadius="4"
+                        Background="#B3000000" Visibility="{x:Bind IsNotInstalled, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon Glyph="&#xE896;" FontSize="10" Foreground="White" />
+                        <TextBlock l:Tr.Text="S'abonner" FontSize="11" Foreground="White" />
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Grid.Row="1" Spacing="1" Padding="2,0">
+                    <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" FontSize="12"
+                               Foreground="{ThemeResource AppTextPrimaryBrush}" ToolTipService.ToolTip="{x:Bind Title}" />
+                    <TextBlock Text="{x:Bind Subtitle}" FontSize="11" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <Style x:Key="TileContainerStyle" TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
+            <Setter Property="Margin" Value="0,0,10,10" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+
+        <!-- Bouton de transport (lecture, pause…) : carré, icône seule. -->
+        <Style x:Key="TransportButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="Height" Value="36" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+
+        <Style x:Key="SideLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource AppSectionLabelStyle}">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="Foreground" Value="{ThemeResource AppTextTertiaryBrush}" />
+        </Style>
+
+        <!-- Un écran dans « En cours » : clic = c'est sur cet écran que le prochain fond ira. -->
+        <DataTemplate x:Key="ScreenSlotTemplate" x:DataType="vm:ScreenSlot">
+            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    Padding="5" CornerRadius="10" Background="Transparent"
+                    BorderThickness="1" Tag="{x:Bind}" Click="Screen_Click"
+                    BorderBrush="{ThemeResource AppCardBorderBrush}"
+                    Opacity="{x:Bind TargetOpacity, Mode=OneWay}"
+                    l:Tr.ToolTip="Choisir cet écran pour le prochain fond">
+                <StackPanel Spacing="6">
+                    <Grid Height="112" CornerRadius="6" Background="{ThemeResource AppCardBrush}">
+                        <FontIcon Glyph="&#xE7F4;" FontSize="24" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                        <Image Source="{x:Bind Preview, Mode=OneWay}" Stretch="UniformToFill" />
+                        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" Padding="7,1,7,2"
+                                CornerRadius="4" Background="#E68B7CF6">
+                            <TextBlock Text="{x:Bind Label}" FontSize="11" FontWeight="SemiBold" Foreground="White" />
+                        </Border>
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Width="20" Height="20"
+                                CornerRadius="10" Background="{ThemeResource AppAccentBrush}"
+                                Visibility="{x:Bind IsTarget, Mode=OneWay}">
+                            <FontIcon Glyph="&#xE73E;" FontSize="10" Foreground="White" />
+                        </Border>
+                    </Grid>
+                    <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontSize="12" TextTrimming="CharacterEllipsis"
+                               Foreground="{ThemeResource AppTextPrimaryBrush}" Margin="2,0,2,2" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+
+        <!-- Une photo intégrée (fond Windows fixe) : même format que les vignettes Wallpaper Engine. -->
+        <DataTemplate x:Key="BuiltinTileTemplate" x:DataType="vm:BuiltinWallpaperItem">
+            <Grid Width="200" RowSpacing="8" Padding="0,0,0,6" Background="Transparent"
+                  ToolTipService.ToolTip="{x:Bind Credit}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="113" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ContextFlyout>
+                    <MenuFlyout Opening="BuiltinMenu_Opening">
+                        <MenuFlyoutItem l:Tr.Text="Appliquer" Tag="{x:Bind}" Click="BuiltinApply_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE7F4;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem l:Tr.Text="Voir la source de la photo" Tag="{x:Bind}" Click="BuiltinSource_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE774;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </Grid.ContextFlyout>
+
+                <Border CornerRadius="8" Background="{ThemeResource AppCardBrush}"
+                        BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1">
+                    <Image Source="{x:Bind Preview}" Stretch="UniformToFill"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <Border CornerRadius="8" BorderThickness="2" BorderBrush="{ThemeResource AppAccentBrush}"
+                        Visibility="{x:Bind IsCurrent, Mode=OneWay}" />
+                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" Padding="7,1,7,2" CornerRadius="4"
+                        Background="#E68B7CF6" Visibility="{x:Bind IsCurrent, Mode=OneWay}">
+                    <TextBlock Text="{x:Bind CurrentOn, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="White" />
+                </Border>
+
+                <StackPanel Grid.Row="1" Spacing="1" Padding="2,0">
+                    <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" FontSize="12"
+                               Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                    <TextBlock Text="{x:Bind Subtitle}" FontSize="11" TextTrimming="CharacterEllipsis"
+                               Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid>
+        <!-- ===================== Wallpaper Engine absent ===================== -->
+        <Grid Visibility="{x:Bind ViewModel.IsMissing, Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Style="{StaticResource AppPageHeaderStyle}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                    <TextBlock l:Tr.Text="Fond d'écran" Style="{StaticResource AppHeaderTitleStyle}" />
+                    <TextBlock x:Name="MissingSubtitle" Style="{StaticResource AppHeaderSubtitleStyle}"
+                               l:Tr.Text="Choisis comment changer ton fond d'écran" />
+                </StackPanel>
+                <StackPanel x:Name="BuiltinHeaderButtons" Grid.Column="1" Orientation="Horizontal" Spacing="8"
+                            VerticalAlignment="Center" Visibility="Collapsed">
+                    <Button Style="{StaticResource AppToolbarButtonStyle}" Click="PickImage_Click"
+                            l:Tr.ToolTip="Mettre en fond une image de ton PC">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8B9;" FontSize="13" />
+                            <TextBlock l:Tr.Text="Choisir une image…" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource AppToolbarButtonStyle}" Click="BackToChoice_Click"
+                            l:Tr.ToolTip="Revenir au choix : fonds intégrés ou Wallpaper Engine">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE714;" FontSize="13" />
+                            <TextBlock Text="Wallpaper Engine" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- ============ Le choix : fonds intégrés (gratuit) ou Wallpaper Engine (payant) ============ -->
+            <ScrollViewer x:Name="ChoicePanel" Grid.Row="1">
+                <StackPanel MaxWidth="860" Margin="24" Spacing="18" VerticalAlignment="Center">
+                    <StackPanel Spacing="6" HorizontalAlignment="Center">
+                        <TextBlock l:Tr.Text="Quels fonds d'écran veux-tu utiliser ?" FontSize="20" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                        <TextBlock l:Tr.Text="Tu pourras changer d'avis à tout moment." HorizontalAlignment="Center"
+                                   Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    </StackPanel>
+
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Fonds intégrés -->
+                        <Border Style="{StaticResource AppPanelStyle}" BorderBrush="{ThemeResource AppAccentBrush}" BorderThickness="1.5">
+                            <Grid Padding="22,20" RowSpacing="14">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <!-- Un aperçu des photos fournies -->
+                                <Grid Height="96" ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border CornerRadius="6" Background="{ThemeResource AppCardBrush}">
+                                        <Image x:Name="Sample1" Stretch="UniformToFill" />
+                                    </Border>
+                                    <Border Grid.Column="1" CornerRadius="6" Background="{ThemeResource AppCardBrush}">
+                                        <Image x:Name="Sample2" Stretch="UniformToFill" />
+                                    </Border>
+                                    <Border Grid.Column="2" CornerRadius="6" Background="{ThemeResource AppCardBrush}">
+                                        <Image x:Name="Sample3" Stretch="UniformToFill" />
+                                    </Border>
+                                </Grid>
+                                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10">
+                                    <TextBlock l:Tr.Text="Fonds intégrés" FontSize="17" FontWeight="SemiBold"
+                                               Foreground="{ThemeResource AppTextPrimaryBrush}" VerticalAlignment="Center" />
+                                    <Border Padding="8,1,8,2" CornerRadius="4" Background="#E62EA043" VerticalAlignment="Center">
+                                        <TextBlock l:Tr.Text="Gratuit" FontSize="11" FontWeight="SemiBold" Foreground="White" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock x:Name="BuiltinDescription" Grid.Row="2" TextWrapping="Wrap"
+                                           Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                <StackPanel Grid.Row="3" Spacing="8">
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE73E;" FontSize="12" Margin="0,3,0,0" VerticalAlignment="Top" Foreground="{ThemeResource AppAccentBrush}" />
+                                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{ThemeResource AppTextPrimaryBrush}"
+                                                   l:Tr.Text="Un fond différent sur chaque écran" />
+                                    </Grid>
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE73E;" FontSize="12" Margin="0,3,0,0" VerticalAlignment="Top" Foreground="{ThemeResource AppAccentBrush}" />
+                                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{ThemeResource AppTextPrimaryBrush}"
+                                                   l:Tr.Text="Ou n'importe quelle image de ton PC" />
+                                    </Grid>
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE73E;" FontSize="12" Margin="0,3,0,0" VerticalAlignment="Top" Foreground="{ThemeResource AppAccentBrush}" />
+                                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{ThemeResource AppTextPrimaryBrush}"
+                                                   l:Tr.Text="Rien à installer ni à acheter" />
+                                    </Grid>
+                                </StackPanel>
+                                <Button Grid.Row="4" HorizontalAlignment="Stretch" Style="{StaticResource AppToolbarAccentButtonStyle}"
+                                        Click="UseBuiltin_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE8B9;" FontSize="14" />
+                                        <TextBlock l:Tr.Text="Utiliser les fonds intégrés" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <!-- Wallpaper Engine -->
+                        <Border Grid.Column="1" Style="{StaticResource AppPanelStyle}">
+                            <Grid Padding="22,20" RowSpacing="14">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Border Height="96" CornerRadius="6" Background="{ThemeResource AppCardBrush}">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
+                                        <FontIcon Glyph="&#xE714;" FontSize="30" Foreground="{ThemeResource AppAccentBrush}" />
+                                        <TextBlock l:Tr.Text="Fonds animés" FontSize="12" HorizontalAlignment="Center"
+                                                   Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                    </StackPanel>
+                                </Border>
+                                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Text="Wallpaper Engine" FontSize="17" FontWeight="SemiBold"
+                                               Foreground="{ThemeResource AppTextPrimaryBrush}" VerticalAlignment="Center" />
+                                    <Border Padding="8,1,8,2" CornerRadius="4" Background="{ThemeResource AppCardBrush}"
+                                            BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1" VerticalAlignment="Center">
+                                        <TextBlock l:Tr.Text="Payant · Steam" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Grid.Row="2" TextWrapping="Wrap" Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                           l:Tr.Text="Un logiciel vendu sur Steam qui remplace le fond de Windows par des fonds animés. Une fois installé, tout se pilote d'ici." />
+                                <StackPanel Grid.Row="3" Spacing="8">
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE73E;" FontSize="12" Margin="0,3,0,0" VerticalAlignment="Top" Foreground="{ThemeResource AppAccentBrush}" />
+                                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{ThemeResource AppTextPrimaryBrush}"
+                                                   l:Tr.Text="Scènes, vidéos et pages web animées, avec le son" />
+                                    </Grid>
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE73E;" FontSize="12" Margin="0,3,0,0" VerticalAlignment="Top" Foreground="{ThemeResource AppAccentBrush}" />
+                                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{ThemeResource AppTextPrimaryBrush}"
+                                                   l:Tr.Text="Des millions de fonds sur le Workshop Steam" />
+                                    </Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                                        <ProgressRing Width="12" Height="12" IsActive="True" />
+                                        <TextBlock x:Name="StoreHint" FontSize="12" TextWrapping="Wrap" MaxWidth="320"
+                                                   Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <Button x:Name="StoreButton" Grid.Row="4" HorizontalAlignment="Stretch"
+                                        Style="{StaticResource AppToolbarButtonStyle}" Click="OpenStore_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE719;" FontSize="14" />
+                                        <TextBlock x:Name="StoreButtonText" l:Tr.Text="Voir sur Steam" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ============ Galerie des fonds intégrés ============ -->
+            <Grid x:Name="BuiltinPanel" Grid.Row="1" Visibility="Collapsed"
+                  Padding="{StaticResource AppWorkspacePadding}" ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="272" />
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource AppPanelStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid Padding="12,10" ColumnSpacing="10"
+                              Background="{ThemeResource AppPanelHeaderBrush}"
+                              BorderBrush="{ThemeResource AppPanelBorderBrush}" BorderThickness="0,0,0,1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <SelectorBar VerticalAlignment="Center" SelectionChanged="BuiltinCategory_SelectionChanged">
+                                <SelectorBarItem l:Tr.Text="Tous" IsSelected="True" />
+                                <SelectorBarItem l:Tr.Text="Montagne" />
+                                <SelectorBarItem l:Tr.Text="Ciel" />
+                                <SelectorBarItem l:Tr.Text="Forêt" />
+                                <SelectorBarItem l:Tr.Text="Mer" />
+                                <SelectorBarItem l:Tr.Text="Désert" />
+                            </SelectorBar>
+                            <TextBlock Grid.Column="1" Text="{x:Bind Builtin.CountText, Mode=OneWay}" FontSize="12"
+                                       VerticalAlignment="Center" HorizontalAlignment="Right"
+                                       Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                        </Grid>
+
+                        <GridView Grid.Row="1" Padding="14,14,4,4"
+                                  ItemsSource="{x:Bind Builtin.Items}"
+                                  ItemTemplate="{StaticResource BuiltinTileTemplate}"
+                                  ItemContainerStyle="{StaticResource TileContainerStyle}"
+                                  SelectionMode="None" IsItemClickEnabled="True" ItemClick="Builtin_ItemClick" />
+
+                        <TextBlock Grid.Row="2" Padding="14,8" Style="{StaticResource AppCaptionStyle}"
+                                   Foreground="{ThemeResource AppTextTertiaryBrush}"
+                                   l:Tr.Text="Photos libres de droits (CC0) issues de Wikimedia Commons, fournies avec l'app." />
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource AppPanelStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                            <TextBlock l:Tr.Text="EN COURS" Style="{StaticResource AppSectionLabelStyle}" />
+                        </Grid>
+
+                        <ScrollViewer Grid.Row="1" VerticalAnchorRatio="NaN">
+                            <StackPanel Padding="14" Spacing="12">
+                                <StackPanel Spacing="2">
+                                    <TextBlock l:Tr.Text="ÉCRANS" Style="{StaticResource SideLabelStyle}" Margin="0" />
+                                    <TextBlock l:Tr.Text="Clique sur un écran : le prochain fond ira dessus." Style="{StaticResource AppCaptionStyle}" />
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{x:Bind Builtin.Screens}" ItemTemplate="{StaticResource ScreenSlotTemplate}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="10" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+
+                                <StackPanel Spacing="6" Visibility="{x:Bind Builtin.HasSeveralMonitors, Mode=OneWay}">
+                                    <TextBlock l:Tr.Text="APPLIQUER SUR" Style="{StaticResource SideLabelStyle}" />
+                                    <ComboBox HorizontalAlignment="Stretch"
+                                              ItemsSource="{x:Bind Builtin.Monitors}"
+                                              SelectedItem="{x:Bind Builtin.SelectedMonitor, Mode=TwoWay}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:MonitorChoice">
+                                                <TextBlock Text="{x:Bind Label}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <Grid Grid.Row="2" Padding="14,10" ColumnSpacing="8"
+                              BorderBrush="{ThemeResource AppPanelBorderBrush}" BorderThickness="0,1,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ProgressRing Width="12" Height="12" IsActive="{x:Bind Builtin.IsBusy, Mode=OneWay}"
+                                          Visibility="{x:Bind Builtin.IsBusy, Mode=OneWay}" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind Builtin.Status, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}"
+                                       TextWrapping="Wrap" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- ===================== Wallpaper Engine installé ===================== -->
+        <Grid Visibility="{x:Bind ViewModel.IsInstalled, Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Barre d'outils : titre, onglets, ouverture de Wallpaper Engine -->
+            <Grid Style="{StaticResource AppPageHeaderStyle}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                    <TextBlock l:Tr.Text="Fond d'écran" Style="{StaticResource AppHeaderTitleStyle}" />
+                    <TextBlock x:Name="SubtitleText" Style="{StaticResource AppHeaderSubtitleStyle}"
+                               l:Tr.Text="Clique sur un fond pour l'appliquer, clic droit pour plus d'options" />
+                </StackPanel>
+                <SelectorBar x:Name="SectionTabs" Grid.Column="1" VerticalAlignment="Center" SelectionChanged="SectionTabs_SelectionChanged">
+                    <SelectorBarItem l:Tr.Text="Ma bibliothèque" IsSelected="True">
+                        <SelectorBarItem.Icon>
+                            <FontIcon Glyph="&#xE8F1;" />
+                        </SelectorBarItem.Icon>
+                    </SelectorBarItem>
+                    <SelectorBarItem l:Tr.Text="Workshop">
+                        <SelectorBarItem.Icon>
+                            <FontIcon Glyph="&#xE774;" />
+                        </SelectorBarItem.Icon>
+                    </SelectorBarItem>
+                </SelectorBar>
+                <Button Grid.Column="2" Style="{StaticResource AppToolbarButtonStyle}" Click="{x:Bind ViewModel.OpenApp}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE8A7;" FontSize="13" />
+                        <TextBlock l:Tr.Text="Ouvrir Wallpaper Engine" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <Grid Grid.Row="1" Padding="{StaticResource AppWorkspacePadding}" ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="272" />
+                </Grid.ColumnDefinitions>
+
+                <!-- ============ Navigateur de fonds ============ -->
+                <Border Style="{StaticResource AppPanelStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Filtres de la bibliothèque (hors de la grille : la saisie ne perd jamais le focus). -->
+                        <Grid x:Name="LibraryToolbar" Padding="12,10" ColumnSpacing="10"
+                              Background="{ThemeResource AppPanelHeaderBrush}"
+                              BorderBrush="{ThemeResource AppPanelBorderBrush}" BorderThickness="0,0,0,1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="180" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox l:Tr.Placeholder="Rechercher un fond…" VerticalAlignment="Center"
+                                     Text="{x:Bind ViewModel.Search, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <SelectorBar Grid.Column="1" VerticalAlignment="Center" SelectionChanged="TypeTabs_SelectionChanged">
+                                <SelectorBarItem l:Tr.Text="Tous" IsSelected="True" />
+                                <SelectorBarItem l:Tr.Text="Scènes" />
+                                <SelectorBarItem l:Tr.Text="Vidéos" />
+                                <SelectorBarItem l:Tr.Text="Web" />
+                            </SelectorBar>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                                              Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+                                <TextBlock Text="{x:Bind ViewModel.CountText, Mode=OneWay}" FontSize="12"
+                                           Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                <ToggleButton x:Name="SelectToggle" Height="32" CornerRadius="6" Padding="10,0"
+                                              Checked="SelectToggle_Changed" Unchecked="SelectToggle_Changed">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE762;" FontSize="13" />
+                                        <TextBlock l:Tr.Text="Sélectionner" />
+                                    </StackPanel>
+                                </ToggleButton>
+                                <Button Style="{StaticResource AppIconButtonStyle}" l:Tr.ToolTip="Actualiser la bibliothèque"
+                                        Click="{x:Bind ViewModel.Reload}">
+                                    <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                                </Button>
+                                <Button Style="{StaticResource AppIconButtonStyle}" l:Tr.ToolTip="Parcourir le Workshop dans Steam"
+                                        Click="OpenWorkshopBrowse_Click">
+                                    <FontIcon Glyph="&#xE774;" FontSize="14" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Filtres du Workshop -->
+                        <Grid x:Name="WorkshopToolbar" Padding="12,10" ColumnSpacing="10" RowSpacing="6" Visibility="Collapsed"
+                              Background="{ThemeResource AppPanelHeaderBrush}"
+                              BorderBrush="{ThemeResource AppPanelBorderBrush}" BorderThickness="0,0,0,1">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" MinWidth="200" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="0" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox l:Tr.Placeholder="Rechercher sur le Workshop… (Entrée)" VerticalAlignment="Center"
+                                     Text="{x:Bind Workshop.Search, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     KeyDown="WorkshopSearch_KeyDown" />
+                            <ComboBox Grid.Column="1" MinWidth="170" VerticalAlignment="Center"
+                                      SelectedIndex="{x:Bind Workshop.SortIndex, Mode=TwoWay}">
+                                <ComboBoxItem l:Tr.Content="Tendances (7 jours)" />
+                                <ComboBoxItem l:Tr.Content="Les plus populaires" />
+                                <ComboBoxItem l:Tr.Content="Les plus récents" />
+                                <ComboBoxItem l:Tr.Content="Les mieux notés" />
+                            </ComboBox>
+                            <SelectorBar Grid.Column="2" VerticalAlignment="Center" SelectionChanged="WorkshopTypeTabs_SelectionChanged">
+                                <SelectorBarItem l:Tr.Text="Tous" IsSelected="True" />
+                                <SelectorBarItem l:Tr.Text="Scènes" />
+                                <SelectorBarItem l:Tr.Text="Vidéos" />
+                                <SelectorBarItem l:Tr.Text="Web" />
+                            </SelectorBar>
+                            <StackPanel Grid.Row="1" Grid.ColumnSpan="4" Orientation="Horizontal" Spacing="8">
+                                <ProgressRing Width="12" Height="12" IsActive="{x:Bind Workshop.IsSearching, Mode=OneWay}"
+                                              Visibility="{x:Bind Workshop.IsSearching, Mode=OneWay}" />
+                                <TextBlock Text="{x:Bind Workshop.Status, Mode=OneWay}" FontSize="12"
+                                           Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                <TextBlock FontSize="12" Foreground="{ThemeResource AppTextTertiaryBrush}"
+                                           l:Tr.Text="·  Clic sur un fond : sa page s'ouvre dans Steam, « S'abonner » et il arrive ici tout seul." />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Barre de sélection multiple -->
+                        <Border x:Name="SelectionBar" Grid.Row="1" Visibility="Collapsed" Margin="12,12,12,0" Padding="14,10" CornerRadius="8"
+                                Background="{ThemeResource AppAccentSubtleBrush}" BorderBrush="{ThemeResource AppAccentSoftBrush}" BorderThickness="1">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Name="SelectionCount" l:Tr.Text="Aucun fond sélectionné" FontWeight="SemiBold"
+                                               Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                    <TextBlock Style="{StaticResource AppCaptionStyle}" Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                               l:Tr.Text="Seuls les fonds du Workshop se désabonnent ; ceux affichés sur un écran sont protégés. Steam doit être ouvert." />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <ProgressRing Width="12" Height="12" IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                                                      Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+                                        <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" FontSize="12" TextWrapping="Wrap"
+                                                   Foreground="{ThemeResource AppAccentBrush}" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <Button Grid.Column="1" Style="{StaticResource AppToolbarButtonStyle}" l:Tr.Content="Tout sélectionner" Click="SelectAll_Click" />
+                                <Button Grid.Column="2" Style="{StaticResource AppToolbarButtonStyle}" l:Tr.Content="Aucun" Click="SelectNone_Click" />
+                                <Button x:Name="UnsubscribeButton" Grid.Column="3" Style="{StaticResource AppToolbarButtonStyle}" IsEnabled="False"
+                                        Background="#C42B1C" Foreground="White" Click="Unsubscribe_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE74D;" FontSize="13" />
+                                        <TextBlock x:Name="UnsubscribeText" l:Tr.Text="Se désabonner" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <!-- Bibliothèque -->
+                        <GridView x:Name="Library" Grid.Row="2"
+                                  ItemsSource="{x:Bind ViewModel.Items}"
+                                  ItemTemplate="{StaticResource WallpaperTileTemplate}"
+                                  ItemContainerStyle="{StaticResource TileContainerStyle}"
+                                  SelectionMode="None" IsItemClickEnabled="True" ItemClick="Library_ItemClick"
+                                  SelectionChanged="Library_SelectionChanged"
+                                  Padding="14,14,4,14" />
+
+                        <TextBlock Grid.Row="2" l:Tr.Text="Aucun fond ne correspond." HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                   Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
+
+                        <!-- Workshop -->
+                        <GridView x:Name="WorkshopPanel" Grid.Row="2" Visibility="Collapsed"
+                                  ItemsSource="{x:Bind Workshop.Items}"
+                                  ItemTemplate="{StaticResource WorkshopTileTemplate}"
+                                  ItemContainerStyle="{StaticResource TileContainerStyle}"
+                                  SelectionMode="None" IsItemClickEnabled="True" ItemClick="Workshop_ItemClick"
+                                  Padding="14,14,4,14">
+                            <GridView.Footer>
+                                <Button HorizontalAlignment="Center" Margin="0,12,0,0" MinWidth="200"
+                                        l:Tr.Content="Afficher plus" Click="{x:Bind Workshop.LoadMore}"
+                                        Visibility="{x:Bind Workshop.CanLoadMore, Mode=OneWay}" />
+                            </GridView.Footer>
+                        </GridView>
+                    </Grid>
+                </Border>
+
+                <!-- ============ Écrans et lecture ============ -->
+                <Border Grid.Column="1" Style="{StaticResource AppPanelStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                            <TextBlock l:Tr.Text="EN COURS" Style="{StaticResource AppSectionLabelStyle}" />
+                        </Grid>
+
+                        <ScrollViewer Grid.Row="1" VerticalAnchorRatio="NaN">
+                            <StackPanel Padding="14" Spacing="12">
+                                <StackPanel Spacing="2">
+                                    <TextBlock l:Tr.Text="ÉCRANS" Style="{StaticResource SideLabelStyle}" Margin="0" />
+                                    <TextBlock l:Tr.Text="Clique sur un écran : le prochain fond ira dessus." Style="{StaticResource AppCaptionStyle}" />
+                                </StackPanel>
+
+                                <!-- Une vignette par écran : clic = c'est sur cet écran que le prochain fond ira. -->
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.Screens}" ItemTemplate="{StaticResource ScreenSlotTemplate}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="10" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+
+                                <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.HasSeveralMonitors, Mode=OneWay}">
+                                    <TextBlock l:Tr.Text="APPLIQUER SUR" Style="{StaticResource SideLabelStyle}" />
+                                    <ComboBox HorizontalAlignment="Stretch"
+                                              ItemsSource="{x:Bind ViewModel.Monitors}"
+                                              SelectedItem="{x:Bind ViewModel.SelectedMonitor, Mode=TwoWay}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:MonitorChoice">
+                                                <TextBlock Text="{x:Bind Label}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <TextBlock l:Tr.Text="LECTURE" Style="{StaticResource SideLabelStyle}" />
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Style="{StaticResource TransportButtonStyle}" l:Tr.ToolTip="Lecture"
+                                            IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Click="{x:Bind ViewModel.Play}">
+                                        <FontIcon Glyph="&#xE768;" FontSize="14" />
+                                    </Button>
+                                    <Button Grid.Column="1" Style="{StaticResource TransportButtonStyle}" l:Tr.ToolTip="Pause"
+                                            IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Click="{x:Bind ViewModel.Pause}">
+                                        <FontIcon Glyph="&#xE769;" FontSize="14" />
+                                    </Button>
+                                    <Button Grid.Column="2" Style="{StaticResource TransportButtonStyle}" l:Tr.ToolTip="Arrêter"
+                                            IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Click="{x:Bind ViewModel.Stop}">
+                                        <FontIcon Glyph="&#xE71A;" FontSize="14" />
+                                    </Button>
+                                    <Button Grid.Column="3" Style="{StaticResource TransportButtonStyle}" l:Tr.ToolTip="Fond suivant (playlist)"
+                                            IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Click="{x:Bind ViewModel.Next}">
+                                        <FontIcon Glyph="&#xE893;" FontSize="14" />
+                                    </Button>
+                                </Grid>
+
+                                <TextBlock l:Tr.Text="SON" Style="{StaticResource SideLabelStyle}" />
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Style="{StaticResource TransportButtonStyle}" l:Tr.ToolTip="Couper le son des fonds"
+                                            IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Click="{x:Bind ViewModel.Mute}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE74F;" FontSize="13" />
+                                            <TextBlock l:Tr.Text="Couper" FontSize="13" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Grid.Column="1" Style="{StaticResource TransportButtonStyle}" l:Tr.ToolTip="Rétablir le son des fonds"
+                                            IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Click="{x:Bind ViewModel.Unmute}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE767;" FontSize="13" />
+                                            <TextBlock l:Tr.Text="Rétablir" FontSize="13" />
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+
+                                <TextBlock l:Tr.Text="ICÔNES DU BUREAU" Style="{StaticResource SideLabelStyle}" />
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Style="{StaticResource TransportButtonStyle}"
+                                            IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Click="{x:Bind ViewModel.HideIcons}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xED1A;" FontSize="13" />
+                                            <TextBlock l:Tr.Text="Masquer" FontSize="13" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Grid.Column="1" Style="{StaticResource TransportButtonStyle}"
+                                            IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Click="{x:Bind ViewModel.ShowIcons}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE7B3;" FontSize="13" />
+                                            <TextBlock l:Tr.Text="Afficher" FontSize="13" />
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Retour des commandes -->
+                        <Grid Grid.Row="2" Padding="14,10" ColumnSpacing="8"
+                              BorderBrush="{ThemeResource AppPanelBorderBrush}" BorderThickness="0,1,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ProgressRing Width="12" Height="12" IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                                          Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Status, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}"
+                                       Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Page>

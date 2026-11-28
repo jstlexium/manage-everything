@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+graphify-out/
+dist/
+
+# captures de travail (la capture publiée est dans docs/)
+/apercu-*.png

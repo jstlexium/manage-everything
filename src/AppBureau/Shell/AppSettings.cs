@@ -1,0 +1,51 @@
+using System.Text.Json;
+
+namespace AppBureau.Shell;
+
+/// <summary>
+/// Préférences de l'utilisateur (thème, langue), gardées entre deux lancements dans
+/// %LOCALAPPDATA%\ManageEverything\settings.json.
+/// </summary>
+public sealed class AppSettings
+{
+    private static readonly string FilePath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ManageEverything", "settings.json");
+
+    /// <summary>« Dark » ou « Light ».</summary>
+    public string Theme { get; set; } = "Dark";
+
+    /// <summary>« fr » ou « en ».</summary>
+    public string Language { get; set; } = "fr";
+
+    /// <summary>Page Fond d'écran sans Wallpaper Engine : « builtin » une fois les fonds intégrés choisis, sinon vide.</summary>
+    public string WallpaperMode { get; set; } = "";
+
+    public static AppSettings Current { get; } = Load();
+
+    private static AppSettings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+        }
+        catch
+        {
+            // Fichier abîmé : on repart des valeurs par défaut.
+        }
+        return new AppSettings();
+    }
+
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch
+        {
+            // Pas d'accès en écriture : le réglage vaut pour cette session seulement.
+        }
+    }
+}

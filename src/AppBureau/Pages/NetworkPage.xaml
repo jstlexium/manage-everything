@@ -1,0 +1,482 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="AppBureau.Pages.NetworkPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:AppBureau.Shell"
+    xmlns:controls="using:AppBureau.Controls"
+    xmlns:net="using:AppBureau.Network"
+    xmlns:vm="using:AppBureau.ViewModels"
+    Background="Transparent">
+
+    <Page.Resources>
+        <Style x:Key="StatValueStyle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe UI Variable Display" />
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{ThemeResource AppTextPrimaryBrush}" />
+        </Style>
+        <Style x:Key="StatCaptionStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{ThemeResource AppTextTertiaryBrush}" />
+        </Style>
+
+        <!-- Un réseau à proximité : clic = ouvrir (mot de passe, connexion). -->
+        <DataTemplate x:Key="WifiRowTemplate" x:DataType="vm:WifiNetworkItem">
+            <Border Style="{StaticResource AppListRowStyle}">
+                <StackPanel>
+                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                            Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="16,10"
+                            Click="{x:Bind Toggle}">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="24" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid VerticalAlignment="Center">
+                                <FontIcon Glyph="{x:Bind SignalGlyph, Mode=OneWay}" FontSize="17"
+                                          Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                <FontIcon Glyph="&#xE72E;" FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                          Margin="0,0,-4,-2" Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                          Visibility="{x:Bind IsSecured}" />
+                            </Grid>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                <TextBlock Text="{x:Bind Ssid}" FontSize="13" TextTrimming="CharacterEllipsis"
+                                           Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                <TextBlock Text="{x:Bind Details, Mode=OneWay}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                           Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                            </StackPanel>
+                            <Border Grid.Column="2" Style="{StaticResource AppBadgeStyle}" Visibility="{x:Bind IsConnected, Mode=OneWay}">
+                                <TextBlock l:Tr.Text="Connecté" Style="{StaticResource AppBadgeTextStyle}" />
+                            </Border>
+                        </Grid>
+                    </Button>
+
+                    <!-- Volet ouvert -->
+                    <StackPanel Padding="52,0,16,12" Spacing="10" Visibility="{x:Bind IsExpanded, Mode=OneWay}">
+                        <PasswordBox l:Tr.Placeholder="Mot de passe (inutile si déjà enregistré)"
+                                     Password="{x:Bind Password, Mode=TwoWay}"
+                                     IsEnabled="{x:Bind IsIdle, Mode=OneWay}"
+                                     Visibility="{x:Bind ShowPassword, Mode=OneWay}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind IsBusy, Mode=OneWay}">
+                            <ProgressRing Width="14" Height="14" IsActive="{x:Bind IsBusy, Mode=OneWay}" />
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind Message, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}"
+                                   Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                        <Button HorizontalAlignment="Right" l:Tr.Content="Se connecter" MinWidth="120"
+                                Style="{StaticResource AppToolbarAccentButtonStyle}"
+                                IsEnabled="{x:Bind IsIdle, Mode=OneWay}"
+                                Visibility="{x:Bind IsNotConnected, Mode=OneWay}"
+                                Click="{x:Bind Connect}" />
+                        <Button HorizontalAlignment="Right" l:Tr.Content="Se déconnecter" MinWidth="120"
+                                Style="{StaticResource AppToolbarButtonStyle}"
+                                Visibility="{x:Bind IsConnected, Mode=OneWay}"
+                                Click="{x:Bind Disconnect}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- Un réseau enregistré : connexion en un clic (pas de localisation nécessaire). -->
+        <DataTemplate x:Key="SavedRowTemplate" x:DataType="vm:SavedNetworkItem">
+            <Border Style="{StaticResource AppListRowStyle}" Padding="16,10">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="24" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE701;" FontSize="17" VerticalAlignment="Center"
+                              Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{x:Bind Name}" FontSize="13" TextTrimming="CharacterEllipsis"
+                                       Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                            <Border Style="{StaticResource AppBadgeStyle}" Visibility="{x:Bind IsConnected, Mode=OneWay}">
+                                <TextBlock l:Tr.Text="Connecté" Style="{StaticResource AppBadgeTextStyle}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind Message, Mode=OneWay}" FontSize="11" TextWrapping="Wrap"
+                                   Foreground="{ThemeResource AppTextTertiaryBrush}"
+                                   Visibility="{x:Bind HasMessage, Mode=OneWay}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <ProgressRing Width="14" Height="14" IsActive="{x:Bind IsBusy, Mode=OneWay}"
+                                      Visibility="{x:Bind IsBusy, Mode=OneWay}" />
+                        <Button Style="{StaticResource AppToolbarButtonStyle}" Height="28" l:Tr.Content="Connecter"
+                                IsEnabled="{x:Bind IsIdle, Mode=OneWay}"
+                                Visibility="{x:Bind IsNotConnected, Mode=OneWay}"
+                                Click="{x:Bind Connect}" />
+                        <Button Style="{StaticResource AppToolbarButtonStyle}" Height="28" l:Tr.Content="Déconnecter"
+                                Visibility="{x:Bind IsConnected, Mode=OneWay}"
+                                Click="{x:Bind Disconnect}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Puce de la liste « pourquoi la localisation ». -->
+        <Style x:Key="ExplainerTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{ThemeResource AppTextPrimaryBrush}" />
+        </Style>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ===================== Barre d'outils ===================== -->
+        <Grid Style="{StaticResource AppPageHeaderStyle}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Spacing="1">
+                <TextBlock l:Tr.Text="Réseau" Style="{StaticResource AppHeaderTitleStyle}" />
+                <TextBlock l:Tr.Text="Wi-Fi, connexion actuelle et test de débit Speedtest by Ookla" Style="{StaticResource AppHeaderSubtitleStyle}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <ComboBox Width="260" Height="32" VerticalAlignment="Center"
+                          l:Tr.ToolTip="Carte Wi-Fi"
+                          Visibility="{x:Bind ViewModel.HasSeveralAdapters, Mode=OneWay}"
+                          ItemsSource="{x:Bind ViewModel.Adapters, Mode=OneWay}"
+                          SelectedItem="{x:Bind ViewModel.SelectedAdapter, Mode=TwoWay}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="net:WifiAdapterInfo">
+                            <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Style="{StaticResource AppToolbarButtonStyle}" Click="OpenNetworkSettings_Click"
+                        l:Tr.ToolTip="Ouvre les paramètres réseau de Windows">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE713;" FontSize="13" />
+                        <TextBlock l:Tr.Text="Paramètres réseau" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===================== Espace de travail ===================== -->
+        <Grid Grid.Row="1" Padding="{StaticResource AppWorkspacePadding}" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="380" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ============ Wi-Fi ============ -->
+            <Border Style="{StaticResource AppPanelStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock l:Tr.Text="WI-FI" Style="{StaticResource AppSectionLabelStyle}" />
+                        <ProgressRing Grid.Column="1" Width="14" Height="14" IsActive="{x:Bind ViewModel.IsScanning, Mode=OneWay}"
+                                      Visibility="{x:Bind ViewModel.IsScanning, Mode=OneWay}" />
+                        <Button Grid.Column="2" Style="{StaticResource AppIconButtonStyle}" Width="28" Height="28"
+                                l:Tr.ToolTip="Actualiser"
+                                IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}" Click="{x:Bind ViewModel.RefreshWifi}">
+                            <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                        </Button>
+                    </Grid>
+
+                    <SelectorBar x:Name="WifiTabs" Grid.Row="1" Margin="8,4,8,0" SelectionChanged="WifiTabs_SelectionChanged">
+                        <SelectorBarItem l:Tr.Text="Enregistrés" IsSelected="True">
+                            <SelectorBarItem.Icon>
+                                <FontIcon Glyph="&#xE74E;" />
+                            </SelectorBarItem.Icon>
+                        </SelectorBarItem>
+                        <SelectorBarItem l:Tr.Text="À proximité">
+                            <SelectorBarItem.Icon>
+                                <FontIcon Glyph="&#xE701;" />
+                            </SelectorBarItem.Icon>
+                        </SelectorBarItem>
+                    </SelectorBar>
+
+                    <ScrollViewer Grid.Row="2" VerticalAnchorRatio="NaN">
+                        <StackPanel>
+                            <!-- Réseaux enregistrés -->
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.SavedNetworks}" ItemTemplate="{StaticResource SavedRowTemplate}"
+                                          Visibility="{x:Bind ViewModel.ShowSaved, Mode=OneWay}">
+                                <ItemsControl.ItemContainerTransitions>
+                                    <TransitionCollection>
+                                        <AddDeleteThemeTransition />
+                                        <RepositionThemeTransition />
+                                    </TransitionCollection>
+                                </ItemsControl.ItemContainerTransitions>
+                            </ItemsControl>
+
+                            <!-- À proximité, localisation coupée : on explique pourquoi Windows la demande. -->
+                            <StackPanel Padding="16,16" Spacing="14" Visibility="{x:Bind ViewModel.ShowLocationExplainer, Mode=OneWay}">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource AppIconTileStyle}" VerticalAlignment="Top">
+                                        <FontIcon Glyph="&#xE72E;" FontSize="16" Foreground="{ThemeResource AppAccentBrush}" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock l:Tr.Text="Pourquoi la localisation ?" FontWeight="SemiBold"
+                                                   Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                        <TextBlock Style="{StaticResource AppCaptionStyle}" Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                                   l:Tr.Text="Pour voir les Wi-Fi autour de toi, Windows exige que la localisation soit activée : la liste des réseaux voisins suffirait à situer un PC, alors Windows la protège comme une position. C'est la seule raison." />
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE73E;" FontSize="12" Margin="0,2,0,0" VerticalAlignment="Top" Foreground="{ThemeResource AppAccentBrush}" />
+                                        <TextBlock Grid.Column="1" Style="{StaticResource ExplainerTextStyle}"
+                                                   l:Tr.Text="Manage Everything demande seulement à Windows la liste des réseaux Wi-Fi. Elle ne lit jamais ta position, ni par GPS ni par adresse." />
+                                    </Grid>
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE73E;" FontSize="12" Margin="0,2,0,0" VerticalAlignment="Top" Foreground="{ThemeResource AppAccentBrush}" />
+                                        <TextBlock Grid.Column="1" Style="{StaticResource ExplainerTextStyle}"
+                                                   l:Tr.Text="Rien n'est enregistré : la liste reste en mémoire le temps de l'affichage et disparaît quand tu quittes la page." />
+                                    </Grid>
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE73E;" FontSize="12" Margin="0,2,0,0" VerticalAlignment="Top" Foreground="{ThemeResource AppAccentBrush}" />
+                                        <TextBlock Grid.Column="1" Style="{StaticResource ExplainerTextStyle}"
+                                                   l:Tr.Text="Rien n'est envoyé : aucune information Wi-Fi ni de localisation ne quitte ton PC." />
+                                    </Grid>
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE946;" FontSize="12" Margin="0,2,0,0" VerticalAlignment="Top" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                        <TextBlock Grid.Column="1" Style="{StaticResource ExplainerTextStyle}" Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                                   l:Tr.Text="Ce réglage est celui de Windows : il vaut aussi pour tes autres applis, et tu peux le couper quand tu veux. Sans lui, tes réseaux enregistrés restent utilisables." />
+                                    </Grid>
+                                </StackPanel>
+
+                                <TextBlock Style="{StaticResource AppCaptionStyle}"
+                                           l:Tr.Text="Dans la page qui s'ouvre, active « Services de localisation » puis « Autoriser les applications de bureau à accéder à votre position ». Les réseaux apparaîtront ici tout seuls." />
+                                <Button HorizontalAlignment="Stretch" Style="{StaticResource AppToolbarAccentButtonStyle}"
+                                        l:Tr.Content="Ouvrir les paramètres de localisation" Click="OpenLocationSettings_Click" />
+                            </StackPanel>
+
+                            <!-- Réseaux à proximité -->
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.Networks}" ItemTemplate="{StaticResource WifiRowTemplate}"
+                                          Visibility="{x:Bind ViewModel.ShowNearbyList, Mode=OneWay}">
+                                <ItemsControl.ItemContainerTransitions>
+                                    <TransitionCollection>
+                                        <AddDeleteThemeTransition />
+                                        <RepositionThemeTransition />
+                                    </TransitionCollection>
+                                </ItemsControl.ItemContainerTransitions>
+                            </ItemsControl>
+
+                            <TextBlock Margin="16,14" Text="{x:Bind ViewModel.WifiMessage, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}"
+                                       Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                       Visibility="{x:Bind ViewModel.HasWifiMessage, Mode=OneWay}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <!-- ============ Connexion + test de débit ============ -->
+            <ScrollViewer Grid.Column="1" VerticalAnchorRatio="NaN">
+                <StackPanel Spacing="16">
+
+                    <Border Style="{StaticResource AppPanelStyle}">
+                        <StackPanel>
+                            <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                                <TextBlock l:Tr.Text="CONNEXION" Style="{StaticResource AppSectionLabelStyle}" />
+                            </Grid>
+                            <Grid Padding="16,14" ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource AppIconTileStyle}" Width="44" Height="44">
+                                    <FontIcon Glyph="{x:Bind ViewModel.ConnectionGlyph, Mode=OneWay}" FontSize="18"
+                                              Foreground="{ThemeResource AppAccentBrush}" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="{x:Bind ViewModel.ConnectionTitle, Mode=OneWay}" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                    <TextBlock Text="{x:Bind ViewModel.ConnectionDetails, Mode=OneWay}" FontSize="12"
+                                               TextWrapping="Wrap" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                    <Button Style="{StaticResource AppStatusItemStyle}" Margin="-8,0,0,0" HorizontalAlignment="Left"
+                                            Click="{x:Bind ViewModel.ToggleAddresses}"
+                                            Visibility="{x:Bind ViewModel.HasAddresses, Mode=OneWay}"
+                                            ToolTipService.ToolTip="{x:Bind ViewModel.AddressesTip, Mode=OneWay}"
+                                            AutomationProperties.Name="{x:Bind ViewModel.AddressesTip, Mode=OneWay}">
+                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                            <FontIcon Glyph="{x:Bind ViewModel.AddressesGlyph, Mode=OneWay}" FontSize="12" />
+                                            <TextBlock Text="{x:Bind ViewModel.AddressesText, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource AppPanelStyle}">
+                        <StackPanel>
+                            <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock l:Tr.Text="TEST DE DÉBIT" Style="{StaticResource AppSectionLabelStyle}" />
+                                <TextBlock Grid.Column="1" l:Tr.Text="Speedtest by Ookla" FontSize="11" Margin="0,0,8,0"
+                                           VerticalAlignment="Center" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                            </Grid>
+
+                            <!-- CLI absent : proposer l'installation -->
+                            <Grid Padding="16,16" ColumnSpacing="16" Visibility="{x:Bind ViewModel.IsCliMissing, Mode=OneWay}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="4" VerticalAlignment="Center">
+                                    <TextBlock l:Tr.Text="Speedtest by Ookla n'est pas installé" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                    <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Style="{StaticResource AppToolbarAccentButtonStyle}"
+                                        IsEnabled="{x:Bind ViewModel.CanInstall, Mode=OneWay}" Click="{x:Bind ViewModel.InstallCli}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsInstalling, Mode=OneWay}"
+                                                      Visibility="{x:Bind ViewModel.IsInstalling, Mode=OneWay}" />
+                                        <TextBlock l:Tr.Text="Installer (winget)" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+
+                            <StackPanel Visibility="{x:Bind ViewModel.IsCliReady, Mode=OneWay}">
+                                <!-- Jauge + commandes -->
+                                <Grid Padding="20,20,20,12" ColumnSpacing="28">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <controls:ArcGauge Width="210" Height="210" Thickness="12"
+                                                       Value="{x:Bind ViewModel.Progress, Mode=OneWay}">
+                                        <controls:ArcGauge.Center>
+                                            <StackPanel HorizontalAlignment="Center" Spacing="0">
+                                                <TextBlock Text="{x:Bind ViewModel.LiveLabel, Mode=OneWay}" FontSize="11" HorizontalAlignment="Center"
+                                                           MaxWidth="150" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                                <TextBlock Text="{x:Bind ViewModel.LiveValue, Mode=OneWay}" HorizontalAlignment="Center"
+                                                           FontFamily="Segoe UI Variable Display" FontSize="46" FontWeight="SemiBold"
+                                                           Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                                <TextBlock Text="{x:Bind ViewModel.LiveUnit, Mode=OneWay}" FontSize="13" HorizontalAlignment="Center"
+                                                           Foreground="{ThemeResource AppAccentBrush}" />
+                                            </StackPanel>
+                                        </controls:ArcGauge.Center>
+                                    </controls:ArcGauge>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="14" MaxWidth="340" HorizontalAlignment="Left">
+                                        <Button HorizontalAlignment="Stretch" Height="42" Style="{StaticResource AccentButtonStyle}"
+                                                CornerRadius="8" Click="{x:Bind ViewModel.RunOrStop}">
+                                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                                <FontIcon Glyph="{x:Bind ViewModel.RunButtonGlyph, Mode=OneWay}" FontSize="14" />
+                                                <TextBlock Text="{x:Bind ViewModel.RunButtonText, Mode=OneWay}" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                        </Button>
+                                        <ComboBox HorizontalAlignment="Stretch" l:Tr.Header="Serveur"
+                                                  IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
+                                                  ItemsSource="{x:Bind ViewModel.Servers}"
+                                                  SelectedItem="{x:Bind ViewModel.SelectedServer, Mode=TwoWay}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="net:SpeedtestServer">
+                                                    <TextBlock Text="{x:Bind Label}" TextTrimming="CharacterEllipsis" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}"
+                                                   Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Les trois mesures -->
+                                <Grid Padding="16,4,16,16" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Style="{StaticResource AppCardStyle}" Opacity="{x:Bind ViewModel.PingOpacity, Mode=OneWay}">
+                                        <StackPanel Spacing="2">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <FontIcon Glyph="&#xE916;" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                                <TextBlock l:Tr.Text="Ping (ms)" Style="{StaticResource StatCaptionStyle}" />
+                                            </StackPanel>
+                                            <TextBlock Text="{x:Bind ViewModel.Ping, Mode=OneWay}" Style="{StaticResource StatValueStyle}" />
+                                            <TextBlock Text="{x:Bind ViewModel.Jitter, Mode=OneWay}" Style="{StaticResource StatCaptionStyle}" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Grid.Column="1" Style="{StaticResource AppCardStyle}" Opacity="{x:Bind ViewModel.DownloadOpacity, Mode=OneWay}">
+                                        <StackPanel Spacing="2">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <FontIcon Glyph="&#xE896;" FontSize="12" Foreground="{ThemeResource AppAccentBrush}" />
+                                                <TextBlock l:Tr.Text="Descendant (Mbit/s)" Style="{StaticResource StatCaptionStyle}" />
+                                            </StackPanel>
+                                            <TextBlock Text="{x:Bind ViewModel.Download, Mode=OneWay}" Style="{StaticResource StatValueStyle}" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Grid.Column="2" Style="{StaticResource AppCardStyle}" Opacity="{x:Bind ViewModel.UploadOpacity, Mode=OneWay}">
+                                        <StackPanel Spacing="2">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <FontIcon Glyph="&#xE898;" FontSize="12" Foreground="{ThemeResource AppAccentBrush}" />
+                                                <TextBlock l:Tr.Text="Montant (Mbit/s)" Style="{StaticResource StatCaptionStyle}" />
+                                            </StackPanel>
+                                            <TextBlock Text="{x:Bind ViewModel.Upload, Mode=OneWay}" Style="{StaticResource StatValueStyle}" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <!-- Résultat -->
+                                <Grid Padding="16,10" ColumnSpacing="16" BorderBrush="{ThemeResource AppDividerBrush}" BorderThickness="0,1,0,0"
+                                      Visibility="{x:Bind ViewModel.HasResultInfo, Mode=OneWay}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind ViewModel.ResultInfo, Mode=OneWay}" VerticalAlignment="Center"
+                                               Style="{StaticResource AppCaptionStyle}" />
+                                    <HyperlinkButton Grid.Column="1" VerticalAlignment="Center" l:Tr.Content="Voir sur speedtest.net" FontSize="12"
+                                                     NavigateUri="{x:Bind ViewModel.ResultUri, Mode=OneWay}"
+                                                     Visibility="{x:Bind ViewModel.HasResultUrl, Mode=OneWay}" />
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Page>

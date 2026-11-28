@@ -1,0 +1,682 @@
+using System.Collections.ObjectModel;
+using AppBureau.Apps;
+using AppBureau.Games;
+using AppBureau.ViewModels;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+
+namespace AppBureau.Pages;
+
+/// <summary>
+/// Page Jeux : liste des jeux à gauche (comme le mélangeur), contenu du jeu choisi à droite.
+/// Fortnite : boutique du jour (clic = fiche avec vidéo) et Sauver le monde. Valorant : boutique personnelle.
+/// </summary>
+public sealed partial class GamesPage : Page
+{
+    // Jeu affiché en dernier (retrouvé en revenant sur la page, ou après un changement de langue).
+    private static string _lastGame = "fortnite";
+
+    private readonly GameEntry _fortniteEntry = new("fortnite", "Fortnite", "");
+    private readonly GameEntry _valorantEntry = new("valorant", "Valorant", "");
+    private readonly GameEntry _wuwaEntry = new("wuwa", "Wuthering Waves", "");
+    private object? _detail;
+    private CancellationTokenSource? _previewCts;
+    private static readonly Microsoft.UI.Xaml.Media.Imaging.BitmapImage VpIcon =
+        new(new Uri("https://media.valorant-api.com/currencies/85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741/displayicon.png"));
+    private string? _detailVideo;
+
+    public GamesPage()
+    {
+        Fortnite = new FortniteViewModel();
+        FortniteTracker = new FortniteTrackerViewModel();
+        Valorant = new ValorantViewModel();
+        Locker = new ValorantLockerViewModel();
+        Wuwa = new WuwaViewModel();
+        Games = [_fortniteEntry, _valorantEntry, _wuwaEntry];
+        InitializeComponent();
+
+        AccountPicker.ViewModel = Valorant;
+        Fortnite.SectionsChanged += UpdateShopSource;
+        Fortnite.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(FortniteViewModel.Summary))
+                _fortniteEntry.Subtitle = Fortnite.Summary;
+        };
+        Wuwa.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(WuwaViewModel.Summary))
+                _wuwaEntry.Subtitle = Wuwa.Summary;
+        };
+        Valorant.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ValorantViewModel.Summary))
+                _valorantEntry.Subtitle = Valorant.Summary;
+            else if (e.PropertyName == nameof(ValorantViewModel.SelectedAccount) && _valorantTab == "locker")
+                ShowLockerAccount();
+            else if (e.PropertyName == nameof(ValorantViewModel.SelectedAccount) && _valorantTab == "career")
+                CareerView.Career.ShowAccount(Valorant.SelectedAccount?.Puuid);
+
+            // Liste des comptes relue (SelectedAccount est remis après) : « Oublier » efface aussi la carrière gardée.
+            if (e.PropertyName == nameof(ValorantViewModel.SelectedAccount) && Valorant.Accounts.Count > 0)
+                ValorantCareerService.Prune(Valorant.Accounts.Select(a => a.Puuid));
+        };
+
+        Loaded += OnLoaded;
+        Unloaded += (_, _) =>
+        {
+            CloseItem();
+            Fortnite.Dispose();
+            FortniteTracker.Dispose();
+            Valorant.Dispose();
+            Locker.Dispose();
+            Wuwa.Dispose();
+            CareerView.Career.Cancel();
+            VideoView.Close();
+        };
+    }
+
+    public FortniteViewModel Fortnite { get; }
+    public ValorantViewModel Valorant { get; }
+
+    public FortniteTrackerViewModel FortniteTracker { get; }
+    public ValorantLockerViewModel Locker { get; }
+    public WuwaViewModel Wuwa { get; }
+    public ObservableCollection<GameEntry> Games { get; }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        GameList.SelectedItem = Games.FirstOrDefault(g => g.Key == _lastGame) ?? Games[0];
+
+        // Tous les jeux se chargent : la liste montre l'état de chacun (rotation, Riot Client, bannière…).
+        Fortnite.Start();
+        Valorant.Start();
+        Wuwa.Start();
+
+        if (GameInstalls.FortniteExe() is { } fortnite)
+            _fortniteEntry.Icon = await IconLoader.LoadAsync(fortnite);
+        if (GameInstalls.ValorantExe() is { } valorant)
+            _valorantEntry.Icon = await IconLoader.LoadAsync(valorant);
+        if (GameInstalls.WuwaExe() is { } wuwa)
+            _wuwaEntry.Icon = await IconLoader.LoadAsync(wuwa);
+    }
+
+    // ======================= Jeux =======================
+
+    private void GameList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (GameList.SelectedItem is not GameEntry game)
+        {
+            // Pas de « rien de sélectionné » : on revient au jeu affiché.
+            if (e.RemovedItems.FirstOrDefault() is GameEntry previous)
+                GameList.SelectedItem = previous;
+            return;
+        }
+
+        _lastGame = game.Key;
+        FortnitePanel.Visibility = game == _fortniteEntry ? Visibility.Visible : Visibility.Collapsed;
+        ValorantPanel.Visibility = game == _valorantEntry ? Visibility.Visible : Visibility.Collapsed;
+        WuwaPanel.Visibility = game == _wuwaEntry ? Visibility.Visible : Visibility.Collapsed;
+        FortniteVbucks.Visibility = FortnitePanel.Visibility;
+    }
+
+    private void Refresh_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastGame == "wuwa")
+            Wuwa.Refresh();
+        else if (_lastGame == "valorant" && _valorantTab == "locker")
+            Locker.Refresh();
+        else if (_lastGame == "valorant" && _valorantTab == "career")
+            CareerView.Career.Refresh();
+        else if (_lastGame == "valorant")
+            Valorant.Refresh();
+        else if (FortniteAccountPanel.Visibility == Visibility.Visible)
+            FortniteTracker.Refresh();
+        else
+            Fortnite.Refresh();
+    }
+
+    // ======================= Onglets Valorant =======================
+
+    // Onglet Valorant affiché (Tag du SelectorBarItem : store, locker…).
+    private string _valorantTab = "store";
+
+    private void ValorantSections_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) =>
+        ShowValorantTab(sender.SelectedItem?.Tag as string ?? "store");
+
+    private void ShowValorantTab(string tag)
+    {
+        _valorantTab = tag;
+        StorePanel.Visibility = tag == "store" ? Visibility.Visible : Visibility.Collapsed;
+        LockerPanel.Visibility = tag == "locker" ? Visibility.Visible : Visibility.Collapsed;
+        CareerView.Visibility = tag == "career" ? Visibility.Visible : Visibility.Collapsed;
+        if (tag == "locker")
+            ShowLockerAccount();
+        else if (tag == "career")
+        {
+            CareerView.Career.ShowAccount(Valorant.SelectedAccount?.Puuid);
+            CareerView.Career.Start(Valorant.SelectedAccount?.Puuid);
+        }
+    }
+
+    /// <summary>Le casier suit le compte choisi dans la liste (relu s'il est connecté).</summary>
+    private void ShowLockerAccount() =>
+        Locker.ShowAccount(Valorant.SelectedAccount?.Puuid, Valorant.SelectedAccount?.IsLive == true);
+
+    // ======================= Fortnite =======================
+
+    private void UpdateShopSource()
+    {
+        ShopSource.Source = Fortnite.Sections;
+        ShopGrid.ItemsSource = ShopSource.View;
+    }
+
+    private void FortniteSections_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        var index = sender.Items.IndexOf(sender.SelectedItem);
+        var shop = index == 0 ? Visibility.Visible : Visibility.Collapsed;
+        StwPanel.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
+        FortniteAccountPanel.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
+        ShopGrid.Visibility = shop;
+        ShopSearch.Visibility = shop;
+        ShopKind.Visibility = shop;
+        ShopStatus.Visibility = shop;
+        ShopCountdown.Visibility = shop;
+        ShopEmpty.Opacity = index == 0 ? 1 : 0;
+        if (index == 2)
+            FortniteTracker.Start();
+    }
+
+    private void TrackerPlayer_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+            FortniteTracker.Search();
+    }
+
+    /// <summary>
+    /// Connexion Epic : la page de connexion d'Epic s'ouvre dans une fenêtre de l'app (le mot de passe est tapé chez Epic).
+    /// Une fois connecté, Epic affiche un petit JSON avec un code d'autorisation : on le lit et la fenêtre se ferme.
+    /// </summary>
+    private async void ConnectEpic_Click(object sender, RoutedEventArgs e)
+    {
+        var view = new WebView2 { Width = 500, Height = 640 };
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = Loc.T("Connexion à Epic Games"),
+            Content = view,
+            CloseButtonText = Loc.T("Annuler"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+        dialog.Resources["ContentDialogMaxWidth"] = 640.0;
+        dialog.Resources["ContentDialogMaxHeight"] = 860.0;
+
+        string? code = null;
+        view.Loaded += async (_, _) =>
+        {
+            try
+            {
+                await view.EnsureCoreWebView2Async(await ShowcasePlayer.EnvironmentAsync());
+                var core = view.CoreWebView2;
+                core.Settings.AreDevToolsEnabled = false;
+                core.Settings.IsStatusBarEnabled = false;
+                // Connexion Google / Apple / Xbox… : la fenêtre surgissante s'ouvre au même endroit.
+                core.NewWindowRequested += (_, a) =>
+                {
+                    a.Handled = true;
+                    core.Navigate(a.Uri);
+                };
+                core.NavigationCompleted += async (_, _) =>
+                {
+                    if (code is not null || !core.Source.StartsWith("https://www.epicgames.com/id/api/redirect", StringComparison.OrdinalIgnoreCase))
+                        return;
+                    var json = await core.ExecuteScriptAsync("document.body.innerText");
+                    var text = System.Text.Json.JsonSerializer.Deserialize<string>(json) ?? "";
+                    code = EpicAccountService.CodeFromRedirect(text);
+                    if (code is not null)
+                        dialog.Hide();
+                };
+                // Déjà connecté dans ce WebView ? La redirection donne le code tout de suite ; sinon Epic montre la connexion.
+                core.Navigate(EpicAccountService.LoginUrl);
+            }
+            catch (Exception ex)
+            {
+                dialog.Content = new TextBlock { Text = ex.Message, TextWrapping = TextWrapping.Wrap };
+            }
+        };
+
+        await dialog.ShowAsync();
+        view.Close();
+        if (code is not null)
+            await FortniteTracker.ConnectAsync(code);
+    }
+    private async void OpenFortniteDb_Click(object sender, RoutedEventArgs e) =>
+        await Windows.System.Launcher.LaunchUriAsync(new Uri("https://fortnitedb.com/"));
+
+    // ======================= Fiche d'un objet =======================
+
+    private void ShopGrid_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is ShopOfferItem item)
+            OpenItem(item);
+    }
+
+    private void OpenItem(ShopOfferItem item)
+    {
+        _detail = item;
+        var offer = item.Offer;
+
+        DetailName.Text = offer.Name;
+        DetailType.Text = string.Join(" · ", new[] { item.Type, offer.RarityText }.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct());
+        DetailPrice.Text = item.PriceText;
+        DetailVbuck.Source = item.VbuckIcon;
+        DetailRegularPrice.Text = item.RegularPriceText;
+        DetailRegularPrice.Visibility = item.HasDiscount ? Visibility.Visible : Visibility.Collapsed;
+        SetText(DetailDescription, offer.Description);
+        SetText(DetailSet, offer.SetText);
+        SetText(DetailIntro, offer.IntroText);
+        MediaArea.Background = item.Background;
+
+        var contents = offer.Items.Count > 1 ? offer.Items.Select(i => new FortniteContentItem(i)).ToList() : [];
+        ContentList.ItemsSource = contents;
+        ContentList.Visibility = Visibility.Visible;
+        VariantList.Visibility = Visibility.Collapsed;
+        ContentTitle.Text = Loc.T("CONTENU");
+        ContentPanel.Visibility = contents.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ContentColumn.Width = new GridLength(contents.Count > 0 ? 260 : 0);
+
+        ItemOverlay.Visibility = Visibility.Visible;
+        LayoutItemCard();
+        ShowMedia(offer.VideoId, item.Image);
+    }
+
+    private async void ShowMedia(string? videoId, Microsoft.UI.Xaml.Media.ImageSource? image)
+    {
+        _detailVideo = videoId;
+        YouTubeLink.Visibility = videoId is null ? Visibility.Collapsed : Visibility.Visible;
+        if (videoId is null)
+        {
+            ShowcasePlayer.Stop(VideoView);
+            VideoView.Visibility = Visibility.Collapsed;
+            ImageArea.Visibility = Visibility.Visible;
+            DetailImage.Source = image;
+            return;
+        }
+
+        ImageArea.Visibility = Visibility.Collapsed;
+        VideoView.Visibility = Visibility.Visible;
+        try
+        {
+            await ShowcasePlayer.PlayAsync(VideoView, videoId);
+        }
+        catch (Exception)
+        {
+            // WebView2 indisponible : l'image reste, le lien YouTube aussi.
+            VideoView.Visibility = Visibility.Collapsed;
+            ImageArea.Visibility = Visibility.Visible;
+            DetailImage.Source = image;
+        }
+    }
+
+    // ---- Fiche Valorant : skin (niveaux et variantes, avec leurs vidéos) ou pack (son contenu) ----
+
+    private void SkinTile_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is ValorantSkinItem item)
+            OpenValorant(item, item.Name, Loc.T("Skin"), item.PriceText, item.HasDiscount ? item.BasePriceText : null, item.Image, item.Glow);
+    }
+
+    /// <summary>Clic sur un skin du casier : même fiche que la boutique (niveaux, variantes, vidéos), sans prix.</summary>
+    private void LockerSkin_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is ValorantOwnedSkinItem item)
+            OpenValorant(item, item.Name, string.Join(" · ", new[] { item.WeaponName, item.IsEquipped ? Loc.T("Équipé") : Loc.T("Possédé") }),
+                "", null, item.Image, item.Glow);
+    }
+
+    // ---- Fiche Wuthering Waves : présentation du personnage (ou de l'arme) en vedette, puis des 4★ ----
+
+    private void WuwaBanner_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is WuwaBannerItem item)
+            OpenWuwa(item);
+    }
+
+    private async void OpenWuwa(WuwaBannerItem item)
+    {
+        _detail = item;
+        _previewCts?.Cancel();
+        var cts = _previewCts = new CancellationTokenSource();
+        var banner = item.Banner;
+
+        DetailName.Text = item.Featured;
+        DetailType.Text = $"{item.KindText} 5★ · {item.Title}";
+        DetailPrice.Text = "";
+        DetailVbuck.Source = null;
+        DetailRegularPrice.Visibility = Visibility.Collapsed;
+        SetText(DetailDescription, Loc.F("Version {0} · {1}", banner.Version, item.DatesText));
+        SetText(DetailSet, item.FourStarText);
+        SetText(DetailIntro, Loc.T("Présentations : vidéos YouTube (celles de Kuro Games quand elles existent). Bannières : wiki Wuthering Waves (Fandom)."));
+        MediaArea.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black);
+        YouTubeLink.Visibility = Visibility.Collapsed;
+
+        ContentList.Visibility = Visibility.Collapsed;
+        VariantList.ItemsSource = null;
+        VariantList.Visibility = Visibility.Visible;
+        ContentPanel.Visibility = Visibility.Visible;
+        ContentColumn.Width = new GridLength(280);
+        ContentTitle.Text = Loc.T("EN VEDETTE");
+        VariantLoading.IsActive = true;
+
+        ItemOverlay.Visibility = Visibility.Visible;
+        LayoutItemCard();
+        ShowClip(null, item.Image);
+
+        try
+        {
+            // Une recherche par vedette, en parallèle (gardées en mémoire : rouvrir la fiche est immédiat).
+            var names = banner.FourStars.Prepend(banner.Featured).ToList();
+            var icons = banner.FourStarIcons.Prepend(banner.FeaturedIcon).ToList();
+            var videos = await Task.WhenAll(names.Select(n => YouTubeSearch.FirstVideoAsync(
+                banner.IsWeapon ? $"Wuthering Waves {n} weapon showcase" : $"Wuthering Waves Resonator Showcase {n}",
+                "Wuthering Waves", cts.Token)));
+            if (cts.IsCancellationRequested)
+                return;
+            // Recherche YouTube avec le nom anglais (celui des vidéos), affichage dans la langue de l'app.
+            var rows = names.Select((n, i) => new ValorantVariantItem(WuwaNames.Show(n),
+                (i == 0 ? "5★" : "4★") + (videos[i] is null ? "" : " · " + Loc.T("Vidéo YouTube")),
+                icons.ElementAtOrDefault(i), null, null, null, videos[i])).ToList();
+            VariantList.ItemsSource = rows;
+            if (rows.FirstOrDefault(r => r.HasVideo) is { } first)
+            {
+                VariantList.SelectedItem = first;
+                PlayRow(first, item.Image);
+            }
+            else
+            {
+                SetText(DetailIntro, Loc.T("Aucune vidéo de présentation trouvée sur YouTube."));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            if (_previewCts == cts)
+                VariantLoading.IsActive = false;
+        }
+    }
+
+    /// <summary>Clic sur une arme du casier : tous ses skins possédés.</summary>
+    private void LockerWeapon_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is ValorantLoadoutItem weapon)
+            Locker.OpenWeapon(weapon);
+    }
+
+    private void BundleTile_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is ValorantBundleItem item)
+            OpenValorant(item, item.Name, Loc.T("Pack"), item.PriceText, item.HasDiscount ? item.BasePriceText : null, item.Image, null);
+    }
+
+    private async void OpenValorant(object item, string name, string type, string price, string? basePrice,
+        Microsoft.UI.Xaml.Media.ImageSource? image, Microsoft.UI.Xaml.Media.Brush? background)
+    {
+        _detail = item;
+        _previewCts?.Cancel();
+        var cts = _previewCts = new CancellationTokenSource();
+
+        DetailName.Text = name;
+        DetailType.Text = type;
+        DetailPrice.Text = price;
+        DetailVbuck.Source = price.Length > 0 ? VpIcon : null;
+        DetailRegularPrice.Text = basePrice ?? "";
+        DetailRegularPrice.Visibility = basePrice is null ? Visibility.Collapsed : Visibility.Visible;
+        SetText(DetailDescription, "");
+        SetText(DetailSet, "");
+        SetText(DetailIntro, Loc.T("Présentation complète : vidéo YouTube (créateurs, pas Riot). Niveaux et variantes : valorant-api.com. Clique sur une ligne pour la voir."));
+        MediaArea.Background = background ?? new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black);
+        YouTubeLink.Visibility = Visibility.Collapsed;
+
+        ContentList.Visibility = Visibility.Collapsed;
+        VariantList.ItemsSource = null;
+        VariantList.Visibility = Visibility.Visible;
+        ContentPanel.Visibility = Visibility.Visible;
+        ContentColumn.Width = new GridLength(280);
+        ContentTitle.Text = item is ValorantBundleItem ? Loc.T("CONTENU") : Loc.T("NIVEAUX ET VARIANTES");
+        VariantLoading.IsActive = true;
+
+        ItemOverlay.Visibility = Visibility.Visible;
+        LayoutItemCard();
+        ShowClip(null, image);
+
+        var language = Loc.IsEnglish ? "en-US" : "fr-FR";
+        // Vidéo de présentation complète (YouTube), cherchée pendant qu'on lit les niveaux et variantes.
+        var showcase = ValorantShowcaseAsync(item, name, cts.Token);
+        try
+        {
+            List<ValorantVariantItem> rows;
+            if (item is ValorantSkinItem skin)
+            {
+                rows = await SkinRowsAsync(skin.Skin.Id, language, cts.Token);
+            }
+            else if (item is ValorantOwnedSkinItem owned)
+            {
+                rows = owned.Skin.FirstLevelId is { } level ? await SkinRowsAsync(level, language, cts.Token) : [];
+            }
+            else
+            {
+                var bundle = ((ValorantBundleItem)item).Bundle;
+                var entries = bundle.Items is { Count: > 0 } items
+                    ? await ValorantPreviewService.BundleAsync(items, language, cts.Token)
+                    : [];
+                rows = entries.Select(en => new ValorantVariantItem(en.Name,
+                    en.Price > 0 ? $"{en.Kind} · {GameFormat.Price(en.Price)} VP" : en.Kind, en.Image, null, null,
+                    en.IsSkin ? en.Id : null)).ToList();
+                if (rows.Count == 0)
+                    SetText(DetailIntro, Loc.T("Contenu du pack indisponible : actualise la boutique Valorant."));
+            }
+            var videoId = await showcase;
+            if (cts.IsCancellationRequested)
+                return;
+            if (videoId is not null)
+                rows.Insert(0, new ValorantVariantItem(Loc.T("Présentation complète"), Loc.T("Vidéo YouTube"),
+                    ValorantImageUrl(item), null, null, null, videoId));
+            VariantList.ItemsSource = rows;
+            ContentPanel.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ContentColumn.Width = new GridLength(rows.Count > 0 ? 280 : 0);
+
+            // La présentation YouTube d'abord ; sinon la vidéo Riot du niveau le plus haut (la dernière).
+            if ((rows.FirstOrDefault(r => r.YouTubeId is not null) ?? rows.LastOrDefault(r => r.HasVideo)) is { } first)
+            {
+                VariantList.SelectedItem = first;
+                PlayRow(first, image);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception)
+        {
+            SetText(DetailIntro, Loc.T("Aperçu indisponible (valorant-api.com injoignable)."));
+        }
+        finally
+        {
+            if (_previewCts == cts)
+                VariantLoading.IsActive = false;
+        }
+    }
+
+    private static async Task<List<ValorantVariantItem>> SkinRowsAsync(string levelId, string language, CancellationToken ct)
+    {
+        var preview = await ValorantPreviewService.SkinAsync(levelId, language, ct);
+        if (preview is null)
+            return [];
+        var rows = preview.Levels.Select(l => new ValorantVariantItem(l.Name,
+            l.Video is null ? Loc.T("Image") : Loc.T("Vidéo"), l.Image ?? preview.Image, null, l.Video)).ToList();
+        rows.AddRange(preview.Chromas.Select(c => new ValorantVariantItem(c.Name,
+            c.Video is null ? Loc.T("Variante de couleur") : Loc.T("Variante de couleur · vidéo"), c.Image, c.Swatch, c.Video)));
+        return rows;
+    }
+
+    private async void VariantList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not ValorantVariantItem row)
+            return;
+        if (row.HasVideo || row.SkinLevelId is null)
+        {
+            PlayRow(row, row.Image);
+            return;
+        }
+        // Skin d'un pack : sa présentation YouTube, sinon sa meilleure vidéo Riot.
+        ShowClip(null, row.Image);
+        var ct = _previewCts?.Token ?? default;
+        try
+        {
+            var english = (await ValorantPreviewService.SkinAsync(row.SkinLevelId, "en-US", ct))?.Name ?? row.Name;
+            if (await YouTubeSearch.FirstVideoAsync($"{english} Valorant skin showcase", null, ct) is { } id)
+            {
+                if (VariantList.SelectedItem == row)
+                    ShowMedia(id, row.Image);
+                return;
+            }
+            var rows = await SkinRowsAsync(row.SkinLevelId, Loc.IsEnglish ? "en-US" : "fr-FR", ct);
+            if (rows.LastOrDefault(r => r.HasVideo) is { } video && VariantList.SelectedItem == row)
+                ShowClip(video.Video, row.Image);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    /// <summary>Une ligne de la fiche : sa présentation YouTube, sa vidéo Riot, sinon son image.</summary>
+    private void PlayRow(ValorantVariantItem row, Microsoft.UI.Xaml.Media.ImageSource? fallback)
+    {
+        if (row.YouTubeId is { } id)
+            ShowMedia(id, row.Image ?? fallback);
+        else
+            ShowClip(row.Video, row.Image ?? fallback);
+    }
+
+    /// <summary>Vidéo YouTube de présentation du skin ou du pack (cherchée avec son nom anglais), null sinon.</summary>
+    private static async Task<string?> ValorantShowcaseAsync(object item, string name, CancellationToken ct)
+    {
+        try
+        {
+            var english = item switch
+            {
+                ValorantSkinItem s => (await ValorantPreviewService.SkinAsync(s.Skin.Id, "en-US", ct))?.Name,
+                ValorantOwnedSkinItem { Skin.FirstLevelId: { } level } => (await ValorantPreviewService.SkinAsync(level, "en-US", ct))?.Name,
+                ValorantBundleItem b => await ValorantPreviewService.BundleNameAsync(b.Bundle.Id, "en-US", ct),
+                _ => null,
+            } ?? name;
+            var query = item is ValorantBundleItem ? $"Valorant {english} bundle showcase" : $"{english} Valorant skin showcase";
+            return await YouTubeSearch.FirstVideoAsync(query, null, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    private static string? ValorantImageUrl(object item) => item switch
+    {
+        ValorantSkinItem s => s.Skin.ImageUrl,
+        ValorantOwnedSkinItem o => o.Skin.ImageUrl,
+        ValorantBundleItem b => b.Bundle.ImageUrl,
+        _ => null,
+    };
+
+    /// <summary>Vidéo mp4 (aperçu de skin) dans le lecteur, sinon l'image.</summary>
+    private async void ShowClip(string? url, Microsoft.UI.Xaml.Media.ImageSource? image)
+    {
+        _detailVideo = null;
+        YouTubeLink.Visibility = Visibility.Collapsed;
+        if (url is null)
+        {
+            ShowcasePlayer.Stop(VideoView);
+            VideoView.Visibility = Visibility.Collapsed;
+            ImageArea.Visibility = Visibility.Visible;
+            DetailImage.Source = image;
+            return;
+        }
+        ImageArea.Visibility = Visibility.Collapsed;
+        VideoView.Visibility = Visibility.Visible;
+        try
+        {
+            await ShowcasePlayer.PlayClipAsync(VideoView, url);
+        }
+        catch (Exception)
+        {
+            VideoView.Visibility = Visibility.Collapsed;
+            ImageArea.Visibility = Visibility.Visible;
+            DetailImage.Source = image;
+        }
+    }
+
+    private void ContentList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not FortniteContentItem content)
+            return;
+        if (content.HasVideo)
+            ShowMedia(content.Info.VideoId, null);
+        else
+            ShowMedia(null, GameFormat.Image(content.Info.Icon, 512));
+    }
+
+    private async void YouTubeLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (_detailVideo is { } id)
+            await Windows.System.Launcher.LaunchUriAsync(ShowcasePlayer.YouTubeUri(id));
+    }
+
+    private void CloseItem_Click(object sender, RoutedEventArgs e) => CloseItem();
+
+    private void ItemOverlay_Tapped(object sender, TappedRoutedEventArgs e) => CloseItem();
+
+    // Un clic dans la fiche ne la ferme pas.
+    private void ItemCard_Tapped(object sender, TappedRoutedEventArgs e) => e.Handled = true;
+
+    private void Escape_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (ItemOverlay.Visibility == Visibility.Visible)
+        {
+            CloseItem();
+            args.Handled = true;
+        }
+    }
+
+    private void CloseItem()
+    {
+        if (_detail is null)
+            return;
+        _detail = null;
+        _previewCts?.Cancel();
+        ShowcasePlayer.Stop(VideoView);
+        ItemOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private void ItemOverlay_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (ItemOverlay.Visibility == Visibility.Visible)
+            LayoutItemCard();
+    }
+
+    /// <summary>Fiche aussi large que possible (880 max), vidéo en 16:9, et au moins 210 px pour le texte.</summary>
+    private void LayoutItemCard()
+    {
+        var width = Math.Min(880, Math.Max(320, ItemOverlay.ActualWidth - 64));
+        var height = Math.Max(360, ItemOverlay.ActualHeight - 48);
+        var media = Math.Min(width * 9 / 16, Math.Max(180, height - 230));
+        ItemCard.Width = width;
+        ItemCard.MaxHeight = height;
+        MediaArea.Height = media;
+    }
+
+    private static void SetText(TextBlock block, string text)
+    {
+        block.Text = text;
+        block.Visibility = string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+}

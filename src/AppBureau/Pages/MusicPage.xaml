@@ -1,0 +1,805 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="AppBureau.Pages.MusicPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:AppBureau.Shell"
+    xmlns:music="using:AppBureau.Music"
+    Background="Transparent">
+
+    <Page.Resources>
+        <SolidColorBrush x:Key="SpotifyGreenBrush" Color="#1ED760" />
+
+        <Style x:Key="TransportButtonStyle" TargetType="Button" BasedOn="{StaticResource AppIconButtonStyle}">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="Foreground" Value="{ThemeResource AppTextPrimaryBrush}" />
+        </Style>
+
+        <Style x:Key="PlayButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+            <Setter Property="Width" Value="42" />
+            <Setter Property="Height" Value="42" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="21" />
+        </Style>
+
+        <Style x:Key="RowIconButtonStyle" TargetType="Button" BasedOn="{StaticResource AppIconButtonStyle}">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+        </Style>
+
+        <Style x:Key="TrackListStyle" TargetType="ListView">
+            <Setter Property="SelectionMode" Value="None" />
+            <Setter Property="IsItemClickEnabled" Value="True" />
+            <Setter Property="Padding" Value="0,4" />
+        </Style>
+
+        <!-- Résultat YouTube Music : clic = lire (la radio suit). -->
+        <DataTemplate x:Key="TrackRowTemplate" x:DataType="music:MusicTrack">
+            <Grid ColumnSpacing="12" Padding="2,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="44" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="44" Height="44" CornerRadius="6" Background="{ThemeResource AppCardBrush}">
+                    <Image Source="{x:Bind Cover}" Stretch="UniformToFill" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                    <TextBlock Text="{x:Bind Subtitle}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{x:Bind DurationText}" Style="{StaticResource AppValueStyle}" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2">
+                    <Button Style="{StaticResource RowIconButtonStyle}" Tag="{x:Bind}" Click="PlayNext_Click" l:Tr.ToolTip="Lire ensuite">
+                        <FontIcon Glyph="&#xE893;" FontSize="13" />
+                    </Button>
+                    <Button Style="{StaticResource RowIconButtonStyle}" Tag="{x:Bind}" Click="AddToQueue_Click" l:Tr.ToolTip="Ajouter à la file d'attente">
+                        <FontIcon Glyph="&#xE710;" FontSize="13" />
+                    </Button>
+                    <Button Style="{StaticResource RowIconButtonStyle}" Tag="{x:Bind}" Click="Download_Click" l:Tr.ToolTip="Télécharger dans le dossier Musique">
+                        <FontIcon Glyph="&#xE896;" FontSize="13" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Titre à venir dans la file d'attente. -->
+        <DataTemplate x:Key="QueueRowTemplate" x:DataType="music:MusicTrack">
+            <Grid ColumnSpacing="10" Padding="0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="36" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="36" Height="36" CornerRadius="5" Background="{ThemeResource AppCardBrush}">
+                    <Image Source="{x:Bind Cover}" Stretch="UniformToFill" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind Title}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                    <TextBlock Text="{x:Bind Artist}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                </StackPanel>
+                <Button Grid.Column="2" Style="{StaticResource RowIconButtonStyle}" Tag="{x:Bind}" Click="RemoveFromQueue_Click" l:Tr.ToolTip="Retirer de la file">
+                    <FontIcon Glyph="&#xE711;" FontSize="11" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Titre Spotify : clic = lire dans Spotify. -->
+        <DataTemplate x:Key="SpotifyRowTemplate" x:DataType="music:MusicTrack">
+            <Grid ColumnSpacing="12" Padding="2,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="44" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="44" Height="44" CornerRadius="6" Background="{ThemeResource AppCardBrush}">
+                    <Image Source="{x:Bind Cover}" Stretch="UniformToFill" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                    <TextBlock Text="{x:Bind Subtitle}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{x:Bind DurationText}" Style="{StaticResource AppValueStyle}" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2">
+                    <Button Style="{StaticResource RowIconButtonStyle}" Tag="{x:Bind}" Click="SpotifyQueue_Click" l:Tr.ToolTip="Ajouter à la file Spotify">
+                        <FontIcon Glyph="&#xE710;" FontSize="13" />
+                    </Button>
+                    <Button Style="{StaticResource RowIconButtonStyle}" Tag="{x:Bind}" Click="PlayViaYouTube_Click"
+                            l:Tr.ToolTip="Écouter dans le lecteur intégré (YouTube Music, sans Premium)">
+                        <FontIcon Glyph="&#xE8D6;" FontSize="13" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="PlaylistRowTemplate" x:DataType="music:SpotifyPlaylist">
+            <Grid ColumnSpacing="10" Padding="0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="40" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Width="40" Height="40" CornerRadius="5" Background="{ThemeResource AppCardBrush}">
+                    <Image Source="{x:Bind music:MusicTrack.Image(CoverUrl, 80)}" Stretch="UniformToFill" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind Name}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                    <TextBlock Text="{x:Bind Owner}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Fichier téléchargé : clic = lire (la liste enchaîne). -->
+        <DataTemplate x:Key="LocalRowTemplate" x:DataType="music:MusicTrack">
+            <Grid ColumnSpacing="12" Padding="2,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="44" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="44" Height="44" CornerRadius="6" Background="{ThemeResource AppCardBrush}">
+                    <Grid>
+                        <FontIcon Glyph="&#xE8D6;" FontSize="16" Foreground="{ThemeResource AppTextTertiaryBrush}" Visibility="{x:Bind HasNoCover}" />
+                        <Image Source="{x:Bind Cover}" Stretch="UniformToFill" />
+                    </Grid>
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                    <TextBlock Text="{x:Bind Subtitle}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{x:Bind DurationText}" Style="{StaticResource AppValueStyle}" />
+                <Button Grid.Column="3" Style="{StaticResource RowIconButtonStyle}" Tag="{x:Bind}" Click="AddToQueue_Click" l:Tr.ToolTip="Ajouter à la file d'attente">
+                    <FontIcon Glyph="&#xE710;" FontSize="13" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="DownloadRowTemplate" x:DataType="music:DownloadItem">
+            <StackPanel Spacing="4" Padding="0,6">
+                <TextBlock Text="{x:Bind Track.Title}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                <TextBlock Text="{x:Bind State, Mode=OneWay}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                <ProgressBar Value="{x:Bind Progress, Mode=OneWay}" Maximum="100" Visibility="{x:Bind IsRunning, Mode=OneWay}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="DeviceRowTemplate" x:DataType="music:SpotifyDevice">
+            <Grid ColumnSpacing="10" Padding="0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="{x:Bind Glyph}" FontSize="15" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <Ellipse Grid.Column="2" Width="7" Height="7" Fill="{StaticResource SpotifyGreenBrush}" Visibility="{x:Bind IsActive}" />
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ===================== Barre d'outils ===================== -->
+        <Grid Style="{StaticResource AppPageHeaderStyle}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Spacing="1">
+                <TextBlock l:Tr.Text="Musique" Style="{StaticResource AppHeaderTitleStyle}" />
+                <TextBlock Style="{StaticResource AppHeaderSubtitleStyle}"
+                           l:Tr.Text="Spotify si tu l'as, sinon le lecteur intégré : YouTube Music en direct, préchargement et téléchargements" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <SelectorBar x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
+                    <SelectorBarItem l:Tr.Text="Lecteur" Tag="player">
+                        <SelectorBarItem.Icon>
+                            <FontIcon Glyph="&#xE8D6;" />
+                        </SelectorBarItem.Icon>
+                    </SelectorBarItem>
+                    <SelectorBarItem Text="Spotify" Tag="spotify">
+                        <SelectorBarItem.Icon>
+                            <FontIcon Glyph="&#xE93C;" />
+                        </SelectorBarItem.Icon>
+                    </SelectorBarItem>
+                    <SelectorBarItem l:Tr.Text="Téléchargements" Tag="downloads">
+                        <SelectorBarItem.Icon>
+                            <FontIcon Glyph="&#xE896;" />
+                        </SelectorBarItem.Icon>
+                    </SelectorBarItem>
+                </SelectorBar>
+                <AppBarSeparator Height="32" />
+                <Button Style="{StaticResource AppToolbarButtonStyle}" l:Tr.ToolTip="Préchargement, cache, outils, compte Spotify">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE713;" FontSize="13" />
+                        <TextBlock l:Tr.Text="Réglages" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight" Opening="SettingsFlyout_Opening">
+                            <StackPanel Width="340" Spacing="12">
+                                <TextBlock l:Tr.Text="LECTEUR INTÉGRÉ" Style="{StaticResource AppSectionLabelStyle}" />
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="110" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock l:Tr.Text="Titres préchargés à l'avance" Style="{StaticResource AppPropertyLabelStyle}" />
+                                        <TextBlock l:Tr.Text="Copiés en cache pendant l'écoute : pas d'attente entre deux titres" Style="{StaticResource AppCaptionStyle}" />
+                                    </StackPanel>
+                                    <NumberBox Grid.Column="1" Minimum="0" Maximum="10" SmallChange="1" SpinButtonPlacementMode="Compact"
+                                               Value="{x:Bind ViewModel.PrefetchCount, Mode=TwoWay}" VerticalAlignment="Center" />
+                                </Grid>
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="110" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock l:Tr.Text="Taille du cache (Mo)" Style="{StaticResource AppPropertyLabelStyle}" />
+                                        <TextBlock Text="{x:Bind ViewModel.CacheText, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}" />
+                                    </StackPanel>
+                                    <NumberBox Grid.Column="1" Minimum="100" Maximum="20000" SmallChange="100" LargeChange="500"
+                                               SpinButtonPlacementMode="Compact"
+                                               Value="{x:Bind ViewModel.CacheLimitMb, Mode=TwoWay}" VerticalAlignment="Center" />
+                                </Grid>
+                                <Button l:Tr.Content="Vider le cache" Style="{StaticResource AppToolbarButtonStyle}" Click="{x:Bind ViewModel.ClearCache}" />
+                                <ToggleSwitch l:Tr.Header="Radio automatique quand la file est finie" IsOn="{x:Bind ViewModel.AutoRadio, Mode=TwoWay}" />
+                                <ToggleSwitch l:Tr.Header="Pochettes HD, album et année depuis Spotify" IsOn="{x:Bind ViewModel.SpotifyMetadata, Mode=TwoWay}" />
+
+                                <Rectangle Height="1" Fill="{ThemeResource AppDividerBrush}" />
+                                <TextBlock l:Tr.Text="OUTILS" Style="{StaticResource AppSectionLabelStyle}" />
+                                <TextBlock Text="{x:Bind ViewModel.ToolsText, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button l:Tr.Content="Mettre à jour yt-dlp" Style="{StaticResource AppToolbarButtonStyle}"
+                                            IsEnabled="{x:Bind ViewModel.IsNotInstalling, Mode=OneWay}" Click="{x:Bind ViewModel.UpdateYtDlp}" />
+                                    <Button l:Tr.Content="Dossier des téléchargements" Style="{StaticResource AppToolbarButtonStyle}" Click="OpenFolder_Click" />
+                                </StackPanel>
+                                <TextBlock Text="{x:Bind ViewModel.ToolsMessage, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}" />
+
+                                <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.Spotify.IsSpotifyConnected, Mode=OneWay}">
+                                    <Rectangle Height="1" Fill="{ThemeResource AppDividerBrush}" />
+                                    <TextBlock Text="SPOTIFY" Style="{StaticResource AppSectionLabelStyle}" />
+                                    <TextBlock Text="{x:Bind ViewModel.Spotify.SpotifyUserText, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}" />
+                                    <Button l:Tr.Content="Se déconnecter de Spotify" Style="{StaticResource AppToolbarButtonStyle}"
+                                            Click="{x:Bind ViewModel.Spotify.DisconnectSpotify}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===================== Lecteur intégré ===================== -->
+        <Grid Grid.Row="1" Padding="{StaticResource AppWorkspacePadding}" ColumnSpacing="12" RowSpacing="12"
+              Visibility="{x:Bind ViewModel.IsPlayerTab, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="320" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Conseil : télécharger ses titres pour enchaîner sans attente. -->
+            <Border Grid.ColumnSpan="2" Style="{StaticResource AppCardStyle}" Visibility="{x:Bind ViewModel.ShowDownloadTip, Mode=OneWay}">
+                <Grid ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource AppIconTileStyle}">
+                        <FontIcon Glyph="&#xE82F;" FontSize="16" Foreground="{ThemeResource AppAccentBrush}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock l:Tr.Text="Conseil : télécharge tes titres" Foreground="{ThemeResource AppTextPrimaryBrush}" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource AppCaptionStyle}" TextWrapping="Wrap"
+                                   l:Tr.Text="Clique sur l'icône Télécharger, à droite de chaque titre. Un titre téléchargé se lance tout de suite, sans chargement : tu passes d'une musique à l'autre sans attendre. En contrepartie, chaque titre est enregistré en entier sur le disque (quelques Mo par titre)." />
+                    </StackPanel>
+                    <Button Grid.Column="2" VerticalAlignment="Center" l:Tr.Content="Compris"
+                            Style="{StaticResource AppToolbarButtonStyle}" Click="{x:Bind ViewModel.HideDownloadTip}" />
+                </Grid>
+            </Border>
+
+            <!-- yt-dlp absent : on propose de l'installer. -->
+            <Border Grid.ColumnSpan="2" Style="{StaticResource AppCardStyle}" Visibility="{x:Bind ViewModel.NeedsYtDlp, Mode=OneWay}">
+                <Grid ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource AppIconTileStyle}">
+                        <FontIcon Glyph="&#xE896;" FontSize="16" Foreground="{ThemeResource AppAccentBrush}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock l:Tr.Text="Installer yt-dlp pour écouter et télécharger" Foreground="{ThemeResource AppTextPrimaryBrush}" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource AppCaptionStyle}"
+                                   l:Tr.Text="yt-dlp récupère l'audio de YouTube Music, Deno lui sert de moteur JavaScript et ffmpeg remet les fichiers au format standard. Installés avec winget, gratuits et open source. La recherche marche déjà sans eux." />
+                        <TextBlock Text="{x:Bind ViewModel.ToolsMessage, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}" Foreground="{ThemeResource AppAccentBrush}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.IsInstalling, Mode=OneWay}" />
+                        <Button l:Tr.Content="Installer" Style="{StaticResource AppToolbarAccentButtonStyle}"
+                                IsEnabled="{x:Bind ViewModel.IsNotInstalling, Mode=OneWay}" Click="{x:Bind ViewModel.InstallYtDlp}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <AutoSuggestBox Grid.Row="1" l:Tr.Placeholder="Rechercher sur YouTube Music : titre, artiste, album…" QueryIcon="Find"
+                            Text="{x:Bind ViewModel.Query, Mode=TwoWay}" QuerySubmitted="YtSearch_QuerySubmitted" />
+
+            <Border Grid.Row="2" Style="{StaticResource AppPanelStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock l:Tr.Text="TITRES" Style="{StaticResource AppSectionLabelStyle}" />
+                        <ProgressRing Grid.Column="1" Width="14" Height="14" HorizontalAlignment="Left" Margin="10,0,0,0"
+                                      IsActive="{x:Bind ViewModel.IsSearching, Mode=OneWay}" />
+                        <!-- Suggestions : remplissent la liste quand on n'a rien cherché. -->
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Button l:Tr.Content="Rap FR" l:Tr.ToolTip="Proposer du rap français" Style="{StaticResource AppToolbarButtonStyle}"
+                                    Click="{x:Bind ViewModel.SuggestRap}" />
+                            <Button l:Tr.ToolTip="Proposer des musiques au hasard" Style="{StaticResource AppToolbarButtonStyle}"
+                                    Click="{x:Bind ViewModel.SuggestRandom}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE8B1;" FontSize="12" />
+                                    <TextBlock l:Tr.Text="Aléatoire" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Grid.Row="1" Padding="16,14" Text="{x:Bind ViewModel.SearchMessage, Mode=OneWay}" TextWrapping="Wrap"
+                               Foreground="{ThemeResource AppTextSecondaryBrush}" Visibility="{x:Bind ViewModel.HasSearchMessage, Mode=OneWay}" />
+                    <ListView Grid.Row="1" Style="{StaticResource TrackListStyle}" ItemsSource="{x:Bind ViewModel.Results}"
+                              ItemTemplate="{StaticResource TrackRowTemplate}" ItemClick="YtResult_ItemClick" />
+                </Grid>
+            </Border>
+
+            <!-- File d'attente -->
+            <Border Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Style="{StaticResource AppPanelStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock l:Tr.Text="À SUIVRE" Style="{StaticResource AppSectionLabelStyle}" />
+                        <Button Grid.Column="1" Style="{StaticResource AppIconButtonStyle}" l:Tr.ToolTip="Vider la file d'attente"
+                                Click="{x:Bind ViewModel.Player.ClearUpNext}">
+                            <FontIcon Glyph="&#xE74D;" FontSize="13" />
+                        </Button>
+                    </Grid>
+                    <TextBlock Grid.Row="1" Padding="16,14" TextWrapping="Wrap" Style="{StaticResource AppCaptionStyle}"
+                               l:Tr.Text="La file est vide. Lance un titre : la radio YouTube Music prendra la suite."
+                               Visibility="{x:Bind ViewModel.Player.HasNoUpNext, Mode=OneWay}" />
+                    <ListView Grid.Row="1" Style="{StaticResource TrackListStyle}" Padding="8,4"
+                              ItemsSource="{x:Bind ViewModel.Player.UpNext, Mode=OneWay}"
+                              ItemTemplate="{StaticResource QueueRowTemplate}" ItemClick="Queue_ItemClick" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ===================== Spotify ===================== -->
+        <Grid Grid.Row="1" Visibility="{x:Bind ViewModel.IsSpotifyTab, Mode=OneWay}">
+            <!-- Pas encore connecté : marche à suivre. -->
+            <ScrollViewer Visibility="{x:Bind ViewModel.Spotify.NeedsSpotifySetup, Mode=OneWay}">
+                <Border Style="{StaticResource AppPanelStyle}" Margin="16" MaxWidth="720" HorizontalAlignment="Center" VerticalAlignment="Top" Padding="24,20">
+                    <StackPanel Spacing="14">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Border Style="{StaticResource AppIconTileStyle}">
+                                <FontIcon Glyph="&#xE93C;" FontSize="16" Foreground="{StaticResource SpotifyGreenBrush}" />
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock l:Tr.Text="Connecter Spotify" Style="{StaticResource AppHeaderTitleStyle}" />
+                                <TextBlock l:Tr.Text="L'app pilote ton Spotify (ce PC, ton téléphone, une enceinte) : recherche, playlists, titres likés, file d'attente."
+                                           Style="{StaticResource AppCaptionStyle}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Border Style="{StaticResource AppCardStyle}" BorderBrush="{ThemeResource AppWarningBrush}">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE7BA;" FontSize="18" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{ThemeResource AppWarningBrush}" />
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock l:Tr.Text="Spotify Premium obligatoire" FontWeight="SemiBold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                               l:Tr.Text="Cet onglet ne marche qu'avec un vrai abonnement Spotify Premium : sans Premium, Spotify refuse toutes les demandes (recherche, playlists, lecture). Il faut aussi créer une petite app sur le site développeur de Spotify (gratuit, 2 minutes). Sans Premium, utilise l'onglet Lecteur." />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <TextBlock l:Tr.Text="1. Ouvre le tableau de bord Spotify for Developers et crée une app (« Create app »)." TextWrapping="Wrap" />
+                        <Button l:Tr.Content="Ouvrir developer.spotify.com" Style="{StaticResource AppToolbarButtonStyle}" Click="OpenSpotifyDashboard_Click" />
+                        <TextBlock l:Tr.Text="2. Dans « Redirect URIs », ajoute exactement cette adresse, et coche « Web API » :" TextWrapping="Wrap" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Text="{x:Bind ViewModel.Spotify.RedirectUri}" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" />
+                            <Button Grid.Column="1" l:Tr.Content="Copier" Style="{StaticResource AppToolbarButtonStyle}" Click="CopyRedirect_Click" />
+                        </Grid>
+                        <TextBlock l:Tr.Text="3. Copie le « Client ID » de l'app (dans Settings) et colle-le ici, puis connecte-toi." TextWrapping="Wrap" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox l:Tr.Placeholder="Client ID (32 caractères)" Text="{x:Bind ViewModel.Spotify.ClientIdInput, Mode=TwoWay}"
+                                     FontFamily="Cascadia Mono, Consolas" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                <Button l:Tr.Content="Se connecter" Style="{StaticResource AppToolbarAccentButtonStyle}"
+                                        IsEnabled="{x:Bind ViewModel.Spotify.IsNotConnecting, Mode=OneWay}" Click="{x:Bind ViewModel.Spotify.ConnectSpotify}" />
+                                <Button l:Tr.Content="Annuler" Style="{StaticResource AppToolbarButtonStyle}"
+                                        Visibility="{x:Bind ViewModel.Spotify.IsConnecting, Mode=OneWay}" Click="{x:Bind ViewModel.Spotify.CancelConnect}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{x:Bind ViewModel.Spotify.SpotifyMessage, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource AppAccentBrush}"
+                                   Visibility="{x:Bind ViewModel.Spotify.HasSpotifyMessage, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource AppCaptionStyle}"
+                                   l:Tr.Text="Aucun mot de passe ne passe par l'app : tu te connectes sur la page de Spotify, et l'autorisation reste chiffrée sur ce PC." />
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
+
+            <!-- Connecté : bibliothèque + liste de titres. -->
+            <Grid Padding="{StaticResource AppWorkspacePadding}" ColumnSpacing="12" RowSpacing="12"
+                  Visibility="{x:Bind ViewModel.Spotify.IsSpotifyConnected, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="260" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.ColumnSpan="2" Spacing="2" Margin="4,0" Visibility="{x:Bind ViewModel.Spotify.HasSpotifyMessage, Mode=OneWay}">
+                    <TextBlock Text="{x:Bind ViewModel.Spotify.SpotifyMessage, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource AppAccentBrush}" />
+                    <TextBlock Style="{StaticResource AppCaptionStyle}" TextWrapping="Wrap"
+                               l:Tr.Text="Rappel : cet onglet ne marche qu'avec un abonnement Spotify Premium. Sans Premium, utilise l'onglet Lecteur." />
+                </StackPanel>
+
+                <Border Grid.Row="1" Grid.RowSpan="2" Style="{StaticResource AppPanelStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                            <TextBlock l:Tr.Text="BIBLIOTHÈQUE" Style="{StaticResource AppSectionLabelStyle}" />
+                        </Grid>
+                        <Button Grid.Row="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="8,8,8,0"
+                                Background="Transparent" BorderThickness="0" Padding="8,6" Click="Liked_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Border Width="40" Height="40" CornerRadius="5">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#4A2FBD" Offset="0" />
+                                            <GradientStop Color="#8FA8D8" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <FontIcon Glyph="&#xEB52;" FontSize="15" Foreground="White" />
+                                </Border>
+                                <TextBlock l:Tr.Text="Titres likés" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <ListView Grid.Row="2" Style="{StaticResource TrackListStyle}" Padding="8,4"
+                                  ItemsSource="{x:Bind ViewModel.Spotify.Playlists}" ItemTemplate="{StaticResource PlaylistRowTemplate}"
+                                  ItemClick="Playlist_ItemClick" />
+                    </Grid>
+                </Border>
+
+                <AutoSuggestBox Grid.Row="1" Grid.Column="1" l:Tr.Placeholder="Rechercher sur Spotify…" QueryIcon="Find"
+                                Text="{x:Bind ViewModel.Spotify.SpotifyQuery, Mode=TwoWay}" QuerySubmitted="SpotifySearch_QuerySubmitted" />
+
+                <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource AppPanelStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid Padding="16,12,12,12" ColumnSpacing="12" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource AppPanelBorderBrush}"
+                              Background="{ThemeResource AppPanelHeaderBrush}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind ViewModel.Spotify.ListTitle, Mode=OneWay}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{x:Bind ViewModel.Spotify.ListSubtitle, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.Spotify.IsLoadingList, Mode=OneWay}" />
+                                <Button Style="{StaticResource AppToolbarAccentButtonStyle}" Click="{x:Bind ViewModel.Spotify.PlayListContext}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE768;" FontSize="12" />
+                                        <TextBlock l:Tr.Text="Tout lire" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                        <ListView Grid.Row="1" Style="{StaticResource TrackListStyle}" Padding="8,4"
+                                  ItemsSource="{x:Bind ViewModel.Spotify.SpotifyTracks}" ItemTemplate="{StaticResource SpotifyRowTemplate}"
+                                  ItemClick="SpotifyTrack_ItemClick" />
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- ===================== Téléchargements ===================== -->
+        <Grid Grid.Row="1" Padding="{StaticResource AppWorkspacePadding}" ColumnSpacing="12"
+              Visibility="{x:Bind ViewModel.IsDownloadsTab, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="320" />
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{StaticResource AppPanelStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock l:Tr.Text="TITRES TÉLÉCHARGÉS" Style="{StaticResource AppSectionLabelStyle}" />
+                        <Border Grid.Column="1" Style="{StaticResource AppBadgeStyle}">
+                            <TextBlock Text="{x:Bind ViewModel.LocalCountText, Mode=OneWay}" Style="{StaticResource AppBadgeTextStyle}" />
+                        </Border>
+                        <ProgressRing Grid.Column="2" Width="14" Height="14" HorizontalAlignment="Left" IsActive="{x:Bind ViewModel.IsScanning, Mode=OneWay}" />
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2">
+                            <Button Style="{StaticResource AppIconButtonStyle}" l:Tr.ToolTip="Tout lire" Click="PlayAllLocal_Click">
+                                <FontIcon Glyph="&#xE768;" FontSize="13" />
+                            </Button>
+                            <Button Style="{StaticResource AppIconButtonStyle}" l:Tr.ToolTip="Ouvrir le dossier" Click="OpenFolder_Click">
+                                <FontIcon Glyph="&#xE838;" FontSize="13" />
+                            </Button>
+                            <Button Style="{StaticResource AppIconButtonStyle}" l:Tr.ToolTip="Actualiser" Click="RefreshLocal_Click">
+                                <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Grid.Row="1" Padding="16,14" Spacing="4" Visibility="{x:Bind ViewModel.HasNoLocalTracks, Mode=OneWay}">
+                        <TextBlock l:Tr.Text="Aucun titre téléchargé pour l'instant." Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                        <TextBlock Style="{StaticResource AppCaptionStyle}"
+                                   l:Tr.Text="Dans l'onglet Lecteur, le bouton de téléchargement d'un titre l'enregistre ici (m4a, avec pochette), pour l'écouter hors ligne." />
+                        <TextBlock Text="{x:Bind ViewModel.DownloadFolder}" Style="{StaticResource AppCaptionStyle}" FontFamily="Cascadia Mono, Consolas" />
+                    </StackPanel>
+                    <ListView Grid.Row="1" Style="{StaticResource TrackListStyle}" Padding="8,4"
+                              ItemsSource="{x:Bind ViewModel.LocalTracks}" ItemTemplate="{StaticResource LocalRowTemplate}"
+                              ItemClick="LocalTrack_ItemClick" />
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource AppPanelStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                        <TextBlock l:Tr.Text="EN COURS" Style="{StaticResource AppSectionLabelStyle}" />
+                    </Grid>
+                    <ListView Grid.Row="1" SelectionMode="None" Padding="8,4" ItemsSource="{x:Bind ViewModel.Player.Downloads}"
+                              ItemTemplate="{StaticResource DownloadRowTemplate}" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ===================== Barre de lecture : lecteur intégré ===================== -->
+        <Grid Grid.Row="2" Padding="16,10,20,10" ColumnSpacing="16" Background="{ThemeResource AppPageHeaderBrush}"
+              BorderBrush="{ThemeResource AppDividerBrush}" BorderThickness="0,1,0,0"
+              Visibility="{x:Bind ViewModel.ShowPlayerBar, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" MinWidth="200" />
+                <ColumnDefinition Width="4*" />
+                <ColumnDefinition Width="2*" MinWidth="170" />
+            </Grid.ColumnDefinitions>
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="60" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Width="60" Height="60" CornerRadius="8" Background="{ThemeResource AppCardBrush}">
+                    <Grid>
+                        <FontIcon Glyph="&#xE8D6;" FontSize="20" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                        <Image Source="{x:Bind ViewModel.Player.Cover, Mode=OneWay}" Stretch="UniformToFill" />
+                    </Grid>
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{x:Bind ViewModel.Player.Title, Mode=OneWay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                    <TextBlock Text="{x:Bind ViewModel.Player.Artist, Mode=OneWay}" FontSize="12" TextTrimming="CharacterEllipsis"
+                               Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    <TextBlock Text="{x:Bind ViewModel.Player.Details, Mode=OneWay}" FontSize="11" TextTrimming="CharacterEllipsis"
+                               Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
+                    <ToggleButton Width="36" Height="36" Padding="0" CornerRadius="18" Background="Transparent" BorderThickness="0"
+                                  IsChecked="{x:Bind ViewModel.Player.RepeatOne, Mode=TwoWay}" l:Tr.ToolTip="Répéter ce titre">
+                        <FontIcon Glyph="&#xE8ED;" FontSize="14" />
+                    </ToggleButton>
+                    <Button Style="{StaticResource TransportButtonStyle}" Click="{x:Bind ViewModel.Player.Previous}" l:Tr.ToolTip="Précédent">
+                        <FontIcon Glyph="&#xE892;" FontSize="15" />
+                    </Button>
+                    <Grid>
+                        <Button Style="{StaticResource PlayButtonStyle}" Click="{x:Bind ViewModel.Player.TogglePlay}" l:Tr.ToolTip="Lecture / pause">
+                            <FontIcon Glyph="{x:Bind ViewModel.Player.PlayGlyph, Mode=OneWay}" FontSize="16" />
+                        </Button>
+                        <ProgressRing Width="46" Height="46" IsHitTestVisible="False" IsActive="{x:Bind ViewModel.Player.IsLoading, Mode=OneWay}" />
+                    </Grid>
+                    <Button Style="{StaticResource TransportButtonStyle}" Click="{x:Bind ViewModel.Player.Next}" l:Tr.ToolTip="Suivant">
+                        <FontIcon Glyph="&#xE893;" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource TransportButtonStyle}" Click="DownloadCurrent_Click" l:Tr.ToolTip="Télécharger ce titre">
+                        <FontIcon Glyph="&#xE896;" FontSize="14" />
+                    </Button>
+                </StackPanel>
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="44" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="44" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{x:Bind ViewModel.Player.PositionText, Mode=OneWay}" Style="{StaticResource AppValueStyle}" />
+                    <Slider Grid.Column="1" Minimum="0" Maximum="{x:Bind ViewModel.Player.Duration, Mode=OneWay}"
+                            Value="{x:Bind ViewModel.Player.Position, Mode=TwoWay}" IsThumbToolTipEnabled="False"
+                            VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.Player.DurationText, Mode=OneWay}" Style="{StaticResource AppValueStyle}" HorizontalAlignment="Left" />
+                </Grid>
+                <TextBlock Text="{x:Bind ViewModel.Player.Status, Mode=OneWay}" FontSize="11" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Foreground="{ThemeResource AppWarningBrush}" />
+            </StackPanel>
+
+            <Grid Grid.Column="2" ColumnSpacing="8" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="{x:Bind ViewModel.Player.VolumeGlyph, Mode=OneWay}" FontSize="15" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{x:Bind ViewModel.Player.Volume, Mode=TwoWay}" VerticalAlignment="Center" />
+            </Grid>
+        </Grid>
+
+        <!-- ===================== Barre de lecture : Spotify ===================== -->
+        <Grid Grid.Row="2" Padding="16,10,20,10" ColumnSpacing="16" Background="{ThemeResource AppPageHeaderBrush}"
+              BorderBrush="{ThemeResource AppDividerBrush}" BorderThickness="0,1,0,0"
+              Visibility="{x:Bind ViewModel.ShowSpotifyBar, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" MinWidth="200" />
+                <ColumnDefinition Width="4*" />
+                <ColumnDefinition Width="2*" MinWidth="200" />
+            </Grid.ColumnDefinitions>
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="60" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="60" Height="60" CornerRadius="8" Background="{ThemeResource AppCardBrush}">
+                    <Grid>
+                        <FontIcon Glyph="&#xE93C;" FontSize="20" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                        <Image Source="{x:Bind ViewModel.Spotify.Sp.Cover, Mode=OneWay}" Stretch="UniformToFill" />
+                    </Grid>
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{x:Bind ViewModel.Spotify.Sp.Title, Mode=OneWay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                    <TextBlock Text="{x:Bind ViewModel.Spotify.Sp.Artist, Mode=OneWay}" FontSize="12" TextTrimming="CharacterEllipsis"
+                               Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    <StackPanel Orientation="Horizontal" Spacing="5" Visibility="{x:Bind ViewModel.Spotify.Sp.HasTrack, Mode=OneWay}">
+                        <FontIcon Glyph="{x:Bind ViewModel.Spotify.Sp.DeviceGlyph, Mode=OneWay}" FontSize="10" Foreground="{StaticResource SpotifyGreenBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.Spotify.Sp.Device, Mode=OneWay}" FontSize="11" Foreground="{StaticResource SpotifyGreenBrush}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </StackPanel>
+                <Button Grid.Column="2" Style="{StaticResource TransportButtonStyle}" Click="{x:Bind ViewModel.Spotify.SpotifyToggleLike}"
+                        l:Tr.ToolTip="Ajouter aux titres likés" Visibility="{x:Bind ViewModel.Spotify.Sp.HasTrack, Mode=OneWay}">
+                    <FontIcon Glyph="{x:Bind ViewModel.Spotify.Sp.LikeGlyph, Mode=OneWay}" FontSize="15" Foreground="{StaticResource SpotifyGreenBrush}" />
+                </Button>
+            </Grid>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
+                    <Button Style="{StaticResource TransportButtonStyle}" Click="{x:Bind ViewModel.Spotify.SpotifyToggleShuffle}" l:Tr.ToolTip="Lecture aléatoire">
+                        <FontIcon Glyph="&#xE8B1;" FontSize="14" Opacity="{x:Bind ViewModel.Spotify.Sp.ShuffleOpacity, Mode=OneWay}" />
+                    </Button>
+                    <Button Style="{StaticResource TransportButtonStyle}" Click="{x:Bind ViewModel.Spotify.SpotifyPrevious}" l:Tr.ToolTip="Précédent">
+                        <FontIcon Glyph="&#xE892;" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource PlayButtonStyle}" Click="{x:Bind ViewModel.Spotify.SpotifyTogglePlay}" l:Tr.ToolTip="Lecture / pause">
+                        <FontIcon Glyph="{x:Bind ViewModel.Spotify.Sp.PlayGlyph, Mode=OneWay}" FontSize="16" />
+                    </Button>
+                    <Button Style="{StaticResource TransportButtonStyle}" Click="{x:Bind ViewModel.Spotify.SpotifyNext}" l:Tr.ToolTip="Suivant">
+                        <FontIcon Glyph="&#xE893;" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource TransportButtonStyle}" Click="{x:Bind ViewModel.Spotify.SpotifyCycleRepeat}" l:Tr.ToolTip="Répéter : non, la liste, le titre">
+                        <FontIcon Glyph="{x:Bind ViewModel.Spotify.Sp.RepeatGlyph, Mode=OneWay}" FontSize="14" Opacity="{x:Bind ViewModel.Spotify.Sp.RepeatOpacity, Mode=OneWay}" />
+                    </Button>
+                </StackPanel>
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="44" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="44" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{x:Bind ViewModel.Spotify.Sp.PositionText, Mode=OneWay}" Style="{StaticResource AppValueStyle}" />
+                    <Slider x:Name="SpotifySeekSlider" Grid.Column="1" Minimum="0" Maximum="{x:Bind ViewModel.Spotify.Sp.Duration, Mode=OneWay}"
+                            Value="{x:Bind ViewModel.Spotify.Sp.Position, Mode=OneWay}" IsThumbToolTipEnabled="False" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.Spotify.Sp.DurationText, Mode=OneWay}" Style="{StaticResource AppValueStyle}" HorizontalAlignment="Left" />
+                </Grid>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right">
+                <Button Style="{StaticResource TransportButtonStyle}" l:Tr.ToolTip="File d'attente Spotify">
+                    <FontIcon Glyph="&#xE90B;" FontSize="14" />
+                    <Button.Flyout>
+                        <Flyout Placement="TopEdgeAlignedRight" Opening="SpotifyQueueFlyout_Opening">
+                            <StackPanel Width="320" Spacing="8">
+                                <TextBlock l:Tr.Text="À SUIVRE DANS SPOTIFY" Style="{StaticResource AppSectionLabelStyle}" />
+                                <TextBlock l:Tr.Text="Rien à suivre." Style="{StaticResource AppCaptionStyle}" Visibility="{x:Bind ViewModel.Spotify.HasNoSpotifyQueue, Mode=OneWay}" />
+                                <ListView MaxHeight="380" SelectionMode="None" ItemsSource="{x:Bind ViewModel.Spotify.SpotifyQueue}" ItemTemplate="{StaticResource QueueRowTemplate}" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                <Button Style="{StaticResource TransportButtonStyle}" l:Tr.ToolTip="Appareil de lecture (Spotify Connect)">
+                    <FontIcon Glyph="&#xE7F5;" FontSize="14" />
+                    <Button.Flyout>
+                        <Flyout x:Name="DevicesFlyout" Placement="TopEdgeAlignedRight" Opening="DevicesFlyout_Opening">
+                            <StackPanel Width="280" Spacing="8">
+                                <TextBlock l:Tr.Text="ÉCOUTER SUR" Style="{StaticResource AppSectionLabelStyle}" />
+                                <TextBlock l:Tr.Text="Aucun appareil : ouvre Spotify sur ce PC ou ton téléphone." TextWrapping="Wrap"
+                                           Style="{StaticResource AppCaptionStyle}" Visibility="{x:Bind ViewModel.Spotify.HasNoDevices, Mode=OneWay}" />
+                                <ListView SelectionMode="None" IsItemClickEnabled="True" ItemsSource="{x:Bind ViewModel.Spotify.Devices}"
+                                          ItemTemplate="{StaticResource DeviceRowTemplate}" ItemClick="Device_ItemClick" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                <Slider x:Name="SpotifyVolumeSlider" Width="110" Minimum="0" Maximum="100" VerticalAlignment="Center"
+                        Value="{x:Bind ViewModel.Spotify.Sp.Volume, Mode=OneWay}" IsEnabled="{x:Bind ViewModel.Spotify.Sp.SupportsVolume, Mode=OneWay}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Page>

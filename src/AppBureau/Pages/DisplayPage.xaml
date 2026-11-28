@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="AppBureau.Pages.DisplayPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:AppBureau.Shell"
+    xmlns:vm="using:AppBureau.ViewModels"
+    Background="Transparent">
+
+    <Page.Resources>
+        <!-- Ligne de propriété de l'inspecteur : libellé (+ aide) à gauche, contrôle à droite. -->
+        <Style x:Key="PropertyRowStyle" TargetType="Grid">
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="ColumnSpacing" Value="12" />
+            <Setter Property="MinHeight" Value="56" />
+            <Setter Property="BorderBrush" Value="{ThemeResource AppDividerBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+
+        <!-- Inspecteur : réglages de l'écran sélectionné. -->
+        <DataTemplate x:Key="InspectorTemplate" x:DataType="vm:MonitorItem">
+            <StackPanel>
+                <!-- Identité de l'écran -->
+                <Grid Padding="16,16,16,14" ColumnSpacing="12" BorderBrush="{ThemeResource AppDividerBrush}" BorderThickness="0,0,0,1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource AppIconTileStyle}" Width="44" Height="44">
+                        <TextBlock Text="{x:Bind NumberText}" FontFamily="Segoe UI Variable Display" FontSize="20" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource AppAccentBrush}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{x:Bind Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                       Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                            <Border Style="{StaticResource AppBadgeStyle}" Visibility="{x:Bind IsPrimary, Mode=OneWay}">
+                                <TextBlock l:Tr.Text="Principal" Style="{StaticResource AppBadgeTextStyle}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind Summary, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock l:Tr.Text="AFFICHAGE" Style="{StaticResource AppSectionLabelStyle}" Margin="16,16,16,4" FontSize="10" />
+
+                <Grid Style="{StaticResource PropertyRowStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="200" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock l:Tr.Text="Résolution" Style="{StaticResource AppPropertyLabelStyle}" />
+                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind Resolutions, Mode=OneWay}"
+                              SelectedItem="{x:Bind SelectedResolution, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ResolutionOption">
+                                <TextBlock Text="{x:Bind Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </Grid>
+
+                <Grid Style="{StaticResource PropertyRowStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="200" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock l:Tr.Text="Fréquence" Style="{StaticResource AppPropertyLabelStyle}" />
+                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind RefreshRates, Mode=OneWay}"
+                              SelectedItem="{x:Bind SelectedRate, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RateOption">
+                                <TextBlock Text="{x:Bind Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </Grid>
+
+                <Grid Style="{StaticResource PropertyRowStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="200" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                        <TextBlock l:Tr.Text="Orientation" Style="{StaticResource AppPropertyLabelStyle}" />
+                        <TextBlock l:Tr.Text="Paysage ou portrait" Style="{StaticResource AppCaptionStyle}" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                              ItemsSource="{x:Bind Orientations}"
+                              SelectedIndex="{x:Bind SelectedOrientationIndex, Mode=TwoWay}" />
+                </Grid>
+
+                <Grid Style="{StaticResource PropertyRowStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="200" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                        <TextBlock l:Tr.Text="Échelle" Style="{StaticResource AppPropertyLabelStyle}" />
+                        <TextBlock l:Tr.Text="Taille du texte et des applis" Style="{StaticResource AppCaptionStyle}" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                              IsEnabled="{x:Bind ScaleAvailable, Mode=OneWay}"
+                              ItemsSource="{x:Bind ScaleOptions, Mode=OneWay}"
+                              SelectedIndex="{x:Bind SelectedScaleIndex, Mode=TwoWay}" />
+                </Grid>
+
+                <TextBlock l:Tr.Text="COULEUR" Style="{StaticResource AppSectionLabelStyle}" Margin="16,20,16,4" FontSize="10" />
+
+                <Grid Style="{StaticResource PropertyRowStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                        <TextBlock l:Tr.Text="HDR" Style="{StaticResource AppPropertyLabelStyle}" />
+                        <TextBlock Text="{x:Bind HdrStatus, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="1" MinWidth="0" OnContent="" OffContent="" VerticalAlignment="Center"
+                                  IsEnabled="{x:Bind HdrSupported, Mode=OneWay}"
+                                  IsOn="{x:Bind HdrEnabled, Mode=TwoWay}" />
+                </Grid>
+
+                <TextBlock l:Tr.Text="BUREAU" Style="{StaticResource AppSectionLabelStyle}" Margin="16,20,16,4" FontSize="10" />
+
+                <Grid Style="{StaticResource PropertyRowStyle}" BorderThickness="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                        <TextBlock l:Tr.Text="Écran principal" Style="{StaticResource AppPropertyLabelStyle}" />
+                        <TextBlock Text="{x:Bind PrimaryStatus, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Style="{StaticResource AppToolbarButtonStyle}" l:Tr.Content="Définir"
+                            IsEnabled="{x:Bind CanSetPrimary, Mode=OneWay}" Click="{x:Bind MakePrimary}" />
+                </Grid>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Image : luminosité/contraste (DDC/CI), ou voile logiciel en repli. -->
+        <DataTemplate x:Key="ImageTemplate" x:DataType="vm:MonitorItem">
+            <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="12" Padding="18,18"
+                            Visibility="{x:Bind IsDdcLoading, Mode=OneWay}">
+                    <ProgressRing Width="16" Height="16" IsActive="{x:Bind IsDdcLoading, Mode=OneWay}" />
+                    <TextBlock l:Tr.Text="Lecture des réglages de l'écran…" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                </StackPanel>
+
+                <!-- Repli : l'écran ne répond pas en DDC/CI, on assombrit l'image. -->
+                <Grid Padding="18,14" ColumnSpacing="14" Visibility="{x:Bind IsDdcUnavailable, Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="36" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE706;" FontSize="16" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock l:Tr.Text="Atténuation" Style="{StaticResource AppPropertyLabelStyle}" />
+                        <TextBlock l:Tr.Text="Voile logiciel · sans DDC/CI" Style="{StaticResource AppCaptionStyle}"
+                                   l:Tr.ToolTip="L'écran ne répond pas en DDC/CI : un voile assombrit l'image, le rétroéclairage ne change pas. Actif tant que l'app est ouverte." />
+                    </StackPanel>
+                    <Slider Grid.Column="2" VerticalAlignment="Center" Minimum="10" Maximum="100"
+                            StepFrequency="1" IsThumbToolTipEnabled="False"
+                            Value="{x:Bind SoftBrightness, Mode=TwoWay}" />
+                    <TextBlock Grid.Column="3" Text="{x:Bind SoftBrightnessText, Mode=OneWay}" Style="{StaticResource AppValueStyle}" />
+                </Grid>
+
+                <Grid Visibility="{x:Bind IsDdcAvailable, Mode=OneWay}" Padding="18,6" ColumnSpacing="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="48" />
+                        <RowDefinition Height="48" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="36" />
+                    </Grid.ColumnDefinitions>
+
+                    <FontIcon Glyph="&#xE706;" FontSize="16" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    <TextBlock Grid.Column="1" l:Tr.Text="Luminosité" Style="{StaticResource AppPropertyLabelStyle}" />
+                    <Slider Grid.Column="2" VerticalAlignment="Center" Minimum="0" Maximum="100"
+                            StepFrequency="1" IsThumbToolTipEnabled="False"
+                            Value="{x:Bind Brightness, Mode=TwoWay}" />
+                    <TextBlock Grid.Column="3" Text="{x:Bind BrightnessText, Mode=OneWay}" Style="{StaticResource AppValueStyle}" />
+
+                    <FontIcon Grid.Row="1" Glyph="&#xE793;" FontSize="16" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" l:Tr.Text="Contraste" Style="{StaticResource AppPropertyLabelStyle}" />
+                    <Slider Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" Minimum="0" Maximum="100"
+                            StepFrequency="1" IsThumbToolTipEnabled="False"
+                            Value="{x:Bind Contrast, Mode=TwoWay}" />
+                    <TextBlock Grid.Row="1" Grid.Column="3" Text="{x:Bind ContrastText, Mode=OneWay}" Style="{StaticResource AppValueStyle}" />
+                </Grid>
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ===================== Barre d'outils ===================== -->
+        <Grid Style="{StaticResource AppPageHeaderStyle}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Spacing="1">
+                <TextBlock l:Tr.Text="Écran" Style="{StaticResource AppHeaderTitleStyle}" />
+                <TextBlock l:Tr.Text="Disposition, résolution, fréquence, HDR et luminosité" Style="{StaticResource AppHeaderSubtitleStyle}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Style="{StaticResource AppToolbarButtonStyle}" Click="OpenDisplaySettings_Click"
+                        l:Tr.ToolTip="Ouvre les paramètres d'affichage de Windows">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE713;" FontSize="13" />
+                        <TextBlock l:Tr.Text="Paramètres d'affichage" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===================== Espace de travail ===================== -->
+        <Grid Grid.Row="1" Padding="{StaticResource AppWorkspacePadding}" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="420" />
+            </Grid.ColumnDefinitions>
+
+            <Grid RowSpacing="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Disposition : les écrans dessinés à l'échelle, comme dans Windows. -->
+                <Border Style="{StaticResource AppPanelStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock l:Tr.Text="DISPOSITION" Style="{StaticResource AppSectionLabelStyle}" />
+                            <TextBlock Grid.Column="1" l:Tr.Text="Clique sur un écran pour le régler" FontSize="12"
+                                       VerticalAlignment="Center" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                        </Grid>
+                        <Grid x:Name="Viewport" Grid.Row="1" Background="{ThemeResource AppViewportBrush}" CornerRadius="0,0,10,10"
+                              SizeChanged="Viewport_SizeChanged">
+                            <Canvas x:Name="LayoutCanvas" />
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Image de l'écran sélectionné -->
+                <Border Grid.Row="1" Style="{StaticResource AppPanelStyle}">
+                    <StackPanel>
+                        <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock l:Tr.Text="IMAGE" Style="{StaticResource AppSectionLabelStyle}" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.SelectedMonitor.Name, Mode=OneWay, FallbackValue=''}" FontSize="12"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                        </Grid>
+                        <ContentControl Content="{x:Bind ViewModel.SelectedMonitor, Mode=OneWay}"
+                                        ContentTemplate="{StaticResource ImageTemplate}"
+                                        HorizontalContentAlignment="Stretch" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Inspecteur -->
+            <Border Grid.Column="1" Style="{StaticResource AppPanelStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                        <TextBlock l:Tr.Text="PROPRIÉTÉS" Style="{StaticResource AppSectionLabelStyle}" />
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" VerticalAnchorRatio="NaN">
+                        <ContentControl Content="{x:Bind ViewModel.SelectedMonitor, Mode=OneWay}"
+                                        ContentTemplate="{StaticResource InspectorTemplate}"
+                                        HorizontalContentAlignment="Stretch">
+                            <ContentControl.ContentTransitions>
+                                <TransitionCollection>
+                                    <ContentThemeTransition HorizontalOffset="24" />
+                                </TransitionCollection>
+                            </ContentControl.ContentTransitions>
+                        </ContentControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Page>

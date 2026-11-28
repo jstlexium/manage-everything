@@ -1,0 +1,295 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="AppBureau.Pages.AppsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:AppBureau.Shell"
+    xmlns:vm="using:AppBureau.ViewModels"
+    Background="Transparent">
+
+    <Page.Resources>
+        <!-- Programme en cours : icône, nom + processus/mémoire, bouton Fermer (clic droit : plus d'options). -->
+        <DataTemplate x:Key="RunningRowTemplate" x:DataType="vm:RunningAppItem">
+            <Border Style="{StaticResource AppListRowStyle}" Padding="16,9,12,9" Background="Transparent">
+                <Border.ContextFlyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem l:Tr.Text="Forcer la fermeture" Tag="{x:Bind}" Click="ForceClose_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE711;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem l:Tr.Text="Ouvrir l'emplacement du fichier" Tag="{x:Bind}" Click="OpenLocation_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE838;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </Border.ContextFlyout>
+                <Grid ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="32" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Grid Width="32" Height="32" VerticalAlignment="Center">
+                        <Border CornerRadius="8" Background="{ThemeResource AppRowHoverBrush}" Visibility="{x:Bind HasNoIcon, Mode=OneWay}">
+                            <FontIcon Glyph="&#xECAA;" FontSize="16" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                        </Border>
+                        <Image Source="{x:Bind Icon, Mode=OneWay}" Width="28" Height="28"
+                               Visibility="{x:Bind HasIcon, Mode=OneWay}" />
+                    </Grid>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1" ToolTipService.ToolTip="{x:Bind ExePath}">
+                        <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis"
+                                   Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                        <TextBlock Text="{x:Bind Subtitle, Mode=OneWay}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                   Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                    </StackPanel>
+
+                    <Border Grid.Column="2" Style="{StaticResource AppBadgeStyle}" Visibility="{x:Bind StartsAtLogon, Mode=OneWay}"
+                            l:Tr.ToolTip="Se lance à l'ouverture de session (onglet Démarrage)">
+                        <TextBlock l:Tr.Text="Démarrage" Style="{StaticResource AppBadgeTextStyle}" />
+                    </Border>
+
+                    <Button Grid.Column="3" MinWidth="96" Style="{StaticResource AppToolbarButtonStyle}"
+                            Tag="{x:Bind}" Click="Close_Click"
+                            IsEnabled="{x:Bind IsIdle, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind ActionTooltip, Mode=OneWay}">
+                        <TextBlock Text="{x:Bind ActionLabel, Mode=OneWay}" />
+                    </Button>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Programme de démarrage : icône, nom + éditeur/source, bouclier si admin, interrupteur. -->
+        <DataTemplate x:Key="StartupRowTemplate" x:DataType="vm:StartupItem">
+            <Border Style="{StaticResource AppListRowStyle}" Padding="16,9,12,9">
+                <Grid ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="32" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Grid Width="32" Height="32" VerticalAlignment="Center">
+                        <Border CornerRadius="8" Background="{ThemeResource AppRowHoverBrush}" Visibility="{x:Bind HasNoIcon, Mode=OneWay}">
+                            <FontIcon Glyph="&#xECAA;" FontSize="16" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                        </Border>
+                        <Image Source="{x:Bind Icon, Mode=OneWay}" Width="28" Height="28"
+                               Visibility="{x:Bind HasIcon, Mode=OneWay}" />
+                    </Grid>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1" ToolTipService.ToolTip="{x:Bind Tooltip}">
+                        <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis"
+                                   Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                        <TextBlock Text="{x:Bind Subtitle}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                   Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                    </StackPanel>
+
+                    <FontIcon Grid.Column="2" Glyph="&#xEA18;" FontSize="14" VerticalAlignment="Center"
+                              Foreground="{ThemeResource AppTextTertiaryBrush}"
+                              Visibility="{x:Bind NeedsAdmin}"
+                              l:Tr.ToolTip="Concerne tous les comptes : Windows demandera l'autorisation administrateur." />
+
+                    <ToggleSwitch Grid.Column="3" MinWidth="0" VerticalAlignment="Center"
+                                  l:Tr.OnContent="Activé" l:Tr.OffContent="Désactivé"
+                                  IsEnabled="{x:Bind CanToggle, Mode=OneWay}"
+                                  IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <ItemsPanelTemplate x:Key="RowsPanel">
+            <StackPanel />
+        </ItemsPanelTemplate>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ===================== Barre d'outils ===================== -->
+        <Grid Style="{StaticResource AppPageHeaderStyle}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Spacing="1">
+                <TextBlock l:Tr.Text="Applications" Style="{StaticResource AppHeaderTitleStyle}" />
+                <TextBlock x:Name="SubtitleText" Style="{StaticResource AppHeaderSubtitleStyle}"
+                           l:Tr.Text="Les programmes qui tournent en ce moment : ferme ceux dont tu n'as pas besoin" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <SelectorBar x:Name="SectionTabs" SelectionChanged="SectionTabs_SelectionChanged">
+                    <SelectorBarItem l:Tr.Text="En cours" IsSelected="True">
+                        <SelectorBarItem.Icon>
+                            <FontIcon Glyph="&#xE9F5;" />
+                        </SelectorBarItem.Icon>
+                    </SelectorBarItem>
+                    <SelectorBarItem l:Tr.Text="Démarrage">
+                        <SelectorBarItem.Icon>
+                            <FontIcon Glyph="&#xE7E8;" />
+                        </SelectorBarItem.Icon>
+                    </SelectorBarItem>
+                </SelectorBar>
+                <AppBarSeparator Height="32" />
+                <Button Style="{StaticResource AppToolbarButtonStyle}" Click="OpenTaskManager_Click"
+                        l:Tr.ToolTip="Ouvre le Gestionnaire des tâches de Windows">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE9D9;" FontSize="13" />
+                        <TextBlock l:Tr.Text="Gestionnaire des tâches" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===================== En cours ===================== -->
+        <ScrollViewer x:Name="RunningPanel" Grid.Row="1" VerticalAnchorRatio="NaN">
+            <StackPanel Padding="{StaticResource AppWorkspacePadding}" Spacing="12">
+                <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap" Margin="4,0"
+                           Foreground="{ThemeResource AppAccentBrush}"
+                           Visibility="{x:Bind HasText(ViewModel.Status), Mode=OneWay}" />
+
+                <!-- Fenêtres ouvertes -->
+                <Border Style="{StaticResource AppPanelStyle}">
+                    <StackPanel>
+                        <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock l:Tr.Text="FENÊTRES OUVERTES" Style="{StaticResource AppSectionLabelStyle}" VerticalAlignment="Center" />
+                            <Border Grid.Column="1" Style="{StaticResource AppBadgeStyle}">
+                                <TextBlock Text="{x:Bind ViewModel.WindowCount, Mode=OneWay}" Style="{StaticResource AppBadgeTextStyle}" />
+                            </Border>
+                            <TextBlock Grid.Column="2" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0"
+                                       TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}"
+                                       l:Tr.Text="« Fermer » fait comme la croix : l'app peut te demander d'enregistrer" />
+                        </Grid>
+                        <TextBlock Padding="16,12" l:Tr.Text="Aucune fenêtre ouverte."
+                                   Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                   Visibility="{x:Bind ViewModel.HasNoWindowApps, Mode=OneWay}" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.WindowApps}" ItemTemplate="{StaticResource RunningRowTemplate}"
+                                      ItemsPanel="{StaticResource RowsPanel}">
+                            <ItemsControl.ItemContainerTransitions>
+                                <TransitionCollection>
+                                    <AddDeleteThemeTransition />
+                                    <RepositionThemeTransition />
+                                </TransitionCollection>
+                            </ItemsControl.ItemContainerTransitions>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- Zone de notification -->
+                <Border Style="{StaticResource AppPanelStyle}">
+                    <StackPanel>
+                        <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock l:Tr.Text="ZONE DE NOTIFICATION" Style="{StaticResource AppSectionLabelStyle}" VerticalAlignment="Center" />
+                            <Border Grid.Column="1" Style="{StaticResource AppBadgeStyle}">
+                                <TextBlock Text="{x:Bind ViewModel.TrayCount, Mode=OneWay}" Style="{StaticResource AppBadgeTextStyle}" />
+                            </Border>
+                            <TextBlock Grid.Column="2" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0"
+                                       TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}"
+                                       l:Tr.Text="Les icônes derrière la flèche de la barre des tâches" />
+                        </Grid>
+                        <TextBlock Padding="16,12" l:Tr.Text="Aucun programme dans la zone de notification."
+                                   Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                   Visibility="{x:Bind ViewModel.HasNoTrayApps, Mode=OneWay}" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.TrayApps}" ItemTemplate="{StaticResource RunningRowTemplate}"
+                                      ItemsPanel="{StaticResource RowsPanel}">
+                            <ItemsControl.ItemContainerTransitions>
+                                <TransitionCollection>
+                                    <AddDeleteThemeTransition />
+                                    <RepositionThemeTransition />
+                                </TransitionCollection>
+                            </ItemsControl.ItemContainerTransitions>
+                        </ItemsControl>
+                        <TextBlock Padding="16,10" Style="{StaticResource AppCaptionStyle}"
+                                   l:Tr.Text="« Fermer » arrête complètement le programme (comme « Fin de tâche »). Une icône fantôme peut rester dans la zone de notification jusqu'à ce que la souris passe dessus." />
+                    </StackPanel>
+                </Border>
+
+                <!-- Arrière-plan -->
+                <Border Style="{StaticResource AppPanelStyle}">
+                    <StackPanel>
+                        <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock l:Tr.Text="ARRIÈRE-PLAN" Style="{StaticResource AppSectionLabelStyle}" VerticalAlignment="Center" />
+                            <Border Grid.Column="1" Style="{StaticResource AppBadgeStyle}">
+                                <TextBlock Text="{x:Bind ViewModel.BackgroundCount, Mode=OneWay}" Style="{StaticResource AppBadgeTextStyle}" />
+                            </Border>
+                            <TextBlock Grid.Column="2" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0"
+                                       TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}"
+                                       l:Tr.Text="Sans fenêtre ni icône · les composants de Windows ne sont pas listés" />
+                        </Grid>
+                        <TextBlock Padding="16,12" l:Tr.Text="Rien d'autre ne tourne."
+                                   Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                   Visibility="{x:Bind ViewModel.HasNoBackgroundApps, Mode=OneWay}" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.BackgroundApps}" ItemTemplate="{StaticResource RunningRowTemplate}"
+                                      ItemsPanel="{StaticResource RowsPanel}">
+                            <ItemsControl.ItemContainerTransitions>
+                                <TransitionCollection>
+                                    <AddDeleteThemeTransition />
+                                    <RepositionThemeTransition />
+                                </TransitionCollection>
+                            </ItemsControl.ItemContainerTransitions>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ===================== Démarrage ===================== -->
+        <ScrollViewer x:Name="StartupPanel" Grid.Row="1" VerticalAnchorRatio="NaN" Visibility="Collapsed">
+            <StackPanel Padding="{StaticResource AppWorkspacePadding}" Spacing="12">
+                <TextBlock Text="{x:Bind ViewModel.StartupStatus, Mode=OneWay}" TextWrapping="Wrap" Margin="4,0"
+                           Foreground="{ThemeResource AppAccentBrush}"
+                           Visibility="{x:Bind HasText(ViewModel.StartupStatus), Mode=OneWay}" />
+
+                <Border Style="{StaticResource AppPanelStyle}">
+                    <StackPanel>
+                        <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock l:Tr.Text="AU DÉMARRAGE" Style="{StaticResource AppSectionLabelStyle}" VerticalAlignment="Center" />
+                            <Border Grid.Column="1" Style="{StaticResource AppBadgeStyle}">
+                                <TextBlock Text="{x:Bind ViewModel.StartupSummary, Mode=OneWay}" Style="{StaticResource AppBadgeTextStyle}" />
+                            </Border>
+                            <ProgressRing Grid.Column="2" Width="14" Height="14" HorizontalAlignment="Left" Margin="4,0,0,0"
+                                          IsActive="{x:Bind ViewModel.StartupLoading, Mode=OneWay}"
+                                          Visibility="{x:Bind ViewModel.StartupLoading, Mode=OneWay}" />
+                            <Button Grid.Column="3" Style="{StaticResource AppIconButtonStyle}" Click="RefreshStartup_Click"
+                                    l:Tr.ToolTip="Relire la liste">
+                                <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                            </Button>
+                        </Grid>
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.StartupItems}" ItemTemplate="{StaticResource StartupRowTemplate}"
+                                      ItemsPanel="{StaticResource RowsPanel}" />
+                        <TextBlock Padding="16,10" Style="{StaticResource AppCaptionStyle}"
+                                   l:Tr.Text="Même réglage que l'onglet Démarrage du Gestionnaire des tâches : rien n'est supprimé, tu peux réactiver à tout moment. Le changement compte à la prochaine ouverture de session." />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>
