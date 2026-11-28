@@ -358,6 +358,10 @@ public static partial class YtDlp
         yield return "--no-warnings";
         yield return "--quiet";
         yield return "--no-mtime";
+        // Le client par défaut (tv_samsung) fait attendre la durée d'une pub (5 à 16 s) avant chaque titre ;
+        // visionos n'en a pas. tv_samsung reste en repli si visionos ne renvoie plus de formats.
+        yield return "--extractor-args";
+        yield return "youtube:player_client=visionos,tv_samsung";
         // ffmpeg corrige les m4a « DASH » de YouTube (sinon le lecteur de Windows saute à la fin du titre).
         if (FindFfmpeg() is { } ffmpeg)
         {
