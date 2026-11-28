@@ -13,7 +13,7 @@ Set-Location $PSScriptRoot
 & (Join-Path $PSScriptRoot 'install.ps1') -NoInstall:$NoInstall
 $setup = Join-Path $PSScriptRoot 'dist\ManageEverything-Setup.exe'
 # Inno Setup écrit la version (date-heure de la compilation) dans le setup.
-$version = (Get-Item $setup).VersionInfo.FileVersion
+$version = "$((Get-Item $setup).VersionInfo.FileVersion)".Trim()  # Inno complète la version avec des espaces
 if (-not $version) { throw 'Version du setup introuvable.' }
 
 git add -A
