@@ -77,6 +77,7 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
             Wuwa.Dispose();
             Zzz.Dispose();
             CareerView.Career.Cancel();
+            LiveView.Live.SetActive(false);
             VideoView.Close();
         };
     }
@@ -128,6 +129,8 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         }
 
         _lastGame = game.Key;
+        // Le tracker live ne suit la partie que tant que son onglet est affiché.
+        LiveView.Live.SetActive(game == _valorantEntry && _valorantTab == "live");
         FortnitePanel.Visibility = game == _fortniteEntry ? Visibility.Visible : Visibility.Collapsed;
         ValorantPanel.Visibility = game == _valorantEntry ? Visibility.Visible : Visibility.Collapsed;
         GachaPanel.Visibility = game == _wuwaEntry || game == _zzzEntry ? Visibility.Visible : Visibility.Collapsed;
@@ -143,6 +146,8 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
             Locker.Refresh();
         else if (_lastGame == "valorant" && _valorantTab == "career")
             CareerView.Career.Refresh();
+        else if (_lastGame == "valorant" && _valorantTab == "live")
+            LiveView.Live.Refresh();
         else if (_lastGame == "valorant")
             Valorant.Refresh();
         else if (FortniteAccountPanel.Visibility == Visibility.Visible)
@@ -165,6 +170,8 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         StorePanel.Visibility = tag == "store" ? Visibility.Visible : Visibility.Collapsed;
         LockerPanel.Visibility = tag == "locker" ? Visibility.Visible : Visibility.Collapsed;
         CareerView.Visibility = tag == "career" ? Visibility.Visible : Visibility.Collapsed;
+        LiveView.Visibility = tag == "live" ? Visibility.Visible : Visibility.Collapsed;
+        LiveView.Live.SetActive(tag == "live");
         if (tag == "locker")
             ShowLockerAccount();
         else if (tag == "career")

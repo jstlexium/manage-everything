@@ -23,12 +23,11 @@ public sealed partial class ValorantCareerView : UserControl
     /// <summary>
     /// Mise en page selon la largeur, pour que rien ne se chevauche :
     /// ≥ 900 tout sur une ligne ; en dessous, profil sur deux lignes, tuiles en 3 × 2, agents et cartes l'un sous l'autre ;
-    /// l'historique perd ADR / HS sous 860 et la colonne MVP sous 700.
+    /// l'historique perd ADR / HS sous 860.
     /// </summary>
     private void ApplyWidth(double width)
     {
         Career.RowLayout.ShowShots = width >= 860;
-        Career.RowLayout.ShowBadge = width >= 700;
 
         var mode = width >= 900 ? 0 : 1;
         if (mode == _mode)

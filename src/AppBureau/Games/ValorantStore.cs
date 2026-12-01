@@ -132,7 +132,7 @@ public static class ValorantStoreService
     }
 
     /// <summary>Session du compte connecté dans le Riot Client : de quoi interroger les serveurs de Riot (jetons en mémoire seulement).</summary>
-    internal sealed record RiotApi(string Puuid, string Player, string Pd, string AccessToken, string Entitlement, string Version)
+    internal sealed record RiotApi(string Puuid, string Player, string Pd, string AccessToken, string Entitlement, string Version, string Glz)
     {
         public HttpRequestMessage Request(HttpMethod method, string url)
         {
@@ -196,7 +196,11 @@ public static class ValorantStoreService
             ?? throw new ValorantException(ValorantError.Failed, Loc.T("Région du compte introuvable. Lance Valorant une fois, puis réessaie."));
         var version = await ClientVersionAsync(ct)
             ?? throw new ValorantException(ValorantError.Failed, Loc.T("Version de Valorant introuvable."));
-        return new RiotApi(puuid, player, $"https://pd.{shard}.a.pvp.net", accessToken, entitlement, version);
+        // Serveur des parties en cours (glz) : nommé dans le journal du jeu, sinon déduit de la région.
+        var glz = ReadShooterLog() is { } log && Regex.Match(log, @"https://glz-(.+?)-1\.(.+?)\.a\.pvp\.net") is { Success: true } g
+            ? g.Value
+            : $"https://glz-{shard}-1.{shard}.a.pvp.net";
+        return new RiotApi(puuid, player, $"https://pd.{shard}.a.pvp.net", accessToken, entitlement, version, glz);
     }
 
     private static async Task<ValorantStorefront> FetchStoreAsync(string language, string puuid, string player, string pd,

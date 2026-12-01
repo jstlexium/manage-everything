@@ -40,7 +40,6 @@ internal static class CareerFormat
 public sealed class CareerRowLayout : ObservableObject
 {
     private bool _showShots = true;
-    private bool _showBadge = true;
 
     /// <summary>Colonnes ADR et HS.</summary>
     public bool ShowShots
@@ -48,13 +47,34 @@ public sealed class CareerRowLayout : ObservableObject
         get => _showShots;
         set => SetProperty(ref _showShots, value);
     }
+}
 
-    /// <summary>Colonne MVP / place.</summary>
-    public bool ShowBadge
+/// <summary>Les parties d'un même jour, avec le bilan du jour en en-tête (façon tracker).</summary>
+public sealed class CareerDayGroup(DateTime day, IReadOnlyList<ValorantMatch> matches, CareerRowLayout layout)
+{
+    // Moyennes par manche : sans le deathmatch (pas de manches).
+    private readonly List<ValorantMatch> _rounds = matches.Where(m => !m.IsDeathmatch).ToList();
+
+    public CareerRowLayout Layout { get; } = layout;
+    public List<ValorantMatchItem> Matches { get; } = matches.Select(m => new ValorantMatchItem(m, layout)).ToList();
+    public override string ToString() => $"{DayText} {WinsText} {LossesText}";
+
+    public string DayText { get; } = (DateTime.Now.Date - day).Days switch
     {
-        get => _showBadge;
-        set => SetProperty(ref _showBadge, value);
-    }
+        0 => Loc.T("Aujourd'hui"),
+        1 => Loc.T("Hier"),
+        _ => day.ToString(Loc.IsEnglish ? "MMM d" : "d MMM", Loc.Culture),
+    };
+
+    public string CountText { get; } = matches.Count.ToString(Loc.Culture);
+    public string WinsText { get; } = Loc.F("{0} V", matches.Count(m => m.Result > 0));
+    public string LossesText { get; } = Loc.F("{0} D", matches.Count(m => m.Result < 0));
+    public string KdText { get; } = CareerFormat.Ratio(CareerStats.Kd(matches));
+    public Brush KdBrush { get; } = CareerStats.Kd(matches) >= 1 ? CareerFormat.Win : CareerFormat.Loss;
+    public string KdaText { get; } = $"{matches.Sum(m => m.Kills)} / {matches.Sum(m => m.Deaths)} / {matches.Sum(m => m.Assists)}";
+    public string AcsText => _rounds.Count > 0 ? CareerFormat.Whole(CareerStats.Acs(_rounds)) : "—";
+    public string AdrText => _rounds.Any(m => m.Damage > 0) ? CareerFormat.Whole(CareerStats.Adr(_rounds)) : "—";
+    public string HsText => matches.Any(m => m.Headshots + m.Bodyshots + m.Legshots > 0) ? CareerFormat.Percent(CareerStats.Hs(matches)) : "—";
 }
 
 /// <summary>Une ligne de l'historique des parties.</summary>
@@ -71,7 +91,7 @@ public sealed class ValorantMatchItem(ValorantMatch match, CareerRowLayout layou
     public ImageSource? MapImage => _map ??= GameFormat.Image(Match.MapImage, 480);
     public string AgentName => Match.AgentName;
     public string MapName => Match.MapName;
-    public string Subtitle => $"{Match.QueueName} · {CareerFormat.Ago(Match.Start)}";
+    public string Subtitle => $"{CareerFormat.Ago(Match.Start)} // {Match.QueueName}";
     public string DateTooltip => Match.Start.ToLocalTime().ToString("f", Loc.Culture)
                                  + (Match.DurationSeconds > 0 ? $" · {Match.DurationSeconds / 60} min" : "");
 
@@ -79,11 +99,13 @@ public sealed class ValorantMatchItem(ValorantMatch match, CareerRowLayout layou
         ? (Match.Result > 0 ? Loc.T("Victoire") : Loc.F("{0}e", Match.Placement))
         : Match.Result switch { > 0 => Loc.T("Victoire"), 0 => Loc.T("Égalité"), _ => Loc.T("Défaite") };
 
-    public string ScoreText => Match.IsDeathmatch
-        ? Loc.F("{0} éliminations", Match.Kills)
-        : $"{Match.TeamRounds} – {Match.EnemyRounds}";
+    // Deathmatch : pas de manches, on montre « Victoire » ou la place.
+    public string ScoreText => Match.IsDeathmatch ? ResultText : $"{Match.TeamRounds} : {Match.EnemyRounds}";
 
     public Brush ResultBrush => Match.Result switch { > 0 => CareerFormat.Win, 0 => CareerFormat.Draw, _ => CareerFormat.Loss };
+
+    /// <summary>Fond de la ligne teinté de la couleur du résultat.</summary>
+    public Brush ResultTint => new SolidColorBrush(((SolidColorBrush)ResultBrush).Color with { A = 0x1F });
 
     public string KdaText => $"{Match.Kills} / {Match.Deaths} / {Match.Assists}";
     public string KdText => CareerFormat.Ratio(Match.Kills / (double)Math.Max(1, Match.Deaths));
@@ -211,7 +233,7 @@ public sealed class ValorantCareerViewModel : ObservableObject
     private ImageSource? _tierIcon;
     private ImageSource? _peakIcon;
 
-    public ObservableCollection<ValorantMatchItem> Matches { get; } = [];
+    public ObservableCollection<CareerDayGroup> Days { get; } = [];
     public CareerRowLayout RowLayout { get; } = new();
     public ObservableCollection<CareerAgentItem> Agents { get; } = [];
     public ObservableCollection<CareerMapItem> Maps { get; } = [];
@@ -220,8 +242,8 @@ public sealed class ValorantCareerViewModel : ObservableObject
 
     public bool HasCareer => _career is not null;
     public bool HasNoCareer => _career is null;
-    public bool HasMatches => Matches.Count > 0;
-    public bool HasNoMatches => Matches.Count == 0;
+    public bool HasMatches => Days.Count > 0;
+    public bool HasNoMatches => Days.Count == 0;
     public bool HasActs => Acts.Count > 0;
 
     public bool IsLoading
@@ -464,9 +486,10 @@ public sealed class ValorantCareerViewModel : ObservableObject
         var queue = _filterIndex > 0 && _filterIndex < Filters.Count ? Filters[_filterIndex].Id : null;
         var matches = (_career?.Matches ?? []).Where(m => queue is null || m.QueueId == queue).ToList();
 
-        Matches.Clear();
-        foreach (var m in matches)
-            Matches.Add(new ValorantMatchItem(m, RowLayout));
+        // Historique groupé par jour (les parties arrivent déjà de la plus récente à la plus ancienne).
+        Days.Clear();
+        foreach (var day in matches.GroupBy(m => m.Start.ToLocalTime().Date))
+            Days.Add(new CareerDayGroup(day.Key, day.ToList(), RowLayout));
 
         // Le deathmatch fausse victoires et ACS : on ne le compte que s'il est filtré exprès.
         var counted = queue is null ? matches.Where(m => !m.IsDeathmatch).ToList() : matches;

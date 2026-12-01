@@ -149,6 +149,10 @@
                              Style="{StaticResource AppNavButtonStyle}" Checked="Nav_Checked">
                     <TextBlock l:Tr.Text="Applications" />
                 </RadioButton>
+                <RadioButton x:Name="OptimizationNav" l:Tr.Name="Optimisation" GroupName="Nav" Tag="&#xEC4A;"
+                             Style="{StaticResource AppNavButtonStyle}" Checked="Nav_Checked">
+                    <TextBlock l:Tr.Text="Optimisation" />
+                </RadioButton>
 
                 <TextBlock l:Tr.Text="DIVERS" Style="{StaticResource AppSidebarGroupStyle}" />
                 <RadioButton x:Name="GamesNav" l:Tr.Name="Jeux" GroupName="Nav" Tag="&#xE7FC;"
@@ -198,6 +202,14 @@
                 CornerRadius="10,0,0,0">
             <Frame x:Name="ContentFrame" />
         </Border>
+
+        <!-- Nouvelle version sur GitHub : proposée au lancement (voir Shell/Updater.cs). -->
+        <InfoBar x:Name="UpdateBar" Grid.Row="1" Grid.Column="1" Margin="16" MaxWidth="420"
+                 HorizontalAlignment="Right" VerticalAlignment="Bottom" Severity="Informational">
+            <InfoBar.ActionButton>
+                <Button x:Name="UpdateButton" Click="UpdateButton_Click" />
+            </InfoBar.ActionButton>
+        </InfoBar>
 
         <!-- ===================== Barre d'état ===================== -->
         <Grid Grid.Row="2" Grid.ColumnSpan="2" Padding="8,0,12,0" Background="{ThemeResource AppStatusBarBrush}">

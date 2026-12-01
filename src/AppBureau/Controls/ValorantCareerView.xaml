@@ -31,8 +31,8 @@
             <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style x:Key="CellValueStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="Foreground" Value="{ThemeResource AppTextPrimaryBrush}" />
         </Style>
@@ -42,14 +42,15 @@
             <Setter Property="Foreground" Value="{ThemeResource AppTextTertiaryBrush}" />
         </Style>
 
-        <!-- Une partie de l'historique : bande de couleur du résultat, carte en fond à droite. -->
+        <!-- Une partie de l'historique (façon tracker) : fond teinté du résultat, bande à gauche, libellés au-dessus des valeurs. -->
         <DataTemplate x:Key="MatchTemplate" x:DataType="vm:ValorantMatchItem">
-            <Grid Height="62" CornerRadius="8" Background="{ThemeResource AppCardBrush}"
+            <Grid Height="66" CornerRadius="8" Background="{ThemeResource AppCardBrush}"
                   BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1"
                   AutomationProperties.Name="{x:Bind}" ToolTipService.ToolTip="{x:Bind DateTooltip}">
+                <Border Background="{x:Bind ResultTint}" />
                 <!-- Carte en fond très léger, sur toute la ligne (pas de bord net qui coupe les chiffres). -->
-                <Image Source="{x:Bind MapImage}" Stretch="UniformToFill" VerticalAlignment="Center" Opacity="0.13" />
-                <!-- Colonnes Auto à largeur fixe : une colonne masquée (fenêtre étroite) ne laisse pas de trou. -->
+                <Image Source="{x:Bind MapImage}" Stretch="UniformToFill" VerticalAlignment="Center" Opacity="0.10" />
+                <!-- Colonnes à largeur fixe, alignées sur l'en-tête du jour ; ADR / HS masqués quand c'est étroit. -->
                 <Grid Padding="0,0,14,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="4" />
@@ -62,59 +63,108 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Border Background="{x:Bind ResultBrush}" />
-                    <Border Grid.Column="1" Width="42" Height="42" CornerRadius="8" Margin="10,0,0,0" VerticalAlignment="Center"
+                    <Border Grid.Column="1" Width="44" Height="44" CornerRadius="8" Margin="10,0,0,0" VerticalAlignment="Center"
                             Background="{ThemeResource AppPanelHeaderBrush}" ToolTipService.ToolTip="{x:Bind AgentName}">
                         <Image Source="{x:Bind AgentIcon}" Stretch="UniformToFill" />
                     </Border>
-                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1" Margin="10,0,0,0">
-                        <TextBlock Text="{x:Bind MapName}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                   Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1" Margin="12,0,0,0">
                         <TextBlock Text="{x:Bind Subtitle}" FontSize="11" TextTrimming="CharacterEllipsis"
                                    Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{x:Bind MapName}" FontSize="16" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                            <Border Padding="6,1,6,2" CornerRadius="4" VerticalAlignment="Center"
+                                    BorderBrush="{x:Bind BadgeBrush}" BorderThickness="1" Visibility="{x:Bind HasBadge}">
+                                <TextBlock Text="{x:Bind BadgeText}" FontSize="10" FontWeight="SemiBold" Foreground="{x:Bind BadgeBrush}" />
+                            </Border>
+                        </StackPanel>
                     </StackPanel>
-                    <StackPanel Grid.Column="3" Width="90" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
-                        <TextBlock Text="{x:Bind ResultText}" FontSize="13" FontWeight="SemiBold" Foreground="{x:Bind ResultBrush}"
-                                   HorizontalAlignment="Center" />
-                        <TextBlock Text="{x:Bind ScoreText}" FontSize="12" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                   Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    <StackPanel Grid.Column="3" Width="80" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="Score" Style="{StaticResource CellLabelStyle}" />
+                        <TextBlock Text="{x:Bind ScoreText}" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" Foreground="{x:Bind ResultBrush}" />
                     </StackPanel>
-                    <StackPanel Grid.Column="4" Width="86" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
-                        <TextBlock Text="{x:Bind KdaText}" Style="{StaticResource CellValueStyle}" />
-                        <TextBlock Text="K / D / A" Style="{StaticResource CellLabelStyle}" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="5" Width="46" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
-                        <TextBlock Text="{x:Bind KdText}" Style="{StaticResource CellValueStyle}" Foreground="{x:Bind KdBrush}" />
-                        <TextBlock Text="K/D" Style="{StaticResource CellLabelStyle}" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="6" Width="46" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
-                        <TextBlock Text="{x:Bind AcsText}" Style="{StaticResource CellValueStyle}" />
-                        <TextBlock Text="ACS" Style="{StaticResource CellLabelStyle}" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="7" Width="46" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1"
-                                Visibility="{x:Bind Layout.ShowShots, Mode=OneWay}">
-                        <TextBlock Text="{x:Bind AdrText}" Style="{StaticResource CellValueStyle}" />
-                        <TextBlock Text="ADR" Style="{StaticResource CellLabelStyle}" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="8" Width="46" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1"
-                                Visibility="{x:Bind Layout.ShowShots, Mode=OneWay}">
-                        <TextBlock Text="{x:Bind HsText}" Style="{StaticResource CellValueStyle}" />
-                        <TextBlock Text="HS" Style="{StaticResource CellLabelStyle}" />
-                    </StackPanel>
-                    <Grid Grid.Column="9" Width="64" Margin="10,0,0,0">
+                    <Grid Grid.Column="4" Width="64" Margin="10,0,0,0">
                         <TextBlock Text="{x:Bind RrText}" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"
                                    HorizontalAlignment="Center" Foreground="{x:Bind RrBrush}" Visibility="{x:Bind HasRr}" />
                     </Grid>
-                    <Grid Grid.Column="10" Width="78" Margin="10,0,0,0" Visibility="{x:Bind Layout.ShowBadge, Mode=OneWay}">
-                        <Border Padding="7,2,7,3" CornerRadius="5" VerticalAlignment="Center" HorizontalAlignment="Right"
-                                BorderBrush="{x:Bind BadgeBrush}" BorderThickness="1" Visibility="{x:Bind HasBadge}">
-                            <TextBlock Text="{x:Bind BadgeText}" FontSize="11" FontWeight="SemiBold" Foreground="{x:Bind BadgeBrush}" />
-                        </Border>
-                    </Grid>
+                    <StackPanel Grid.Column="5" Width="46" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="K/D" Style="{StaticResource CellLabelStyle}" />
+                        <TextBlock Text="{x:Bind KdText}" Style="{StaticResource CellValueStyle}" Foreground="{x:Bind KdBrush}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="6" Width="110" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="K / D / A" Style="{StaticResource CellLabelStyle}" />
+                        <TextBlock Text="{x:Bind KdaText}" Style="{StaticResource CellValueStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="7" Width="46" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1"
+                                Visibility="{x:Bind Layout.ShowShots, Mode=OneWay}">
+                        <TextBlock Text="ADR" Style="{StaticResource CellLabelStyle}" />
+                        <TextBlock Text="{x:Bind AdrText}" Style="{StaticResource CellValueStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="8" Width="46" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1"
+                                Visibility="{x:Bind Layout.ShowShots, Mode=OneWay}">
+                        <TextBlock Text="HS" Style="{StaticResource CellLabelStyle}" />
+                        <TextBlock Text="{x:Bind HsText}" Style="{StaticResource CellValueStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="9" Width="46" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="ACS" Style="{StaticResource CellLabelStyle}" />
+                        <TextBlock Text="{x:Bind AcsText}" Style="{StaticResource CellValueStyle}" />
+                    </StackPanel>
                 </Grid>
             </Grid>
+        </DataTemplate>
+
+        <!-- Un jour de l'historique : date, nombre de parties, bilan V // D, puis les totaux alignés sur les colonnes des lignes. -->
+        <DataTemplate x:Key="DayTemplate" x:DataType="vm:CareerDayGroup">
+            <StackPanel Spacing="6" AutomationProperties.Name="{x:Bind}">
+                <Grid Padding="4,4,15,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{x:Bind DayText}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"
+                               Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                    <Border Grid.Column="1" Margin="10,0,0,0" Padding="6,0,6,1" CornerRadius="4" VerticalAlignment="Center"
+                            BorderBrush="{ThemeResource AppTextTertiaryBrush}" BorderThickness="1">
+                        <TextBlock Text="{x:Bind CountText}" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    </Border>
+                    <TextBlock Grid.Column="2" Margin="24,0,0,0" FontSize="15" FontWeight="Bold" VerticalAlignment="Center">
+                        <Run Text="{x:Bind WinsText}" Foreground="#FF3DD68C" /><Run Text="  //  " Foreground="{ThemeResource AppTextTertiaryBrush}" /><Run Text="{x:Bind LossesText}" Foreground="#FFFF4655" />
+                    </TextBlock>
+                    <StackPanel Grid.Column="3" Width="46" Margin="10,0,0,0" Spacing="1">
+                        <TextBlock Text="K/D" Style="{StaticResource CellLabelStyle}" />
+                        <TextBlock Text="{x:Bind KdText}" Style="{StaticResource CellValueStyle}" Foreground="{x:Bind KdBrush}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4" Width="110" Margin="10,0,0,0" Spacing="1">
+                        <TextBlock Text="K / D / A" Style="{StaticResource CellLabelStyle}" />
+                        <TextBlock Text="{x:Bind KdaText}" Style="{StaticResource CellValueStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="5" Width="46" Margin="10,0,0,0" Spacing="1" Visibility="{x:Bind Layout.ShowShots, Mode=OneWay}">
+                        <TextBlock Text="ADR" Style="{StaticResource CellLabelStyle}" />
+                        <TextBlock Text="{x:Bind AdrText}" Style="{StaticResource CellValueStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="6" Width="46" Margin="10,0,0,0" Spacing="1" Visibility="{x:Bind Layout.ShowShots, Mode=OneWay}">
+                        <TextBlock Text="HS" Style="{StaticResource CellLabelStyle}" />
+                        <TextBlock Text="{x:Bind HsText}" Style="{StaticResource CellValueStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="7" Width="46" Margin="10,0,0,0" Spacing="1">
+                        <TextBlock Text="ACS" Style="{StaticResource CellLabelStyle}" />
+                        <TextBlock Text="{x:Bind AcsText}" Style="{StaticResource CellValueStyle}" />
+                    </StackPanel>
+                </Grid>
+                <ItemsRepeater ItemsSource="{x:Bind Matches}" ItemTemplate="{StaticResource MatchTemplate}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="6" />
+                    </ItemsRepeater.Layout>
+                </ItemsRepeater>
+            </StackPanel>
         </DataTemplate>
 
         <DataTemplate x:Key="AgentTemplate" x:DataType="vm:CareerAgentItem">
@@ -409,9 +459,9 @@
 
                 <!-- Historique -->
                 <TextBlock l:Tr.Text="HISTORIQUE DES PARTIES" Style="{StaticResource CareerSectionStyle}" Margin="0,6,0,0" />
-                <ItemsRepeater ItemsSource="{x:Bind Career.Matches}" ItemTemplate="{StaticResource MatchTemplate}">
+                <ItemsRepeater ItemsSource="{x:Bind Career.Days}" ItemTemplate="{StaticResource DayTemplate}">
                     <ItemsRepeater.Layout>
-                        <StackLayout Spacing="6" />
+                        <StackLayout Spacing="14" />
                     </ItemsRepeater.Layout>
                 </ItemsRepeater>
                 <TextBlock l:Tr.Text="Aucune partie pour ce mode." Style="{StaticResource AppCaptionStyle}"

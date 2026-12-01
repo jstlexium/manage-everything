@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="AppBureau.Controls.ValorantLiveView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:AppBureau.Shell"
+    xmlns:vm="using:AppBureau.ViewModels">
+
+    <UserControl.Resources>
+        <Style x:Key="LiveLabelStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Foreground" Value="{ThemeResource AppTextTertiaryBrush}" />
+        </Style>
+
+        <!-- Un joueur : bande de son camp, agent, nom (bouton tracker.gg), rang actuel, pic, victoires de l'acte. -->
+        <DataTemplate x:Key="PlayerTemplate" x:DataType="vm:LivePlayerItem">
+            <Grid Height="62" CornerRadius="8" Background="{ThemeResource AppCardBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
+                  BorderThickness="1" Padding="0,0,10,0" AutomationProperties.Name="{x:Bind}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="4" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Background="{x:Bind SideBrush}" />
+                <Border Grid.Column="1" Width="42" Height="42" CornerRadius="8" Margin="10,0,0,0" VerticalAlignment="Center"
+                        Background="{ThemeResource AppPanelHeaderBrush}" ToolTipService.ToolTip="{x:Bind AgentName}">
+                    <Image Source="{x:Bind AgentIcon}" Stretch="UniformToFill" />
+                </Border>
+                <StackPanel Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
+                    <HyperlinkButton Padding="0" Click="{x:Bind OpenTracker}" IsEnabled="{x:Bind HasTracker}"
+                                     l:Tr.ToolTip="Ouvrir son profil tracker.gg">
+                        <TextBlock Text="{x:Bind NameText}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"
+                                   Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                    </HyperlinkButton>
+                    <TextBlock Text="{x:Bind SubText}" FontSize="11" TextTrimming="CharacterEllipsis"
+                               Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                </StackPanel>
+                <Grid Grid.Column="3" Width="138" Margin="10,0,0,0" ColumnSpacing="8" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Image Source="{x:Bind TierIcon}" Width="36" Height="36" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="{x:Bind TierName}" FontSize="13" FontWeight="Bold" TextTrimming="CharacterEllipsis"
+                                   Foreground="{x:Bind TierBrush}" />
+                        <TextBlock Text="{x:Bind RrText}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Column="4" Width="124" Margin="10,0,0,0" ColumnSpacing="6" VerticalAlignment="Center"
+                      Visibility="{x:Bind HasPeak}" l:Tr.ToolTip="Pic de rang">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Image Source="{x:Bind PeakIcon}" Width="26" Height="26" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock l:Tr.Text="Pic" Style="{StaticResource LiveLabelStyle}" />
+                        <TextBlock Text="{x:Bind PeakName}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   Foreground="{x:Bind PeakBrush}" />
+                    </StackPanel>
+                </Grid>
+                <StackPanel Grid.Column="5" Width="64" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1"
+                            l:Tr.ToolTip="Victoires en compétition cet acte">
+                    <TextBlock Text="{x:Bind WinRateText}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Right"
+                               Foreground="{x:Bind WinRateBrush}" />
+                    <TextBlock Text="{x:Bind GamesText}" Style="{StaticResource LiveLabelStyle}" HorizontalAlignment="Right" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer>
+        <StackPanel Padding="18,16,18,18" Spacing="14">
+            <InfoBar IsOpen="{x:Bind Live.HasMessage, Mode=OneWay}" IsClosable="False" Severity="Warning"
+                     Message="{x:Bind Live.Message, Mode=OneWay}">
+                <InfoBar.ActionButton>
+                    <Button l:Tr.Content="Ouvrir le Riot Client" Click="OpenRiotClient_Click"
+                            Visibility="{x:Bind Live.NeedsClient, Mode=OneWay}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <!-- Pas de partie en cours -->
+            <Border Style="{StaticResource AppPanelStyle}" Padding="28" MaxWidth="620" Visibility="{x:Bind Live.HasNoMatch, Mode=OneWay}">
+                <StackPanel Spacing="12">
+                    <Border Width="56" Height="56" CornerRadius="14" HorizontalAlignment="Center" Background="#26FF4655">
+                        <FontIcon Glyph="&#xE7FC;" FontSize="24" Foreground="#FF4655" />
+                    </Border>
+                    <TextBlock l:Tr.Text="Tracker live" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center"
+                               Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                    <TextBlock Text="{x:Bind Live.IdleText, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}" FontSize="13"
+                               TextAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    <ProgressRing Width="18" Height="18" IsActive="{x:Bind Live.IsLoading, Mode=OneWay}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Partie en cours : carte en bandeau, puis les deux équipes. -->
+            <StackPanel Spacing="14" Visibility="{x:Bind Live.HasMatch, Mode=OneWay}">
+                <Grid Height="96" CornerRadius="12" Background="#FF0F1923">
+                    <Image Source="{x:Bind Live.MapImage, Mode=OneWay}" Stretch="UniformToFill" VerticalAlignment="Center" Opacity="0.55" />
+                    <StackPanel Padding="20,0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{x:Bind Live.StateText, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" CharacterSpacing="40"
+                                   Foreground="#FFFF4655" />
+                        <TextBlock Text="{x:Bind Live.MapName, Mode=OneWay}" FontSize="26" FontWeight="Bold" Foreground="White" />
+                        <TextBlock Text="{x:Bind Live.QueueName, Mode=OneWay}" FontSize="12" Foreground="#CCFFFFFF" />
+                    </StackPanel>
+                    <ProgressRing Width="16" Height="16" Margin="0,0,16,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                  Foreground="White" IsActive="{x:Bind Live.IsLoading, Mode=OneWay}" />
+                </Grid>
+
+                <TextBlock l:Tr.Text="TON ÉQUIPE" Style="{StaticResource AppSectionLabelStyle}" Foreground="#FF3DD68C" />
+                <ItemsRepeater ItemsSource="{x:Bind Live.Allies}" ItemTemplate="{StaticResource PlayerTemplate}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="6" />
+                    </ItemsRepeater.Layout>
+                </ItemsRepeater>
+
+                <TextBlock l:Tr.Text="ENNEMIS" Style="{StaticResource AppSectionLabelStyle}" Foreground="#FFFF4655" Margin="0,6,0,0" />
+                <TextBlock l:Tr.Text="L'équipe adverse apparaît dès que la partie démarre." Style="{StaticResource AppCaptionStyle}"
+                           Visibility="{x:Bind Live.InAgentSelect, Mode=OneWay}" />
+                <ItemsRepeater ItemsSource="{x:Bind Live.Enemies}" ItemTemplate="{StaticResource PlayerTemplate}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="6" />
+                    </ItemsRepeater.Layout>
+                </ItemsRepeater>
+            </StackPanel>
+
+            <TextBlock Style="{StaticResource AppCaptionStyle}" Margin="0,8,0,0" TextWrapping="Wrap"
+                       l:Tr.Text="Lu en lecture seule à travers le Riot Client de ce PC (API non officielle du jeu), actualisé toutes les 20 s. Les joueurs qui cachent leur nom restent anonymes. Clique sur un nom pour ouvrir son profil tracker.gg." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -149,36 +149,11 @@ public static class ValorantCareerService
             }
         acts.Sort((a, b) => b.Start.CompareTo(a.Start));
 
-        // Pic : le plus haut rang auquel une partie a été gagnée (WinsByTier), sur tous les actes.
-        int peakTier = 0, peakNormalized = 0;
-        string peakSeason = "";
-        if (seasons.ValueKind == JsonValueKind.Object)
-            foreach (var season in seasons.EnumerateObject())
-            {
-                var id = season.Value.Str("SeasonID") ?? season.Name;
-                var tiers = season.Value.Obj("WinsByTier");
-                var candidates = new List<int> { season.Value.Int("CompetitiveTier") };
-                if (tiers.ValueKind == JsonValueKind.Object)
-                    foreach (var p in tiers.EnumerateObject())
-                        if (int.TryParse(p.Name, out var n))
-                            candidates.Add(n);
-                foreach (var tier in candidates)
-                {
-                    var normalized = catalog.Normalize(id, tier);
-                    if (normalized > peakNormalized)
-                        (peakNormalized, peakTier, peakSeason) = (normalized, tier, id);
-                }
-            }
+        var (peakTier, peakSeason) = Peak(mmr.RootElement, catalog);
         var peak = catalog.Tier(peakSeason, peakTier);
 
-        // Acte en cours : son rang, ses RR.
         var current = catalog.CurrentActId;
-        var latest = mmr.RootElement.Obj("LatestCompetitiveUpdate");
-        var currentInfo = current is not null && seasons.ValueKind == JsonValueKind.Object && seasons.TryGetProperty(current, out var ci) ? ci : default;
-        var currentTier = currentInfo.Int("CompetitiveTier");
-        var rr = currentInfo.Int("RankedRating");
-        if (latest.Str("SeasonID") == current && latest.Int("TierAfterUpdate") > 0)
-            (currentTier, rr) = (latest.Int("TierAfterUpdate"), latest.Int("RankedRatingAfterUpdate"));
+        var (currentTier, rr, currentInfo) = Current(mmr.RootElement, catalog);
         var placementsLeft = currentTier == 0 && currentInfo.ValueKind == JsonValueKind.Object
             ? Math.Max(0, currentInfo.Int("GamesNeededForRating")) : 0;
         var currentRank = catalog.Tier(current ?? "", currentTier);
@@ -294,6 +269,46 @@ public static class ValorantCareerService
         if (limited && fresh.Count < todo.Count)
             throw new ValorantRateLimitedException(career);
         return career;
+    }
+
+    /// <summary>Pic (réponse mmr/v1/players) : le plus haut rang auquel une partie a été gagnée (WinsByTier), sur tous les actes.</summary>
+    internal static (int Tier, string Season) Peak(JsonElement mmr, CareerCatalog catalog)
+    {
+        var seasons = mmr.Obj("QueueSkills").Obj("competitive").Obj("SeasonalInfoBySeasonID");
+        int peakTier = 0, peakNormalized = 0;
+        string peakSeason = "";
+        if (seasons.ValueKind == JsonValueKind.Object)
+            foreach (var season in seasons.EnumerateObject())
+            {
+                var id = season.Value.Str("SeasonID") ?? season.Name;
+                var tiers = season.Value.Obj("WinsByTier");
+                var candidates = new List<int> { season.Value.Int("CompetitiveTier") };
+                if (tiers.ValueKind == JsonValueKind.Object)
+                    foreach (var p in tiers.EnumerateObject())
+                        if (int.TryParse(p.Name, out var n))
+                            candidates.Add(n);
+                foreach (var tier in candidates)
+                {
+                    var normalized = catalog.Normalize(id, tier);
+                    if (normalized > peakNormalized)
+                        (peakNormalized, peakTier, peakSeason) = (normalized, tier, id);
+                }
+            }
+        return (peakTier, peakSeason);
+    }
+
+    /// <summary>Acte en cours (réponse mmr/v1/players) : son rang, ses RR et ses infos brutes (parties, victoires…).</summary>
+    internal static (int Tier, int Rr, JsonElement Info) Current(JsonElement mmr, CareerCatalog catalog)
+    {
+        var seasons = mmr.Obj("QueueSkills").Obj("competitive").Obj("SeasonalInfoBySeasonID");
+        var current = catalog.CurrentActId;
+        var latest = mmr.Obj("LatestCompetitiveUpdate");
+        var info = current is not null && seasons.ValueKind == JsonValueKind.Object && seasons.TryGetProperty(current, out var ci) ? ci : default;
+        var tier = info.Int("CompetitiveTier");
+        var rr = info.Int("RankedRating");
+        if (latest.Str("SeasonID") == current && latest.Int("TierAfterUpdate") > 0)
+            (tier, rr) = (latest.Int("TierAfterUpdate"), latest.Int("RankedRatingAfterUpdate"));
+        return (tier, rr, info);
     }
 
     /// <summary>Une partie (match-details) vue par <paramref name="me"/> ; null si le joueur n'y figure pas.</summary>

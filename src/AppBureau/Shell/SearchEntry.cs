@@ -69,6 +69,7 @@ public sealed record SearchEntry(
         new("Applications", "Programmes en cours, zone de notification, démarrage", "Page", "", "Apps", Keywords: "gestionnaire tâches processus fermer"),
         new("Zone de notification", "Fermer les programmes cachés derrière la flèche", "Applications", "", "Apps", Keywords: "tray icônes cachées quitter"),
         new("Programmes au démarrage", "Activer ou désactiver le lancement à l'ouverture de session", "Applications", "", "Apps", Keywords: "startup démarrage automatique"),
+        new("Optimisation", "Profils performance et réseau, avec sauvegarde", "Page", "", "Optimization", Keywords: "optimiser fps latence animations nvidia boost"),
         new("Applications de démarrage de Windows", "Ouvre les Paramètres Windows", "Windows", "", SettingsUri: "ms-settings:startupapps", Keywords: "startup démarrage"),
 
         new("Jeux", "Boutiques Fortnite et Valorant, bannières Wuthering Waves et Zenless Zone Zero", "Page", "", "Games", Keywords: "jeux games boutique shop"),

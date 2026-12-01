@@ -25,6 +25,7 @@ public sealed partial class MainWindow : Window
         ["Network"] = (typeof(NetworkPage), 5),
         ["Wallpaper"] = (typeof(WallpaperPage), 6),
         ["Apps"] = (typeof(AppsPage), 7),
+        ["Optimization"] = (typeof(OptimizationPage), 8),
     };
 
     private static readonly string IconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
@@ -87,9 +88,11 @@ public sealed partial class MainWindow : Window
         // « --page Network » au lancement ouvre directement cette page.
         Select(startPage ?? "Profiles");
 
+        _ = CheckForUpdateAsync();
+
         // Au lancement, le focus va au menu plutôt qu'à la recherche (sinon le curseur y clignote).
         Root.Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-            new[] { ProfilesNav, SoundNav, DisplayNav, NetworkNav, WallpaperNav, AppsNav, GamesNav, MusicNav }
+            new[] { ProfilesNav, SoundNav, DisplayNav, NetworkNav, WallpaperNav, AppsNav, OptimizationNav, GamesNav, MusicNav }
                 .FirstOrDefault(n => n.IsChecked == true)?.Focus(FocusState.Programmatic));
     }
 
@@ -105,6 +108,7 @@ public sealed partial class MainWindow : Window
         var route = ProfilesNav.IsChecked == true ? Routes["Profiles"]
             : GamesNav.IsChecked == true ? Routes["Games"]
             : MusicNav.IsChecked == true ? Routes["Music"]
+            : OptimizationNav.IsChecked == true ? Routes["Optimization"]
             : AppsNav.IsChecked == true ? Routes["Apps"]
             : WallpaperNav.IsChecked == true ? Routes["Wallpaper"]
             : NetworkNav.IsChecked == true ? Routes["Network"]
@@ -160,6 +164,7 @@ public sealed partial class MainWindow : Window
             "Network" => NetworkNav,
             "Wallpaper" => WallpaperNav,
             "Apps" => AppsNav,
+            "Optimization" => OptimizationNav,
             "Games" => GamesNav,
             "Music" => MusicNav,
             _ => SoundNav,
@@ -332,6 +337,39 @@ public sealed partial class MainWindow : Window
 
         if (ContentFrame.Content is null)
             NavigateToSelection();
+    }
+
+    // ======================= Mise à jour =======================
+
+    private string? _updateUrl;
+
+    private async Task CheckForUpdateAsync()
+    {
+        if (await Updater.CheckAsync() is not { } update)
+            return;
+        _updateUrl = update.Url;
+        UpdateBar.Title = Loc.T("Mise à jour disponible");
+        UpdateBar.Message = Loc.F("Version {0} (installée : {1})", update.Version, Updater.Current);
+        UpdateButton.Content = Loc.T("Mettre à jour");
+        UpdateBar.IsOpen = true;
+    }
+
+    private async void UpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateButton.IsEnabled = false;
+        UpdateBar.Severity = InfoBarSeverity.Informational;
+        UpdateBar.Message = Loc.T("Téléchargement… L'app redémarrera toute seule.");
+        try
+        {
+            await Updater.InstallAsync(_updateUrl!);
+            Quit();
+        }
+        catch
+        {
+            UpdateBar.Severity = InfoBarSeverity.Error;
+            UpdateBar.Message = Loc.T("Échec du téléchargement de la mise à jour.");
+            UpdateButton.IsEnabled = true;
+        }
     }
 
     private void Quit()

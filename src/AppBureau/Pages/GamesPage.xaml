@@ -704,10 +704,17 @@
                                 <FontIcon Glyph="&#xE9D2;" />
                             </SelectorBarItem.Icon>
                         </SelectorBarItem>
+                        <SelectorBarItem Tag="live" l:Tr.Text="Live">
+                            <SelectorBarItem.Icon>
+                                <FontIcon Glyph="&#xE7FC;" />
+                            </SelectorBarItem.Icon>
+                        </SelectorBarItem>
                     </SelectorBar>
 
                     <!-- Carrière (rang, stats, historique) : tout est dans Controls\ValorantCareerView -->
                     <c:ValorantCareerView x:Name="CareerView" Grid.Row="2" Visibility="Collapsed" />
+                    <!-- Live (joueurs de la partie en cours) : Controls\ValorantLiveView -->
+                    <c:ValorantLiveView x:Name="LiveView" Grid.Row="2" Visibility="Collapsed" />
 
                     <!-- Compte (liste des comptes déjà vus) et porte-monnaie -->
                     <Grid Padding="12,10" ColumnSpacing="10" Background="{ThemeResource AppPanelHeaderBrush}"
