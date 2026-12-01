@@ -12,7 +12,28 @@ public sealed partial class OptimizationPage : Page
     public OptimizationPage()
     {
         InitializeComponent();
+        FpsSwitch.IsOn = FpsOverlay.IsRunning; // Le compteur survit à la page.
         Loaded += async (_, _) => await LoadAsync();
+    }
+
+    private void FpsSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!FpsSwitch.IsOn)
+            FpsOverlay.Stop();
+        else if (!FpsOverlay.Start())
+        {
+            FpsSwitch.IsOn = false;
+            StatusText.Text = Loc.T("Compteur de FPS non lancé : l'autorisation administrateur a été refusée.");
+        }
+    }
+
+    private void Toggle_Click(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        var body = (UIElement)FindName((string)button.Tag);
+        var open = body.Visibility == Visibility.Collapsed;
+        body.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        ((FontIcon)((StackPanel)button.Content).Children[0]).Glyph = open ? "" : "";
     }
 
     private async Task LoadAsync()

@@ -28,6 +28,17 @@ public partial class App : Application
             Exit();
             return;
         }
+        // Mode assistant : comptage des FPS en administrateur (ETW), sans fenêtre.
+        if (cli.Contains(Optimization.FpsOverlay.HelperFlag))
+        {
+            try
+            {
+                Optimization.FpsOverlay.RunHelper(cli);
+            }
+            catch (Exception) { } // Pas de fenêtre pour l'afficher : le compteur reste simplement vide.
+            Exit();
+            return;
+        }
 
         // Une seule instance : relancer l'app ramène la fenêtre existante (souvent cachée dans la zone de notification).
         _singleInstance = new Mutex(true, "AppBureau.SingleInstance", out var isFirst);
