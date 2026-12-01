@@ -5,8 +5,8 @@ namespace AppBureau.Games;
 
 /// <summary>
 /// Trouve la vidéo de présentation d'un objet (skin Valorant, personnage Wuthering Waves) sur YouTube.
-/// Pas d'API publique sans clé : on interroge la recherche interne du site (« InnerTube », comme le lecteur de
-/// musique de l'app), filtrée sur les vidéos. Résultats gardés en mémoire le temps de la session.
+/// Pas d'API publique sans clé : on interroge la recherche interne du site (« InnerTube »),
+/// filtrée sur les vidéos. Résultats gardés en mémoire le temps de la session.
 /// </summary>
 internal static class YouTubeSearch
 {

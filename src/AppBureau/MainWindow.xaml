@@ -159,13 +159,6 @@
                              Style="{StaticResource AppNavButtonStyle}" Checked="Nav_Checked">
                     <TextBlock l:Tr.Text="Jeux" />
                 </RadioButton>
-                <RadioButton x:Name="MusicNav" l:Tr.Name="Musique" GroupName="Nav" Tag="&#xE8D6;"
-                             Style="{StaticResource AppNavButtonStyle}" Checked="Nav_Checked">
-                    <Grid>
-                        <TextBlock l:Tr.Text="Musique" />
-                        <TextBlock x:Name="MusicBadge" Style="{StaticResource AppNavBadgeStyle}" MaxWidth="96" TextTrimming="CharacterEllipsis" />
-                    </Grid>
-                </RadioButton>
             </StackPanel>
 
             <!-- Pied du menu : raccourci vers Windows + rappel du comportement de la fenêtre. -->

@@ -1,4 +1,3 @@
-using AppBureau.Music;
 using AppBureau.Pages;
 using AppBureau.Profiles;
 using AppBureau.Shell;
@@ -18,7 +17,6 @@ public sealed partial class MainWindow : Window
     private static readonly Dictionary<string, (Type Page, int Index)> Routes = new()
     {
         ["Games"] = (typeof(GamesPage), 0),
-        ["Music"] = (typeof(MusicPage), 1),
         ["Profiles"] = (typeof(ProfilesPage), 2),
         ["Sound"] = (typeof(SoundPage), 3),
         ["Display"] = (typeof(DisplayPage), 4),
@@ -77,9 +75,6 @@ public sealed partial class MainWindow : Window
         Loc.Changed += UpdateProfileBadge;
         UpdateProfileBadge();
 
-        // Menu : titre en cours à côté de « Musique » (le lecteur continue hors de la page).
-        Music.MusicPlayer.Created += player => player.NowPlayingChanged += UpdateMusicBadge;
-
         _clock.Tick += (_, _) => UpdateClock();
         UpdateClock();
         _clock.Start();
@@ -92,7 +87,7 @@ public sealed partial class MainWindow : Window
 
         // Au lancement, le focus va au menu plutôt qu'à la recherche (sinon le curseur y clignote).
         Root.Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-            new[] { ProfilesNav, SoundNav, DisplayNav, NetworkNav, WallpaperNav, AppsNav, OptimizationNav, GamesNav, MusicNav }
+            new[] { ProfilesNav, SoundNav, DisplayNav, NetworkNav, WallpaperNav, AppsNav, OptimizationNav, GamesNav }
                 .FirstOrDefault(n => n.IsChecked == true)?.Focus(FocusState.Programmatic));
     }
 
@@ -107,7 +102,6 @@ public sealed partial class MainWindow : Window
     {
         var route = ProfilesNav.IsChecked == true ? Routes["Profiles"]
             : GamesNav.IsChecked == true ? Routes["Games"]
-            : MusicNav.IsChecked == true ? Routes["Music"]
             : OptimizationNav.IsChecked == true ? Routes["Optimization"]
             : AppsNav.IsChecked == true ? Routes["Apps"]
             : WallpaperNav.IsChecked == true ? Routes["Wallpaper"]
@@ -131,9 +125,6 @@ public sealed partial class MainWindow : Window
         _currentIndex = route.Index;
         ContentFrame.Navigate(route.Page, null, transition);
     }
-
-    private void UpdateMusicBadge() =>
-        MusicBadge.Text = Music.MusicPlayer.IfCreated is { IsPlaying: true } p ? "♪ " + p.Title : "";
 
     private void UpdateProfileBadge() => ProfileBadge.Text = ProfileStore.Current.Active?.DisplayName ?? "";
 
@@ -166,7 +157,6 @@ public sealed partial class MainWindow : Window
             "Apps" => AppsNav,
             "Optimization" => OptimizationNav,
             "Games" => GamesNav,
-            "Music" => MusicNav,
             _ => SoundNav,
         };
         nav.IsChecked = true;
@@ -314,7 +304,6 @@ public sealed partial class MainWindow : Window
 
         args.Cancel = true;
         AppWindow.Hide();
-        MusicPlayer.IfCreated?.Pause(); // fermer la fenêtre = on ne veut plus de musique
         Status.Stop();
         _clock.Stop();
 
@@ -376,7 +365,6 @@ public sealed partial class MainWindow : Window
     {
         _quitting = true;
         _clock.Stop();
-        Music.MusicPlayer.IfCreated?.Dispose();
         Status.Dispose();
         _tray.Dispose();
         Close();

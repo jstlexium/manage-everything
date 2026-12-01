@@ -4,7 +4,7 @@
 
 # Manage Everything
 
-**Tout ton PC Windows dans une seule app : son, écrans, réseau, fonds d'écran, applications, jeux et musique.**
+**Tout ton PC Windows dans une seule app : son, écrans, réseau, fonds d'écran, applications et jeux.**
 
 [![Build](https://github.com/jstlexium/manage-everything/actions/workflows/build.yml/badge.svg)](https://github.com/jstlexium/manage-everything/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/jstlexium/manage-everything?label=t%C3%A9l%C3%A9charger)](https://github.com/jstlexium/manage-everything/releases/latest)
@@ -30,7 +30,6 @@
 | **Fond d'écran** | 17 photos libres de droits incluses, tes propres images, et pilotage de Wallpaper Engine (bibliothèque, Workshop, désabonnement groupé). |
 | **Applications** | Applis de la zone de notification, programmes et tâches lancés au démarrage. |
 | **Jeux** | Fortnite : boutique du jour, V-Bucks, rangs, dernières parties lues dans les replays. Valorant : boutique, casier, carrière et plusieurs comptes. Wuthering Waves : bannières en cours et à venir. |
-| **Musique** | Lecteur YouTube Music intégré (recherche, radio, téléchargements) et télécommande Spotify. |
 
 Et partout : recherche de réglages avec <kbd>Ctrl</kbd>+<kbd>K</kbd>, thème clair ou sombre, interface en français ou en anglais.
 
@@ -46,7 +45,6 @@ Et partout : recherche de réglages avec <kbd>Ctrl</kbd>+<kbd>K</kbd>, thème cl
 
 **Outils facultatifs**, installés par l'app via `winget` quand une page en a besoin :
 - [Speedtest CLI](https://www.speedtest.net/apps/cli) pour le test de débit ;
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Deno](https://deno.com) et [FFmpeg](https://ffmpeg.org) pour la musique ;
 - [Wallpaper Engine](https://store.steampowered.com/app/431960/) (Steam) pour les fonds animés.
 
 ## Compiler depuis les sources
@@ -74,13 +72,13 @@ Sans `-NoInstall`, le script installe aussi l'app sur ton PC.
 
 ## Tes données
 
-Tout reste sur ton PC, dans `%LOCALAPPDATA%\ManageEverything` : réglages, profils et cache. Les connexions (Epic, Spotify) sont chiffrées avec DPAPI, liées à ta session Windows. Aucune télémétrie.
+Tout reste sur ton PC, dans `%LOCALAPPDATA%\ManageEverything` : réglages, profils et cache. Les connexions (Epic) sont chiffrées avec DPAPI, liées à ta session Windows. Aucune télémétrie.
 
 ## Avertissement
 
-Manage Everything est un projet personnel non officiel. Il n'est ni affilié, ni approuvé, ni soutenu par Riot Games, Epic Games, Kuro Games, Spotify, Google/YouTube, Valve, Wallpaper Engine ou Ookla. Tous les noms et marques appartiennent à leurs propriétaires.
+Manage Everything est un projet personnel non officiel. Il n'est ni affilié, ni approuvé, ni soutenu par Riot Games, Epic Games, Kuro Games, Google/YouTube, Valve, Wallpaper Engine ou Ookla. Tous les noms et marques appartiennent à leurs propriétaires.
 
-Certaines fonctions des pages **Jeux** et **Musique** utilisent des API non officielles qui peuvent changer ou cesser de marcher à tout moment. Leur usage peut aller à l'encontre des conditions d'utilisation de ces services : **utilise-les à tes risques**. Télécharge uniquement de la musique que tu as le droit de télécharger.
+Certaines fonctions de la page **Jeux** utilisent des API non officielles qui peuvent changer ou cesser de marcher à tout moment. Leur usage peut aller à l'encontre des conditions d'utilisation de ces services : **utilise-les à tes risques**.
 
 ## Contribuer
 

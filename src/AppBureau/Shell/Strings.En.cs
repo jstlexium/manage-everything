@@ -694,8 +694,6 @@ public static class Strings
             result[Key(fr)] = en;
         foreach (var (fr, en) in Games.GameStrings.En) // page Jeux
             result.TryAdd(Key(fr), en);
-        foreach (var (fr, en) in Music.MusicStrings.En) // page Musique
-            result.TryAdd(Key(fr), en);
         return result;
     }
 }

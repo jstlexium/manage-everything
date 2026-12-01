@@ -79,11 +79,6 @@ public sealed record SearchEntry(
         new("Wuthering Waves", "Bannières en cours, à venir et version du jeu", "Jeux", "", "Games", Keywords: "wuwa gacha bannière banner convene invocation"),
         new("Zenless Zone Zero", "Bannières en cours, à venir et version du jeu", "Jeux", "", "Games", Keywords: "zzz gacha bannière banner signal search recherche agent w-engine"),
 
-        new("Musique", "Spotify, ou le lecteur intégré YouTube Music", "Page", "", "Music", Keywords: "music spotify youtube lecteur écouter chanson titre playlist"),
-        new("Lecteur intégré", "YouTube Music en direct, radio, préchargement", "Musique", "", "Music", Keywords: "youtube music yt-dlp radio file d'attente"),
-        new("Spotify", "Piloter Spotify : playlists, titres likés, appareils", "Musique", "", "Music", Keywords: "spotify connect premium playlist"),
-        new("Télécharger de la musique", "Titres en m4a dans le dossier Musique, avec pochette", "Musique", "", "Music", Keywords: "download yt-dlp hors ligne mp3 m4a"),
-
         new("Paramètres son de Windows", "Ouvre les Paramètres Windows", "Windows", "", SettingsUri: "ms-settings:sound", Keywords: "audio"),
         new("Mélangeur de volume de Windows", "Ouvre les Paramètres Windows", "Windows", "", SettingsUri: "ms-settings:apps-volume", Keywords: "audio"),
         new("Paramètres d'affichage de Windows", "Ouvre les Paramètres Windows", "Windows", "", SettingsUri: "ms-settings:display", Keywords: "écran"),
