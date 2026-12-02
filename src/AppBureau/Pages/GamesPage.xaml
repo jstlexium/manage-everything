@@ -6,7 +6,8 @@
     xmlns:l="using:AppBureau.Shell"
     xmlns:vm="using:AppBureau.ViewModels"
     xmlns:c="using:AppBureau.Controls"
-    Background="Transparent">
+    Background="Transparent"
+    KeyboardAcceleratorPlacementMode="Hidden">
 
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="Escape" Invoked="Escape_Invoked" />

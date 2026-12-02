@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Thème de Manage Everything : graphite profond (ou gris clair en apparence claire) + accent violet doux.
+    Thème de Manage Everything : console de régie : ardoise bleu encre (ou gris bleuté clair) + accent ambre, comme un voyant de matériel.
     Trois niveaux de surface, comme un logiciel de bureau :
       coque (barre de titre, menu, barre d'état) < espace de travail < panneaux.
     Toutes les couleurs de l'app passent par ici.
@@ -12,169 +12,172 @@
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
             <!-- Accent : remplace l'accent système pour tous les contrôles WinUI. -->
-            <Color x:Key="SystemAccentColor">#8B7CF6</Color>
-            <Color x:Key="SystemAccentColorLight1">#A397F8</Color>
-            <Color x:Key="SystemAccentColorLight2">#BBB2FA</Color>
-            <Color x:Key="SystemAccentColorLight3">#D4CEFC</Color>
-            <Color x:Key="SystemAccentColorDark1">#7363E0</Color>
-            <Color x:Key="SystemAccentColorDark2">#5B4BC4</Color>
-            <Color x:Key="SystemAccentColorDark3">#4536A3</Color>
+            <Color x:Key="SystemAccentColor">#F5A524</Color>
+            <Color x:Key="SystemAccentColorLight1">#F7B347</Color>
+            <Color x:Key="SystemAccentColorLight2">#F5A524</Color>
+            <Color x:Key="SystemAccentColorLight3">#FBC46A</Color>
+            <Color x:Key="SystemAccentColorDark1">#D98C10</Color>
+            <Color x:Key="SystemAccentColorDark2">#B5730A</Color>
+            <Color x:Key="SystemAccentColorDark3">#8F5A06</Color>
 
             <!-- Coque -->
-            <SolidColorBrush x:Key="AppShellBrush" Color="#F20B0B0F" />
+            <SolidColorBrush x:Key="AppShellBrush" Color="#F20D1218" />
             <SolidColorBrush x:Key="AppTitleBarBrush" Color="Transparent" />
             <SolidColorBrush x:Key="AppTitleBarBorderBrush" Color="#1FFFFFFF" />
-            <SolidColorBrush x:Key="AppStatusBarBrush" Color="#0B0B0F" />
+            <SolidColorBrush x:Key="AppStatusBarBrush" Color="#0D1218" />
 
             <!-- Espace de travail et panneaux -->
-            <SolidColorBrush x:Key="AppContentBrush" Color="#111116" />
-            <SolidColorBrush x:Key="AppPageHeaderBrush" Color="#131319" />
-            <SolidColorBrush x:Key="AppPanelBrush" Color="#17171E" />
-            <SolidColorBrush x:Key="AppPanelHeaderBrush" Color="#1A1A22" />
-            <SolidColorBrush x:Key="AppPanelBorderBrush" Color="#262630" />
-            <SolidColorBrush x:Key="AppViewportBrush" Color="#0F0F14" />
+            <SolidColorBrush x:Key="AppContentBrush" Color="#121920" />
+            <SolidColorBrush x:Key="AppPageHeaderBrush" Color="#121920" />
+            <SolidColorBrush x:Key="AppPanelBrush" Color="#172029" />
+            <SolidColorBrush x:Key="AppPanelHeaderBrush" Color="#1B2530" />
+            <SolidColorBrush x:Key="AppPanelBorderBrush" Color="#25313D" />
+            <SolidColorBrush x:Key="AppViewportBrush" Color="#0F151B" />
             <SolidColorBrush x:Key="AppRowHoverBrush" Color="#0DFFFFFF" />
 
             <!-- Éléments posés dans un panneau (vignettes, tranches du mélangeur…) -->
-            <SolidColorBrush x:Key="AppCardBrush" Color="#1E1E27" />
-            <SolidColorBrush x:Key="AppCardHoverBrush" Color="#24242E" />
-            <SolidColorBrush x:Key="AppCardBorderBrush" Color="#2A2A35" />
+            <SolidColorBrush x:Key="AppCardBrush" Color="#1C2631" />
+            <SolidColorBrush x:Key="AppCardHoverBrush" Color="#222E3A" />
+            <SolidColorBrush x:Key="AppCardBorderBrush" Color="#2A3744" />
             <LinearGradientBrush x:Key="AppCardEdgeBrush" StartPoint="0,0" EndPoint="0,1">
                 <GradientStop Color="#33FFFFFF" Offset="0" />
                 <GradientStop Color="#14FFFFFF" Offset="0.5" />
             </LinearGradientBrush>
-            <SolidColorBrush x:Key="AppDividerBrush" Color="#23232C" />
+            <SolidColorBrush x:Key="AppDividerBrush" Color="#222D38" />
 
             <!-- Texte -->
-            <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="#F2F2F5" />
-            <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="#A0A0AE" />
-            <SolidColorBrush x:Key="AppTextTertiaryBrush" Color="#6E6E7D" />
+            <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="#E9EEF2" />
+            <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="#9DABB8" />
+            <SolidColorBrush x:Key="AppTextTertiaryBrush" Color="#687786" />
 
             <!-- Accent et états -->
-            <SolidColorBrush x:Key="AppAccentBrush" Color="#8B7CF6" />
-            <SolidColorBrush x:Key="AppAccentSubtleBrush" Color="#1A8B7CF6" />
-            <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#338B7CF6" />
-            <SolidColorBrush x:Key="AppSuccessBrush" Color="#3DD68C" />
-            <SolidColorBrush x:Key="AppWarningBrush" Color="#F5B94A" />
-            <SolidColorBrush x:Key="AppDangerBrush" Color="#F0606B" />
+            <SolidColorBrush x:Key="AppAccentBrush" Color="#F5A524" />
+            <SolidColorBrush x:Key="AppAccentSubtleBrush" Color="#1AF5A524" />
+            <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#33F5A524" />
+            <SolidColorBrush x:Key="AppSuccessBrush" Color="#3FD5A0" />
+            <SolidColorBrush x:Key="AppWarningBrush" Color="#FF8F4D" />
+            <SolidColorBrush x:Key="AppDangerBrush" Color="#F04E5E" />
 
             <!-- Menu latéral -->
             <SolidColorBrush x:Key="AppNavItemBrush" Color="Transparent" />
             <SolidColorBrush x:Key="AppNavItemHoverBrush" Color="#10FFFFFF" />
             <SolidColorBrush x:Key="AppNavItemPressedBrush" Color="#0AFFFFFF" />
-            <SolidColorBrush x:Key="AppNavItemSelectedBrush" Color="#1C8B7CF6" />
+            <SolidColorBrush x:Key="AppNavItemSelectedBrush" Color="#1FF5A524" />
 
             <!-- Barre de titre : la zone de recherche reste sobre. -->
             <SolidColorBrush x:Key="AppSearchBrush" Color="#14FFFFFF" />
 
             <!-- Texte des pastilles (« Principal », « Connecté »…). -->
-            <SolidColorBrush x:Key="AppBadgeTextBrush" Color="#D4CEFC" />
+            <SolidColorBrush x:Key="AppBadgeTextBrush" Color="#FCD9A0" />
 
-            <!-- Vu-mètres : dégradé de l'accent vers un violet clair. -->
+            <!-- Vu-mètres : dégradé de l'ambre vers un jaune chaud, comme un afficheur lumineux. -->
             <LinearGradientBrush x:Key="AppMeterBrush" StartPoint="0,0" EndPoint="1,0">
-                <GradientStop Color="#6D5BF0" Offset="0" />
-                <GradientStop Color="#B9ADFF" Offset="1" />
+                <GradientStop Color="#E0820F" Offset="0" />
+                <GradientStop Color="#FFD27A" Offset="1" />
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="AppMeterVerticalBrush" StartPoint="0,1" EndPoint="0,0">
-                <GradientStop Color="#6D5BF0" Offset="0" />
-                <GradientStop Color="#A397F8" Offset="0.7" />
-                <GradientStop Color="#E6DFFF" Offset="1" />
+                <GradientStop Color="#E0820F" Offset="0" />
+                <GradientStop Color="#F5A524" Offset="0.7" />
+                <GradientStop Color="#FFE7B0" Offset="1" />
             </LinearGradientBrush>
             <SolidColorBrush x:Key="AppMeterTrackBrush" Color="#14FFFFFF" />
             <!-- Extrémités du dégradé de la jauge du speedtest (Controls/ArcGauge.cs). -->
-            <Color x:Key="AppGaugeStartColor">#6D5BF0</Color>
-            <Color x:Key="AppGaugeEndColor">#C9BFFF</Color>
+            <Color x:Key="AppGaugeStartColor">#E0820F</Color>
+            <Color x:Key="AppGaugeEndColor">#FFD27A</Color>
 
             <!-- Halo de l'écran sélectionné, du fond affiché… -->
             <LinearGradientBrush x:Key="AppAccentGlowBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#2E8B7CF6" Offset="0" />
-                <GradientStop Color="#0F8B7CF6" Offset="1" />
+                <GradientStop Color="#2EF5A524" Offset="0" />
+                <GradientStop Color="#0FF5A524" Offset="1" />
             </LinearGradientBrush>
         </ResourceDictionary>
 
         <!--
-            Apparence claire : mêmes clés, gris très clair froid + panneaux blancs,
-            accent un cran plus sombre pour rester lisible sur fond clair.
+            Apparence claire : mêmes clés, gris bleuté clair + panneaux blancs,
+            ambre brûlé plus sombre pour rester lisible sur fond clair.
         -->
         <ResourceDictionary x:Key="Light">
-            <Color x:Key="SystemAccentColor">#7A6AF0</Color>
-            <Color x:Key="SystemAccentColorLight1">#A397F8</Color>
-            <Color x:Key="SystemAccentColorLight2">#BBB2FA</Color>
-            <Color x:Key="SystemAccentColorLight3">#D4CEFC</Color>
-            <Color x:Key="SystemAccentColorDark1">#6352DC</Color>
-            <Color x:Key="SystemAccentColorDark2">#5141C0</Color>
-            <Color x:Key="SystemAccentColorDark3">#3F319E</Color>
+            <Color x:Key="SystemAccentColor">#B86500</Color>
+            <Color x:Key="SystemAccentColorLight1">#C77A1A</Color>
+            <Color x:Key="SystemAccentColorLight2">#E09A40</Color>
+            <Color x:Key="SystemAccentColorLight3">#F2BF73</Color>
+            <Color x:Key="SystemAccentColorDark1">#A65A00</Color>
+            <Color x:Key="SystemAccentColorDark2">#8C4C00</Color>
+            <Color x:Key="SystemAccentColorDark3">#6E3B00</Color>
 
             <!-- Coque -->
-            <SolidColorBrush x:Key="AppShellBrush" Color="#F2ECEDF2" />
+            <SolidColorBrush x:Key="AppShellBrush" Color="#F2E7ECF0" />
             <SolidColorBrush x:Key="AppTitleBarBrush" Color="Transparent" />
             <SolidColorBrush x:Key="AppTitleBarBorderBrush" Color="#14000000" />
-            <SolidColorBrush x:Key="AppStatusBarBrush" Color="#E6E7ED" />
+            <SolidColorBrush x:Key="AppStatusBarBrush" Color="#E1E7EC" />
 
             <!-- Espace de travail et panneaux -->
-            <SolidColorBrush x:Key="AppContentBrush" Color="#F6F6F9" />
-            <SolidColorBrush x:Key="AppPageHeaderBrush" Color="#FBFBFD" />
+            <SolidColorBrush x:Key="AppContentBrush" Color="#F3F6F8" />
+            <SolidColorBrush x:Key="AppPageHeaderBrush" Color="#F3F6F8" />
             <SolidColorBrush x:Key="AppPanelBrush" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="AppPanelHeaderBrush" Color="#F7F7FA" />
-            <SolidColorBrush x:Key="AppPanelBorderBrush" Color="#E1E1E9" />
-            <SolidColorBrush x:Key="AppViewportBrush" Color="#F0F0F5" />
+            <SolidColorBrush x:Key="AppPanelHeaderBrush" Color="#F6F8FA" />
+            <SolidColorBrush x:Key="AppPanelBorderBrush" Color="#D9E0E6" />
+            <SolidColorBrush x:Key="AppViewportBrush" Color="#EBEFF3" />
             <SolidColorBrush x:Key="AppRowHoverBrush" Color="#08000000" />
 
             <!-- Éléments posés dans un panneau -->
-            <SolidColorBrush x:Key="AppCardBrush" Color="#F4F4F8" />
-            <SolidColorBrush x:Key="AppCardHoverBrush" Color="#ECECF3" />
-            <SolidColorBrush x:Key="AppCardBorderBrush" Color="#DEDEE7" />
+            <SolidColorBrush x:Key="AppCardBrush" Color="#F2F5F7" />
+            <SolidColorBrush x:Key="AppCardHoverBrush" Color="#E9EEF2" />
+            <SolidColorBrush x:Key="AppCardBorderBrush" Color="#D6DEE5" />
             <LinearGradientBrush x:Key="AppCardEdgeBrush" StartPoint="0,0" EndPoint="0,1">
                 <GradientStop Color="#14000000" Offset="0" />
                 <GradientStop Color="#08000000" Offset="0.5" />
             </LinearGradientBrush>
-            <SolidColorBrush x:Key="AppDividerBrush" Color="#E5E5ED" />
+            <SolidColorBrush x:Key="AppDividerBrush" Color="#E0E6EB" />
 
             <!-- Texte -->
-            <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="#1B1B23" />
-            <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="#5A5A69" />
-            <SolidColorBrush x:Key="AppTextTertiaryBrush" Color="#8A8A99" />
+            <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="#142029" />
+            <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="#4F5E6B" />
+            <SolidColorBrush x:Key="AppTextTertiaryBrush" Color="#7D8B98" />
 
             <!-- Accent et états -->
-            <SolidColorBrush x:Key="AppAccentBrush" Color="#6352DC" />
-            <SolidColorBrush x:Key="AppAccentSubtleBrush" Color="#146352DC" />
-            <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#296352DC" />
-            <SolidColorBrush x:Key="AppSuccessBrush" Color="#16955A" />
-            <SolidColorBrush x:Key="AppWarningBrush" Color="#B4741A" />
-            <SolidColorBrush x:Key="AppDangerBrush" Color="#D23A47" />
+            <SolidColorBrush x:Key="AppAccentBrush" Color="#A65A00" />
+            <SolidColorBrush x:Key="AppAccentSubtleBrush" Color="#14A65A00" />
+            <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#29A65A00" />
+            <SolidColorBrush x:Key="AppSuccessBrush" Color="#11875A" />
+            <SolidColorBrush x:Key="AppWarningBrush" Color="#C2410C" />
+            <SolidColorBrush x:Key="AppDangerBrush" Color="#C8283A" />
 
             <!-- Menu latéral -->
             <SolidColorBrush x:Key="AppNavItemBrush" Color="Transparent" />
             <SolidColorBrush x:Key="AppNavItemHoverBrush" Color="#0B000000" />
             <SolidColorBrush x:Key="AppNavItemPressedBrush" Color="#14000000" />
-            <SolidColorBrush x:Key="AppNavItemSelectedBrush" Color="#1A6352DC" />
+            <SolidColorBrush x:Key="AppNavItemSelectedBrush" Color="#1AA65A00" />
 
             <SolidColorBrush x:Key="AppSearchBrush" Color="#0A000000" />
 
-            <SolidColorBrush x:Key="AppBadgeTextBrush" Color="#4A3AB8" />
+            <SolidColorBrush x:Key="AppBadgeTextBrush" Color="#7A4300" />
 
             <LinearGradientBrush x:Key="AppMeterBrush" StartPoint="0,0" EndPoint="1,0">
-                <GradientStop Color="#5B49E6" Offset="0" />
-                <GradientStop Color="#9C8FFA" Offset="1" />
+                <GradientStop Color="#B86500" Offset="0" />
+                <GradientStop Color="#F0A43A" Offset="1" />
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="AppMeterVerticalBrush" StartPoint="0,1" EndPoint="0,0">
-                <GradientStop Color="#5B49E6" Offset="0" />
-                <GradientStop Color="#8B7CF6" Offset="0.7" />
-                <GradientStop Color="#C4BAFC" Offset="1" />
+                <GradientStop Color="#B86500" Offset="0" />
+                <GradientStop Color="#E08A1E" Offset="0.7" />
+                <GradientStop Color="#F7C97A" Offset="1" />
             </LinearGradientBrush>
             <SolidColorBrush x:Key="AppMeterTrackBrush" Color="#14000000" />
-            <Color x:Key="AppGaugeStartColor">#5B49E6</Color>
-            <Color x:Key="AppGaugeEndColor">#A397F8</Color>
+            <Color x:Key="AppGaugeStartColor">#B86500</Color>
+            <Color x:Key="AppGaugeEndColor">#C77A1A</Color>
 
             <LinearGradientBrush x:Key="AppAccentGlowBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#266352DC" Offset="0" />
-                <GradientStop Color="#0C6352DC" Offset="1" />
+                <GradientStop Color="#26A65A00" Offset="0" />
+                <GradientStop Color="#0CA65A00" Offset="1" />
             </LinearGradientBrush>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
-    <CornerRadius x:Key="AppCardCornerRadius">8</CornerRadius>
-    <CornerRadius x:Key="AppPanelCornerRadius">10</CornerRadius>
+    <!-- Coins nets, hiérarchisés : panneau 6 > carte 4 > pastille 2 (matériel de régie, pas de bulles). -->
+    <CornerRadius x:Key="AppCardCornerRadius">4</CornerRadius>
+    <CornerRadius x:Key="AppPanelCornerRadius">6</CornerRadius>
+    <!-- Bahnschrift (DIN, fournie avec Windows) : titres et chiffres, comme le marquage d'un appareil. -->
+    <FontFamily x:Key="AppDisplayFont">Bahnschrift</FontFamily>
     <Thickness x:Key="AppPagePadding">40,28,40,40</Thickness>
     <Thickness x:Key="AppWorkspacePadding">16</Thickness>
 
@@ -182,7 +185,7 @@
     <!--
         Entrée du menu (RadioButton : une seule sélectionnée à la fois).
         Tag = glyphe. Content = libellé (ou grille libellé + badge d'état).
-        Sélection : voile violet + barre d'accent à gauche qui grandit.
+        Sélection : voile ambre + barre d'accent à gauche qui grandit.
     -->
     <Style x:Key="AppNavButtonStyle" TargetType="RadioButton">
         <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -193,20 +196,20 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Grid x:Name="Root"
                           Height="38"
-                          CornerRadius="6"
+                          CornerRadius="4"
                           Background="{ThemeResource AppNavItemBrush}">
                         <Grid.BackgroundTransition>
                             <BrushTransition Duration="0:0:0.12" />
                         </Grid.BackgroundTransition>
 
                         <Border x:Name="SelectedLayer"
-                                CornerRadius="6"
+                                CornerRadius="4"
                                 Background="{ThemeResource AppNavItemSelectedBrush}"
                                 Opacity="0" />
 
                         <Rectangle x:Name="Pill"
-                                   Width="3" Height="16"
-                                   RadiusX="1.5" RadiusY="1.5"
+                                   Width="3" Height="22"
+                                   RadiusX="1" RadiusY="1"
                                    HorizontalAlignment="Left"
                                    Fill="{ThemeResource AppAccentBrush}"
                                    RenderTransformOrigin="0.5,0.5">
@@ -300,9 +303,10 @@
     </Style>
 
     <Style x:Key="AppSidebarGroupStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="10" />
+        <Setter Property="FontFamily" Value="{StaticResource AppDisplayFont}" />
+        <Setter Property="FontSize" Value="11" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="CharacterSpacing" Value="120" />
+        <Setter Property="CharacterSpacing" Value="60" />
         <Setter Property="Margin" Value="14,14,0,6" />
         <Setter Property="Foreground" Value="{ThemeResource AppTextTertiaryBrush}" />
     </Style>
@@ -314,7 +318,7 @@
         <Setter Property="Width" Value="32" />
         <Setter Property="Height" Value="32" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Foreground" Value="{ThemeResource AppTextSecondaryBrush}" />
@@ -324,7 +328,7 @@
     <Style x:Key="AppToolbarButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
         <Setter Property="Height" Value="32" />
         <Setter Property="Padding" Value="10,0" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="4" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -332,7 +336,7 @@
     <Style x:Key="AppToolbarAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
         <Setter Property="Height" Value="32" />
         <Setter Property="Padding" Value="12,0" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="4" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -353,8 +357,8 @@
 
     <!-- En-tête de page (dans la barre d'outils de la page). -->
     <Style x:Key="AppHeaderTitleStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Segoe UI Variable Display" />
-        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontFamily" Value="{StaticResource AppDisplayFont}" />
+        <Setter Property="FontSize" Value="24" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource AppTextPrimaryBrush}" />
     </Style>
@@ -367,8 +371,8 @@
 
     <!-- Anciens styles, gardés pour les états vides. -->
     <Style x:Key="AppPageTitleStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Segoe UI Variable Display" />
-        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontFamily" Value="{StaticResource AppDisplayFont}" />
+        <Setter Property="FontSize" Value="30" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource AppTextPrimaryBrush}" />
     </Style>
@@ -380,9 +384,10 @@
     </Style>
 
     <Style x:Key="AppSectionLabelStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontFamily" Value="{StaticResource AppDisplayFont}" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="CharacterSpacing" Value="80" />
+        <Setter Property="CharacterSpacing" Value="40" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Foreground" Value="{ThemeResource AppTextSecondaryBrush}" />
     </Style>
@@ -402,8 +407,8 @@
 
     <!-- Valeur chiffrée (vu-mètres, curseurs) : chiffres à chasse fixe. -->
     <Style x:Key="AppValueStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontFamily" Value="{StaticResource AppDisplayFont}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="HorizontalAlignment" Value="Right" />
         <Setter Property="Foreground" Value="{ThemeResource AppTextSecondaryBrush}" />
@@ -442,7 +447,7 @@
     <!-- Pastille (« Principal », « Connecté »…). -->
     <Style x:Key="AppBadgeStyle" TargetType="Border">
         <Setter Property="Padding" Value="7,1,7,2" />
-        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="CornerRadius" Value="2" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Background" Value="{ThemeResource AppAccentSoftBrush}" />
     </Style>
@@ -472,7 +477,7 @@
     <Style x:Key="AppIconTileStyle" TargetType="Border">
         <Setter Property="Width" Value="36" />
         <Setter Property="Height" Value="36" />
-        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Background" Value="{ThemeResource AppAccentSubtleBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource AppAccentSoftBrush}" />
         <Setter Property="BorderThickness" Value="1" />

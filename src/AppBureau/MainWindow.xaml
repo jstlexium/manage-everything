@@ -11,7 +11,7 @@
         <MicaBackdrop Kind="BaseAlt" />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="Root" Background="{ThemeResource AppShellBrush}">
+    <Grid x:Name="Root" Background="{ThemeResource AppShellBrush}" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Modifiers="Control" Key="K" Invoked="FocusSearch_Invoked" />
             <KeyboardAccelerator Modifiers="Control" Key="F" Invoked="FocusSearch_Invoked" />
@@ -36,11 +36,11 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Orientation="Horizontal" Spacing="10" Padding="18,0,0,0" VerticalAlignment="Center">
-                <Border Width="22" Height="22" CornerRadius="6" Background="{ThemeResource AppAccentSubtleBrush}"
+                <Border Width="22" Height="22" CornerRadius="4" Background="{ThemeResource AppAccentSubtleBrush}"
                         BorderBrush="{ThemeResource AppAccentSoftBrush}" BorderThickness="1">
                     <Image Source="ms-appx:///Assets/AppIcon.ico" Width="14" Height="14" />
                 </Border>
-                <TextBlock Text="Manage Everything" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                <TextBlock Text="Manage Everything" FontFamily="{StaticResource AppDisplayFont}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
                            Foreground="{ThemeResource AppTextPrimaryBrush}" />
             </StackPanel>
 
@@ -66,7 +66,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Border Width="28" Height="28" CornerRadius="6" Background="{ThemeResource AppAccentSubtleBrush}">
+                            <Border Width="28" Height="28" CornerRadius="4" Background="{ThemeResource AppAccentSubtleBrush}">
                                 <FontIcon Glyph="{x:Bind Glyph}" FontSize="13" Foreground="{ThemeResource AppAccentBrush}" />
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -165,7 +165,7 @@
             <StackPanel Grid.Row="1" Spacing="10">
                 <Rectangle Height="1" Fill="{ThemeResource AppDividerBrush}" Margin="4,0" />
                 <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="34"
-                        Background="Transparent" BorderThickness="0" CornerRadius="6" Padding="14,0"
+                        Background="Transparent" BorderThickness="0" CornerRadius="4" Padding="14,0"
                         Foreground="{ThemeResource AppTextSecondaryBrush}"
                         Click="OpenWindowsSettings_Click">
                     <StackPanel Orientation="Horizontal" Spacing="12">
@@ -192,7 +192,7 @@
                 Background="{ThemeResource AppContentBrush}"
                 BorderBrush="{ThemeResource AppPanelBorderBrush}"
                 BorderThickness="1,1,0,1"
-                CornerRadius="10,0,0,0">
+                CornerRadius="6,0,0,0">
             <Frame x:Name="ContentFrame" />
         </Border>
 
@@ -254,7 +254,7 @@
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <FontIcon Glyph="&#xE823;" FontSize="11" Foreground="{ThemeResource AppTextTertiaryBrush}" />
-                <TextBlock x:Name="ClockText" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                <TextBlock x:Name="ClockText" FontFamily="{StaticResource AppDisplayFont}" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" />
             </StackPanel>
         </Grid>
     </Grid>

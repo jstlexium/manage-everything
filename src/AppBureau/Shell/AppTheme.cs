@@ -63,8 +63,8 @@ public static class AppTheme
         var light = IsLight;
         titleBar.ButtonBackgroundColor = Colors.Transparent;
         titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-        titleBar.ButtonForegroundColor = light ? Color.FromArgb(255, 0x1F, 0x1F, 0x28) : Color.FromArgb(255, 0xF2, 0xF2, 0xF5);
-        titleBar.ButtonInactiveForegroundColor = light ? Color.FromArgb(255, 0x9A, 0x9A, 0xA8) : Color.FromArgb(255, 0x6E, 0x6E, 0x7D);
+        titleBar.ButtonForegroundColor = light ? Color.FromArgb(255, 0x14, 0x20, 0x29) : Color.FromArgb(255, 0xE9, 0xEE, 0xF2);
+        titleBar.ButtonInactiveForegroundColor = light ? Color.FromArgb(255, 0x7D, 0x8B, 0x98) : Color.FromArgb(255, 0x68, 0x77, 0x86);
         titleBar.ButtonHoverBackgroundColor = light ? Color.FromArgb(0x14, 0, 0, 0) : Color.FromArgb(0x14, 255, 255, 255);
         titleBar.ButtonHoverForegroundColor = titleBar.ButtonForegroundColor;
         titleBar.ButtonPressedBackgroundColor = light ? Color.FromArgb(0x24, 0, 0, 0) : Color.FromArgb(0x24, 255, 255, 255);

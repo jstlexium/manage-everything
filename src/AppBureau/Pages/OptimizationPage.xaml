@@ -56,7 +56,7 @@
                                           VerticalAlignment="Center" Toggled="FpsSwitch_Toggled" />
                         </Grid>
                         <TextBlock Padding="16,10,16,14" TextWrapping="Wrap" Foreground="{ThemeResource AppTextSecondaryBrush}"
-                                   l:Tr.Text="Petit compteur en haut à droite du jeu au premier plan. Demande une autorisation administrateur. Jeux DirectX en fenêtré ou plein écran fenêtré (un plein écran exclusif peut passer devant)." />
+                                   l:Tr.Text="Petit compteur en haut à droite du jeu au premier plan. Demande une autorisation administrateur. Marche avec DirectX, OpenGL et Vulkan, en fenêtré ou plein écran fenêtré (un plein écran exclusif peut passer devant)." />
                     </StackPanel>
                 </Border>
 
@@ -68,7 +68,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Button Tag="PerformanceBody" Click="Toggle_Click" Background="Transparent" BorderThickness="0" Padding="0"
+                            <Button Tag="PerformanceBody" Click="Toggle_Click" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                                     VerticalAlignment="Center" l:Tr.ToolTip="Afficher ou masquer le détail">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE76C;" FontSize="10" />
@@ -97,7 +97,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Button Tag="NetworkBody" Click="Toggle_Click" Background="Transparent" BorderThickness="0" Padding="0"
+                            <Button Tag="NetworkBody" Click="Toggle_Click" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                                     VerticalAlignment="Center" l:Tr.ToolTip="Afficher ou masquer le détail">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE76C;" FontSize="10" />

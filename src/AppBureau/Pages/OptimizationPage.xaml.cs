@@ -96,13 +96,9 @@ public sealed partial class OptimizationPage : Page
         await RunAsync(async () =>
         {
             var (done, total) = await Tweaks.RestoreAsync(_backup);
-            if (done == total)
-            {
-                _backup = null;
-                StatusText.Text = Loc.T("Réglages d'origine restaurés. Une nouvelle sauvegarde sera demandée à la prochaine ouverture.");
-            }
-            else
-                StatusText.Text = Loc.F("{0} réglages sur {1} restaurés : la sauvegarde est gardée, réessaie.", done, total);
+            StatusText.Text = done == total
+                ? Loc.T("Réglages d'origine restaurés.")
+                : Loc.F("{0} réglages sur {1} restaurés (invite administrateur refusée ou réglage bloqué), réessaie.", done, total);
         });
         UpdateBackup();
     }

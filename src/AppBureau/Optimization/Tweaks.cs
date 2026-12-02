@@ -127,15 +127,12 @@ public static class Tweaks
         return backup;
     }
 
-    /// <summary>Remet les valeurs sauvegardées. Sauvegarde supprimée seulement si tout est revenu.</summary>
+    /// <summary>Remet les valeurs sauvegardées. La sauvegarde est gardée : on peut réoptimiser puis restaurer encore.</summary>
     public static async Task<(int Done, int Total)> RestoreAsync(Backup backup)
     {
         var all = (await PerformanceAsync()).Concat(await NetworkAsync())
             .Where(t => backup.Values.ContainsKey(t.Id)).ToList();
-        var result = await ApplyAsync(all.Select(t => (t, backup.Values[t.Id])).ToList());
-        if (result.Done == result.Total)
-            File.Delete(BackupPath);
-        return result;
+        return await ApplyAsync(all.Select(t => (t, backup.Values[t.Id])).ToList());
     }
 
     /// <summary>Applique les valeurs optimisées du profil.</summary>

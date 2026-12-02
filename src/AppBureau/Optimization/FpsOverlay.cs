@@ -9,11 +9,11 @@ namespace AppBureau.Optimization;
 
 /// <summary>
 /// Petit compteur de FPS posé en haut à droite de la fenêtre au premier plan (le jeu).
-/// Les images sont comptées par ETW (événements Present du fournisseur DXGI, comme PresentMon) :
+/// Les images sont comptées par ETW (événements Present de DXGI et du noyau graphique DxgKrnl, comme PresentMon) :
 /// rien n'est injecté dans le jeu, donc rien que les anti-triche puissent reprocher.
 /// ETW en temps réel exige l'administrateur : le comptage tourne dans l'app relancée en admin
 /// (--fps-trace), qui écrit chaque seconde « pid fps » dans un fichier lu ici.
-/// Limites : jeux DirectX 10/11/12 seulement (pas Vulkan ni OpenGL) ; un vrai plein écran exclusif passe devant.
+/// DxgKrnl couvre aussi OpenGL et Vulkan (vu sur Minecraft Java). Limite : un vrai plein écran exclusif peut passer devant.
 /// </summary>
 public static class FpsOverlay
 {
@@ -21,12 +21,16 @@ public static class FpsOverlay
     private const string ClassName = "AppBureau.FpsOverlay";
     private const int PresentStartId = 42;
     private static readonly Guid DxgiProvider = new("CA11C036-0102-4A2D-A6AD-F03CFED5D3C9");
+    private const int KernelPresentId = 184;
+    private const ulong KernelPresentKeyword = 0x8000000; // Mot-clé des événements Present : évite le flot des autres (≈ 10 000/s).
+    private static readonly Guid DxgKrnlProvider = new("802EC45A-1E99-4B83-9920-87C98277BA9D");
     private static readonly string DataFile = Path.Combine(Path.GetTempPath(), "ManageEverything-fps.txt");
     private static readonly string StopFile = DataFile + ".stop";
 
     private static DispatcherQueueTimer? _timer;
     private static IntPtr _window, _background;
     private static string _text = "";
+    private static int? _lastFps;
     private static WndProc? _wndProc; // Gardé en vie : Windows l'appelle tant que la classe existe.
 
     public static bool IsRunning => _timer is not null;
@@ -53,7 +57,7 @@ public static class FpsOverlay
 
         CreateWindow();
         _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        _timer.Interval = TimeSpan.FromMilliseconds(500);
+        _timer.Interval = TimeSpan.FromMilliseconds(100);
         _timer.Tick += (_, _) => Update();
         _timer.Start();
         return true;
@@ -82,7 +86,7 @@ public static class FpsOverlay
         }
 
         var scale = GetDpiForWindow(foreground) / 96.0;
-        int width = (int)(84 * scale), height = (int)(28 * scale), margin = (int)(8 * scale);
+        int width = (int)(150 * scale), height = (int)(48 * scale), margin = (int)(10 * scale);
         // Remis au premier plan à chaque passage : le jeu peut repasser devant en changeant de mode.
         SetWindowPos(_window, HwndTopmost, game.Right - width - margin, game.Top + margin, width, height, SwpNoActivate | SwpShowWindow);
 
@@ -99,14 +103,17 @@ public static class FpsOverlay
     {
         try
         {
-            if (DateTime.UtcNow - File.GetLastWriteTimeUtc(DataFile) > TimeSpan.FromSeconds(3))
+            if (DateTime.UtcNow - File.GetLastWriteTimeUtc(DataFile) > TimeSpan.FromSeconds(2))
                 return null;
-            foreach (var line in File.ReadAllLines(DataFile))
+            // FileShare.Delete : l'assistant peut remplacer le fichier pendant la lecture.
+            using var reader = new StreamReader(new FileStream(DataFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            _lastFps = null;
+            while (reader.ReadLine() is { } line)
                 if (line.Split(' ') is [var p, var f] && p == pid.ToString())
-                    return int.Parse(f);
+                    _lastFps = int.Parse(f);
         }
-        catch (IOException) { }
-        return null;
+        catch (IOException) { } // Fichier en cours de remplacement : on garde la dernière valeur au lieu de faire clignoter.
+        return _lastFps;
     }
 
     /// <summary>Mode assistant (admin, sans fenêtre) : compte les Present par processus jusqu'à l'arrêt ou la fermeture de l'app.</summary>
@@ -126,29 +133,40 @@ public static class FpsOverlay
             return; // L'app s'est fermée entre-temps.
         }
 
-        var counts = new Dictionary<int, int>();
+        // Heures des images de la dernière seconde, à part par source (true = noyau) :
+        // un jeu DirectX émet les deux, on garde le plus grand, sans additionner.
+        var frames = new Dictionary<(int Pid, bool Kernel), Queue<long>>();
+        var clock = Stopwatch.StartNew();
         using var session = new TraceEventSession("ManageEverything-FPS"); // Même nom : remplace une session restée ouverte.
         session.EnableProvider(DxgiProvider, TraceEventLevel.Informational);
+        session.EnableProvider(DxgKrnlProvider, TraceEventLevel.Verbose, KernelPresentKeyword);
         session.Source.AllEvents += e =>
         {
-            if ((int)e.ID == PresentStartId && e.ProviderGuid == DxgiProvider)
-                lock (counts)
-                    counts[e.ProcessID] = counts.GetValueOrDefault(e.ProcessID) + 1;
+            bool kernel = e.ProviderGuid == DxgKrnlProvider && (int)e.ID == KernelPresentId;
+            if (kernel || (e.ProviderGuid == DxgiProvider && (int)e.ID == PresentStartId))
+                lock (frames)
+                {
+                    if (!frames.TryGetValue((e.ProcessID, kernel), out var times))
+                        frames[(e.ProcessID, kernel)] = times = new Queue<long>();
+                    times.Enqueue(clock.ElapsedMilliseconds);
+                }
         };
 
         new Thread(() =>
         {
-            var clock = Stopwatch.StartNew();
             while (!parent.HasExited && !File.Exists(file + ".stop"))
             {
-                Thread.Sleep(1000);
+                Thread.Sleep(100);
+                session.Flush(); // Sinon ETW ne livre les événements qu'une fois par seconde, par paquets.
                 string text;
-                lock (counts)
+                lock (frames)
                 {
-                    var seconds = clock.Elapsed.TotalSeconds;
-                    clock.Restart();
-                    text = string.Join("\n", counts.Select(c => $"{c.Key} {(int)Math.Round(c.Value / seconds)}"));
-                    counts.Clear();
+                    var oneSecondAgo = clock.ElapsedMilliseconds - 1000;
+                    foreach (var times in frames.Values)
+                        while (times.Count > 0 && times.Peek() < oneSecondAgo)
+                            times.Dequeue();
+                    text = string.Join("\n", frames.Where(f => f.Value.Count > 0).GroupBy(f => f.Key.Pid)
+                        .Select(g => $"{g.Key} {g.Max(f => f.Value.Count)}"));
                 }
                 try
                 {
