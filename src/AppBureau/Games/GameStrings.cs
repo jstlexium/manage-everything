@@ -536,7 +536,7 @@ internal static class GameStrings
         ["{0} (pas verrouillé)"] = "{0} (not locked)",
         ["Pas verrouillé"] = "Not locked",
         ["5 DERNIÈRES"] = "LAST 5",
-        ["Moyenne des 5 dernières parties (toutes files)"] = "Average of the last 5 matches (all queues)",
+        ["Moyenne des 5 dernières parties avec cet agent (toutes files)"] = "Average of the last 5 matches on this agent (all queues)",
         ["Skins"] = "Skins",
         ["Voir ses skins équipés"] = "See their equipped skins",
         ["Que des skins standard."] = "Only default skins.",

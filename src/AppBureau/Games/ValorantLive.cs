@@ -28,9 +28,11 @@ public sealed record ValorantLivePlayer(
     // Sélection d'agents : false tant que l'agent n'est que survolé (il peut encore changer).
     bool Locked = true,
     // Nom caché par le joueur : on affiche son agent à la place.
-    bool Hidden = false);
+    bool Hidden = false,
+    // Agent joué (ou survolé) dans cette partie : la forme récente ne compte que ses parties avec lui.
+    string AgentId = "");
 
-/// <summary>Forme récente d'un joueur : moyenne de ses 5 dernières parties ; Last = résultats (1 victoire, 0 nul, -1 défaite).</summary>
+/// <summary>Forme récente d'un joueur : moyenne de ses 5 dernières parties avec son agent ; Last = résultats (1 victoire, 0 nul, -1 défaite).</summary>
 public sealed record ValorantLiveStats(int Games, double Kd, int Acs, int Hs, IReadOnlyList<int> Last);
 
 /// <summary>Un skin équipé par un joueur de la partie.</summary>
@@ -115,6 +117,7 @@ public static class ValorantLiveService
                 IsAlly = r.Ally,
                 AgentName = agent.Name,
                 AgentIcon = agent.Icon,
+                AgentId = r.Agent,
                 AccountLevel = r.Identity.Obj("HideAccountLevel").ValueKind == JsonValueKind.True && !me ? 0 : r.Identity.Int("AccountLevel"),
             };
         }));
@@ -214,23 +217,27 @@ public static class ValorantLiveService
     private static readonly SemaphoreSlim StatsGate = new(2);
 
     /// <summary>
-    /// K/D, ACS, HS % et résultats des 5 dernières parties d'un joueur (détails gardés sur disque comme ceux de la carrière).
+    /// K/D, ACS, HS % et résultats des 5 dernières parties d'un joueur avec <paramref name="agentId"/> (toutes ses parties
+    /// si l'agent n'est pas encore choisi), cherchées dans ses 20 dernières parties (détails gardés sur disque comme ceux de la carrière).
     /// Null si Riot limite le débit : redemandé à la prochaine actualisation.
     /// </summary>
-    public static async Task<ValorantLiveStats?> StatsAsync(string puuid, bool console, string language, CancellationToken ct)
+    public static async Task<ValorantLiveStats?> StatsAsync(string puuid, string agentId, bool console, string language, CancellationToken ct)
     {
+        var key = $"{puuid}:{agentId}".ToLowerInvariant();
         lock (Stats)
-            if (Stats.TryGetValue(puuid, out var known))
+            if (Stats.TryGetValue(key, out var known))
                 return known;
         await StatsGate.WaitAsync(ct);
         try
         {
             var api = (await ValorantStoreService.ConnectAsync(ct)) with { Console = console };
             var catalog = await CareerCatalog.GetAsync(language, ct);
-            using var history = await api.GetAsync($"{api.Pd}/match-history/v1/history/{puuid}?startIndex=0&endIndex=5", ct);
+            using var history = await api.GetAsync($"{api.Pd}/match-history/v1/history/{puuid}?startIndex=0&endIndex=20", ct);
             var games = new List<ValorantMatch>();
             foreach (var id in history.RootElement.Arr("History").Select(h => h.Str("MatchID")).OfType<string>())
             {
+                if (games.Count == 5)
+                    break;
                 var json = ValorantMatchService.Read(id);
                 if (json is null)
                 {
@@ -244,7 +251,8 @@ public static class ValorantLiveService
                     ValorantMatchService.Save(id, json);
                 }
                 using var doc = JsonDocument.Parse(json);
-                if (ValorantCareerService.ParseMatch(doc.RootElement, puuid, catalog) is { } m)
+                if (ValorantCareerService.ParseMatch(doc.RootElement, puuid, catalog) is { } m
+                    && (agentId.Length == 0 || string.Equals(m.AgentId, agentId, StringComparison.OrdinalIgnoreCase)))
                     games.Add(m);
             }
             int kills = games.Sum(g => g.Kills), deaths = games.Sum(g => g.Deaths);
@@ -254,7 +262,7 @@ public static class ValorantLiveService
                 shots > 0 ? (int)Math.Round(100.0 * games.Sum(g => g.Headshots) / shots) : 0,
                 games.Select(g => g.Result).ToList());
             lock (Stats)
-                Stats[puuid] = stats;
+                Stats[key] = stats;
             return stats;
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or ValorantException)

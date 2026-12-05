@@ -60,7 +60,7 @@ public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match
 
     public async void LoadStats()
     {
-        var stats = await ValorantLiveService.StatsAsync(p.Puuid, match.OnConsole, Loc.IsEnglish ? "en-US" : "fr-FR", CancellationToken.None);
+        var stats = await ValorantLiveService.StatsAsync(p.Puuid, p.AgentId, match.OnConsole, Loc.IsEnglish ? "en-US" : "fr-FR", CancellationToken.None);
         if (stats is not { Games: > 0 })
         {
             KdText = AcsText = HsText = "—";

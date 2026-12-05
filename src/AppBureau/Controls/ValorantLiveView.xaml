@@ -78,9 +78,9 @@
                                Foreground="{x:Bind WinRateBrush}" />
                     <TextBlock Text="{x:Bind GamesText}" Style="{StaticResource LiveLabelStyle}" HorizontalAlignment="Right" />
                 </StackPanel>
-                <!-- Forme récente : moyenne des 5 dernières parties -->
+                <!-- Forme récente : moyenne des 5 dernières parties avec l'agent joué -->
                 <Grid Grid.Column="5" Margin="16,0,0,0" ColumnSpacing="14" VerticalAlignment="Center"
-                      l:Tr.ToolTip="Moyenne des 5 dernières parties (toutes files)">
+                      l:Tr.ToolTip="Moyenne des 5 dernières parties avec cet agent (toutes files)">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="40" />
                         <ColumnDefinition Width="34" />

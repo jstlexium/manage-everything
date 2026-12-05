@@ -919,7 +919,7 @@ function matchRow(m, c, puuid) {
 }
 
 // ======================= Partie en cours =======================
-// Rangs (clé plateforme:puuid, 10 min) et stats des 5 dernières parties (puuid), gardés le temps de la session.
+// Rangs (clé plateforme:puuid, 10 min) et stats des 5 dernières parties avec l'agent (puuid:agent), gardés le temps de la session.
 const liveRanks = {};
 const liveStats = {};
 const liveOpen = new Set(); // joueurs dont on a déplié les skins
@@ -947,22 +947,25 @@ function pumpStats() {
     job().then(done, fail).finally(() => { statsRunning--; pumpStats(); });
   }
 }
-function statsFor(s, c, puuid, ph) {
-  if (liveStats[puuid]) return Promise.resolve(liveStats[puuid]);
-  if (!statsJobs[puuid]) {
-    statsJobs[puuid] = new Promise((done, fail) => statsQueue.push([() => playerStats(s, c, puuid, ph), done, fail]))
-      .then((x) => (liveStats[puuid] = x))
-      .finally(() => { delete statsJobs[puuid]; });
+function statsFor(s, c, puuid, agent, ph) {
+  const key = `${puuid}:${agent}`.toLowerCase();
+  if (liveStats[key]) return Promise.resolve(liveStats[key]);
+  if (!statsJobs[key]) {
+    statsJobs[key] = new Promise((done, fail) => statsQueue.push([() => playerStats(s, c, puuid, agent, ph), done, fail]))
+      .then((x) => (liveStats[key] = x))
+      .finally(() => { delete statsJobs[key]; });
     pumpStats();
   }
-  return statsJobs[puuid];
+  return statsJobs[key];
 }
 
-/** K/D, ACS, HS % et résultats des 5 dernières parties (détails gardés en fichier, comme la carrière). */
-async function playerStats(s, c, puuid, ph) {
-  const hist = await Riot.get(`${s.pd}/match-history/v1/history/${puuid}?startIndex=0&endIndex=5`, ph);
+/** K/D, ACS, HS % et résultats des 5 dernières parties avec l'agent (toutes si pas encore choisi), cherchées dans les
+ * 20 dernières parties (détails gardés en fichier, comme la carrière). */
+async function playerStats(s, c, puuid, agent, ph) {
+  const hist = await Riot.get(`${s.pd}/match-history/v1/history/${puuid}?startIndex=0&endIndex=20`, ph);
   const games = [];
   for (const x of hist.History || []) {
+    if (games.length === 5) break;
     let root = await readJson(`val-match-${x.MatchID}.json`);
     if (!root) {
       const r = await Riot.req(`${s.pd}/match-details/v1/matches/${x.MatchID}`, ph);
@@ -972,9 +975,9 @@ async function playerStats(s, c, puuid, ph) {
       root = JSON.parse(r.text);
     }
     const m = parseMatch(root, puuid, c);
-    if (m) games.push(m);
+    if (m && (!agent || m.agentId === agent.toLowerCase())) games.push(m);
   }
-  const sum = (k) => games.reduce((a, m) => a + m[k], 0);
+  const sum =(k) => games.reduce((a, m) => a + m[k], 0);
   const n = games.length || 1;
   return {
     games: games.length,
@@ -1123,7 +1126,7 @@ async function liveContent(s) {
       h('div.cell', h('div.v', { style: { color: peak && peak.color || 'inherit' } }, peak ? peak.name : '—'), h('div.k', 'Pic')), lastCell),
     skins);
     if (liveOpen.has(p.Subject)) { el.classList.add('open'); open(); }
-    statsFor(s, c, p.Subject, ph).then((x) => {
+    statsFor(s, c, p.Subject, p.CharacterID || '', ph).then((x) => {
       kd.textContent = x.games ? x.kd.toFixed(2) : '—';
       kd.classList.toggle('win-t', x.games > 0 && x.kd >= 1.2);
       acs.textContent = x.games ? x.acs : '—';
