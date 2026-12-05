@@ -27,14 +27,13 @@ async function renderSettings() {
   const riotA = await Riot.accounts();
   const epicA = await epicAccounts().catch(() => ({ active: null, list: [] }));
   // Changer de langue recharge la page : catalogues et noms d'objets sont relus dans la nouvelle langue.
-  const choice = (key, options, reload) => h('div.seg', options.map(([value, label]) =>
-    h('button' + (PREFS[key] === value ? '.on' : ''), {
-      onclick: () => {
-        setPref(key, value);
-        if (reload) location.reload();
-        else { document.documentElement.dataset.theme = value; refresh(); }
-      },
-    }, label)));
+  const choice = (key, options) => h('div.seg', options.map(([value, label]) =>
+    h('button' + (PREFS[key] === value ? '.on' : ''), { onclick: () => { setPref(key, value); location.reload(); } }, label)));
+  // Thèmes du PC : sombres puis clairs ; pastille = fond (bord) + accent (centre).
+  const themes = (light) => h('div.themes', PALETTES.filter((p) => !p.light === !light).map((p) =>
+    h('button' + (PREFS.theme === p.id ? '.on' : ''), {
+      onclick: () => { setPref('theme', p.id); applyTheme(p.id); refresh(); },
+    }, h('span.sw', { style: { background: p.accent, borderColor: p.bg } }), p.name)));
   return [
     h('h2', img('icons/valorant.png', 'mini'), 'Riot Games'),
     accountSwitcher(riotA.list.map((x) => ({ id: x.puuid, name: x.player, expired: x.puuid === riotA.active && !riot })), riotA.active,
@@ -44,10 +43,13 @@ async function renderSettings() {
       { use: epicUse, add: epicConnect, remove: epicDisconnect }, 'Ajouter un compte Epic'),
     h('p.small.muted', 'Les connexions se font sur les pages officielles : l\'app ne voit jamais tes mots de passe.'),
     h('h2', 'Langue'),
-    choice('lang', [['fr', 'Français'], ['en', 'English']], true),
+    choice('lang', [['fr', 'Français'], ['en', 'English']]),
     h('p.small.muted', 'Les noms des skins, cartes et objets suivent aussi la langue choisie.'),
     h('h2', 'Thème'),
-    choice('theme', [['dark', 'Sombre'], ['light', 'Clair']], false),
+    h('p.small.muted', 'Sombre'),
+    themes(false),
+    h('p.small.muted', 'Clair'),
+    themes(true),
   ];
 }
 

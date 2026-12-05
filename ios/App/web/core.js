@@ -19,14 +19,47 @@ const NATIVE = (window.webkit && window.webkit.messageHandlers && window.webkit.
   });
 const DAY = 86400e3;
 
+// Thèmes = ceux du PC (Shell/AppPalettes.cs) : fond + accent + sombre / clair ; les autres couleurs en sont tirées.
+const PALETTES = [
+  { id: 'ambre', name: 'Ambre', bg: '#0d1218', accent: '#f5a524' },
+  { id: 'noir', name: 'Noir', bg: '#000000', accent: '#ffffff' },
+  { id: 'nuit', name: 'Nuit', bg: '#070b16', accent: '#7aa2ff' },
+  { id: 'citron', name: 'Citron', bg: '#090a0b', accent: '#c6f432' },
+  { id: 'violet', name: 'Violet', bg: '#0c0a14', accent: '#a78bfa' },
+  { id: 'sakura', name: 'Sakura', bg: '#120a0e', accent: '#ff8fb8' },
+  { id: 'clair', name: 'Clair', light: true, bg: '#e7ecf0', accent: '#a65a00' },
+  { id: 'lavande', name: 'Lavande', light: true, bg: '#eeecf4', accent: '#6d4ae0' },
+  { id: 'papier', name: 'Papier', light: true, bg: '#f2eee8', accent: '#c2410c' },
+];
+/** Pose les variables CSS du thème `id` ; data-theme = dark / light garde les règles propres au clair (style.css). */
+function applyTheme(id) {
+  const p = PALETTES.find((x) => x.id === id) || PALETTES[0];
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const mixRgb = (a, b, t) => rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t)).join(',');
+  const mix = (a, b, t) => `rgb(${mixRgb(a, b, t)})`;
+  const W = '#ffffff', K = '#000000', bg = p.bg, ac = p.accent;
+  const v = p.light
+    ? { bg: mix(bg, W, 0.3), panel: W, panel2: mix(bg, W, 0.2), line: mix(bg, K, 0.09), text: mix(bg, K, 0.92),
+        dim: mix(bg, K, 0.6), accent2: mix(ac, K, 0.25), glass: `rgba(${mixRgb(bg, W, 0.3)},.92)`, glass2: 'rgba(255,255,255,.95)' }
+    : { bg, panel: mix(bg, W, 0.06), panel2: mix(bg, W, 0.1), line: mix(bg, W, 0.15), text: mix(bg, W, 0.94),
+        dim: mix(bg, W, 0.62), accent2: mix(ac, W, 0.4), glass: `rgba(${mixRgb(bg, K, 0)},.92)`, glass2: `rgba(${mixRgb(bg, W, 0.05)},.95)` };
+  v.accent = ac;
+  const [r, g, b] = rgb(ac);
+  v.onaccent = 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#000' : '#fff'; // texte lisible sur un accent clair (Noir, Citron, Ambre)
+  const root = document.documentElement;
+  for (const k in v) root.style.setProperty('--' + k, v[k]);
+  root.dataset.theme = p.light ? 'light' : 'dark';
+}
+
 // Réglages de l'app (onglet Réglages) : langue et thème, gardés sur l'appareil.
 const PREFS = (() => {
   let p = {};
   try { p = JSON.parse(localStorage.getItem('prefs')) || {}; } catch { /* défaut */ }
-  return { lang: p.lang === 'en' ? 'en' : 'fr', theme: p.theme === 'light' ? 'light' : 'dark' };
+  const theme = p.theme === 'light' ? 'clair' : p.theme; // ancien réglage sombre / clair
+  return { lang: p.lang === 'en' ? 'en' : 'fr', theme: PALETTES.some((x) => x.id === theme) ? theme : 'ambre' };
 })();
 const LOCALE = PREFS.lang === 'en' ? 'en-GB' : 'fr-FR';
-document.documentElement.dataset.theme = PREFS.theme;
+applyTheme(PREFS.theme);
 document.documentElement.lang = PREFS.lang;
 function setPref(key, value) {
   PREFS[key] = value;

@@ -16,6 +16,7 @@ const EN = {
   'Ces infos sont privées.': 'This info is private.', 'Connexion Epic refusée.': 'Epic sign-in refused.',
   // Réglages
   'Langue': 'Language', 'Thème': 'Theme', 'Sombre': 'Dark', 'Clair': 'Light', 'Français': 'Français', 'English': 'English',
+  'Ambre': 'Amber', 'Noir': 'Black', 'Nuit': 'Night', 'Citron': 'Lime', 'Lavande': 'Lavender', 'Papier': 'Paper',
   'Les noms des skins, cartes et objets suivent aussi la langue choisie.': 'Skin, map and item names follow the chosen language too.',
   // Riot
   'Connecte ton compte Riot pour voir ta boutique, ton casier et ta carrière.': 'Sign in to Riot to see your shop, locker and career.',

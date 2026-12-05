@@ -7,6 +7,7 @@
   --dim: #9a9ab0;
   --accent: #8b7cf6;
   --accent2: #c9bfff;
+  --onaccent: #fff;
   --good: #4ade80;
   --bad: #f87171;
   --glass: rgba(13,13,20,.92);
@@ -33,7 +34,7 @@ img { display: block; max-width: 100%; }
   padding: 4px 16px 10px; background: var(--glass); backdrop-filter: blur(14px); scrollbar-width: none; }
 #sub:empty { display: none; }
 #sub button { flex: none; padding: 7px 14px; border-radius: 999px; background: var(--panel); color: var(--dim); font-weight: 600; }
-#sub button.on { background: var(--accent); color: #fff; }
+#sub button.on { background: var(--accent); color: var(--onaccent); }
 main { padding: 4px 16px 24px; }
 
 #tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex;
@@ -52,7 +53,7 @@ main { padding: 4px 16px 24px; }
   background: var(--panel); font-weight: 650; font-size: 13px; }
 .chip img { width: 16px; height: 16px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 16px;
-  border-radius: 12px; background: var(--accent); color: #fff; font-weight: 650; }
+  border-radius: 12px; background: var(--accent); color: var(--onaccent); font-weight: 650; }
 .btn.ghost { background: var(--panel2); color: var(--text); }
 .btn.small { padding: 6px 12px; font-size: 13px; border-radius: 10px; }
 
@@ -214,7 +215,7 @@ img.vic.killer { outline: 1.5px solid var(--bad); }
 /* Choix à boutons (Réglages, PC / Console) */
 .seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--panel2); }
 .seg button { padding: 8px 16px; border-radius: 9px; color: var(--dim); font-weight: 650; }
-.seg button.on { background: var(--accent); color: #fff; }
+.seg button.on { background: var(--accent); color: var(--onaccent); }
 #tabs button .ic { font-size: 18px; color: var(--text); }
 
 /* Vignettes : l'image tient dans son cadre, la carte s'arrête sous le texte (tags, cartes, titres des packs).
@@ -250,7 +251,7 @@ img.vic.killer { outline: 1.5px solid var(--bad); }
 .mrow + .mrow { border-top: 1px solid var(--line); }
 .mico { position: relative; flex: none; }
 .mico img { width: 52px; height: 52px; border-radius: 10px; background: var(--panel2); object-fit: cover; display: block; }
-.mico span { position: absolute; right: -2px; bottom: -2px; background: var(--accent); color: #fff; font-size: 11px;
+.mico span { position: absolute; right: -2px; bottom: -2px; background: var(--accent); color: var(--onaccent); font-size: 11px;
   font-weight: 800; padding: 1px 5px; border-radius: 6px; }
 
 /* Boutique : objets d'un pack déjà possédés */
@@ -294,3 +295,10 @@ input.search { width: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius:
 .night-soon { margin: 14px 0 4px; padding: 14px; border-radius: 14px; text-align: center;
   background: linear-gradient(160deg, #6d5bf044, #2a1f6b44); }
 .night-soon .big { font-size: 26px; font-weight: 750; margin: 4px 0; }
+
+/* Choix du thème (Réglages) : pastille fond + accent, comme le menu Thème du PC */
+.themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.themes button { display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: var(--panel);
+  border: 2px solid transparent; font-weight: 650; }
+.themes button.on { border-color: var(--accent); }
+.themes .sw { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 6px solid; box-shadow: 0 0 0 1px var(--line); }
