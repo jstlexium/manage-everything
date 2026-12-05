@@ -286,7 +286,7 @@ async function renderFnAccount(ctx) {
 }
 
 GAMES.push({
-  id: 'fortnite', name: 'Fortnite', label: 'Fortnite', short: 'F',
+  id: 'fortnite', name: 'Fortnite', label: 'Fortnite', zoom: 0.65,
   tabs: [
     { id: 'shop', label: 'Boutique', render: renderFnShop },
     { id: 'account', label: 'Mon compte', render: renderFnAccount },

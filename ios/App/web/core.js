@@ -206,10 +206,32 @@ function go(gameId, tabId) {
 
 function renderTabs() {
   $('tabs').replaceChildren(...GAMES.map((g) =>
-    h('button' + (g === state.game ? '.on' : ''), { onclick: () => go(g.id) }, h('span.ic', g.short), g.label)));
+    h('button' + (g === state.game ? '.on' : ''), { onclick: () => go(g.id) }, h('span.ic', img('icons/' + g.id + '.png')), g.label)));
   $('sub').replaceChildren(...(state.game.tabs.length > 1 ? state.game.tabs : []).map((t) =>
     h('button' + (t === state.tab ? '.on' : ''), { onclick: () => go(state.game.id, t.id) }, t.label)));
   $('title').textContent = state.tab.title || state.game.name;
+}
+
+// ---- Taille d'affichage (Valorant, Fortnite) : − / + en haut à droite, gardée par jeu ----
+const ZOOMS = [0.45, 0.55, 0.65, 0.75, 0.85, 1];
+function zoomOf(game) {
+  const saved = parseFloat(localStorage.getItem('zoom-' + game.id));
+  return ZOOMS.includes(saved) ? saved : game.zoom || 1;
+}
+function applyZoom(extra) {
+  const game = state.game;
+  const z = game.zoom ? zoomOf(game) : 1;
+  document.body.style.setProperty('--z', z);
+  if (!game.zoom) return;
+  const zoomControl = (k) => h('div.zoom',
+    h('button', { 'aria-label': 'Rétrécir', disabled: k === 0, onclick: () => stepFrom(k, -1) }, '−'),
+    h('button', { 'aria-label': 'Agrandir', disabled: k === ZOOMS.length - 1, onclick: () => stepFrom(k, 1) }, '+'));
+  const stepFrom = (k, d) => {
+    try { localStorage.setItem('zoom-' + game.id, ZOOMS[k + d]); } catch { /* sans stockage */ }
+    document.body.style.setProperty('--z', ZOOMS[k + d]);
+    extra.querySelector('.zoom').replaceWith(zoomControl(k + d));
+  };
+  extra.append(zoomControl(ZOOMS.indexOf(z)));
 }
 
 /** Redessine l'onglet affiché. `force` : relire chez le serveur plutôt que le cache. */
@@ -218,6 +240,7 @@ async function refresh(force = false) {
   const main = $('main');
   const extra = $('extra');
   extra.replaceChildren(h('button.chip', { onclick: () => refresh(true) }, '↻'));
+  applyZoom(extra);
   main.replaceChildren(spinner());
   window.scrollTo(0, 0);
   const live = () => token === state.token;

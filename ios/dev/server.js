@@ -10,6 +10,30 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'games-dev-'));
 const secrets = {};
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
 
+// Sur PC : jetons du compte connecté dans le Riot Client (API locale, comme l'app Windows), à la place de la page Riot.
+function riotLocal(port, password, route) {
+  return new Promise((resolve, reject) => {
+    require('https').get({
+      host: '127.0.0.1', port, path: route, rejectUnauthorized: false, // certificat auto-signé du Riot Client
+      headers: { Authorization: 'Basic ' + Buffer.from('riot:' + password).toString('base64') },
+    }, (r) => {
+      let t = '';
+      r.on('data', (c) => (t += c));
+      r.on('end', () => (r.statusCode === 200 ? resolve(JSON.parse(t)) : reject(new Error('login'))));
+    }).on('error', () => reject(new Error('login')));
+  });
+}
+
+async function riotClientSession() {
+  const lockfile = path.join(process.env.LOCALAPPDATA, 'Riot Games', 'Riot Client', 'Config', 'lockfile');
+  if (!fs.existsSync(lockfile)) throw new Error('login');
+  const [, , port, password] = fs.readFileSync(lockfile, 'utf8').trim().split(':');
+  const tokens = await riotLocal(port, password, '/entitlements/v1/token');
+  const locale = await riotLocal(port, password, '/riotclient/region-locale').catch(() => ({}));
+  const region = { na: 'na', latam: 'latam', br: 'br', eu: 'eu', ap: 'ap', kr: 'kr' }[(locale.region || '').toLowerCase()] || 'eu';
+  return { access_token: tokens.accessToken, id_token: null, expires_in: 1800, region };
+}
+
 async function native(m) {
   switch (m.action) {
     case 'http': {
@@ -28,6 +52,7 @@ async function native(m) {
     case 'secretSet': secrets[m.key] = m.value; return true;
     case 'open': console.log('open', m.url); return true;
     case 'logout': return true;
+    case 'riotAuth': return riotClientSession();
     default: throw new Error('login'); // riotAuth / epicLogin : impossibles hors iPhone
   }
 }

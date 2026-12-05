@@ -234,6 +234,6 @@ const ZZZ = {
 };
 
 GAMES.push(
-  { id: 'wuwa', name: 'Wuthering Waves', label: 'Wuwa', short: 'W', tabs: [{ id: 'banners', label: 'Bannières', render: gachaPage(WUWA) }] },
-  { id: 'zzz', name: 'Zenless Zone Zero', label: 'ZZZ', short: 'Z', tabs: [{ id: 'banners', label: 'Bannières', render: gachaPage(ZZZ) }] },
+  { id: 'wuwa', name: 'Wuthering Waves', label: 'Wuwa', tabs: [{ id: 'banners', label: 'Bannières', render: gachaPage(WUWA) }] },
+  { id: 'zzz', name: 'Zenless Zone Zero', label: 'ZZZ', tabs: [{ id: 'banners', label: 'Bannières', render: gachaPage(ZZZ) }] },
 );

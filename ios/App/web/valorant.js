@@ -31,9 +31,10 @@ const Riot = {
       getJson('https://auth.riotgames.com/userinfo', { headers: auth }),
       vapi('/v1/version'),
     ]);
-    const geo = await getJson('https://riot-geo.pas.si.riotgames.com/pas/v1/product/valorant',
+    // Le serveur de test PC donne la région du Riot Client (pas d'id_token) ; l'iPhone la demande à riot-geo.
+    const geo = t.region ? null : await getJson('https://riot-geo.pas.si.riotgames.com/pas/v1/product/valorant',
       { method: 'PUT', headers: json, body: JSON.stringify({ id_token: t.id_token }) });
-    const region = (geo.affinities && geo.affinities.live) || 'eu';
+    const region = t.region || (geo.affinities && geo.affinities.live) || 'eu';
     const shard = { latam: 'na', br: 'na', pbe: 'na' }[region] || region;
     const acct = info.acct || {};
     this.s = {
@@ -204,14 +205,17 @@ async function renderStore(ctx) {
     if (r.status === 404 || r.status === 405) r = await Riot.req(`${s.pd}/store/v2/storefront/${s.puuid}`);
     const store = parseOk(r);
     const wallet = await Riot.get(`${s.pd}/store/v1/wallet/${s.puuid}`).catch(() => null);
-    if (wallet && wallet.Balances) {
-      ctx.extra.prepend(h('span.chip', img(currencyIcon(V.vp)), fmt(wallet.Balances[V.vp])),
-        h('span.chip', img(currencyIcon(V.rad)), fmt(wallet.Balances[V.rad])));
-    }
     const now = Date.now();
     const cost = (c) => (c && c[V.vp]) || 0;
     const offerItem = (o) => ((o.Rewards && o.Rewards[0]) || {}).ItemID || o.OfferID;
     const out = [];
+    // Porte-monnaie en tête de page : l'en-tête n'a pas la place à côté du compte et du zoom.
+    if (wallet && wallet.Balances) {
+      out.push(h('div.row', { style: { marginTop: '6px' } },
+        h('span.chip', img(currencyIcon(V.vp)), fmt(wallet.Balances[V.vp])),
+        h('span.chip', img(currencyIcon(V.rad)), fmt(wallet.Balances[V.rad])),
+        h('span.chip', img(currencyIcon(V.kc)), fmt(wallet.Balances[V.kc]))));
+    }
 
     const panel = store.SkinsPanelLayout || {};
     const daily = (panel.SingleItemStoreOffers || []).map((o) => [offerItem(o), cost(o.Cost)]);
@@ -221,12 +225,13 @@ async function renderStore(ctx) {
 
     const featured = store.FeaturedBundle || {};
     const bundles = featured.Bundles && featured.Bundles.length ? featured.Bundles : featured.Bundle ? [featured.Bundle] : [];
-    if (bundles.length) out.push(h('h2', 'Packs'));
+    const packs = h('div.packs');
+    if (bundles.length) out.push(h('h2', 'Packs'), packs);
     for (const b of bundles) {
       const info = await vapi(`/v1/bundles/${b.DataAssetID}?language=${V.lang}`).catch(() => ({}));
       const seconds = b.DurationRemainingInSeconds > 0 ? b.DurationRemainingInSeconds : featured.BundleRemainingDurationInSeconds;
       const price = cost(b.TotalDiscountedCost) || cost(b.TotalBaseCost);
-      out.push(h('button.hero', { style: { width: '100%', marginBottom: '10px', textAlign: 'left' }, onclick: () => bundleSheet(cat, info, b.Items || []) },
+      packs.append(h('button.hero', { style: { textAlign: 'left' }, onclick: () => bundleSheet(cat, info, b.Items || []) },
         img(info.displayIcon || info.displayIcon2),
         h('div.over',
           h('div.name', info.displayName || 'Pack'),
@@ -598,7 +603,7 @@ async function renderLive(ctx) {
 }
 
 GAMES.push({
-  id: 'valorant', name: 'Valorant', label: 'Valorant', short: 'V',
+  id: 'valorant', name: 'Valorant', label: 'Valorant', zoom: 0.75,
   tabs: [
     { id: 'store', label: 'Boutique', render: renderStore },
     { id: 'locker', label: 'Casier', render: renderLocker },
