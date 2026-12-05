@@ -1,0 +1,236 @@
+'use strict';
+// Socle : pont vers l'app iOS, HTTP, cache, petit constructeur de DOM, navigation, comptes à rebours.
+
+const NATIVE = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native;
+const DAY = 86400e3;
+
+/** Appelle l'app iOS (ou le serveur de dev sur PC). Rejette avec le message d'erreur natif. */
+async function call(action, args = {}) {
+  if (NATIVE) return NATIVE.postMessage({ action, ...args });
+  const r = await fetch('/native', { method: 'POST', body: JSON.stringify({ action, ...args }) });
+  const j = await r.json();
+  if (j.error) throw new Error(j.error);
+  return j.result;
+}
+
+class HttpError extends Error {
+  constructor(status, text) {
+    super(`HTTP ${status}`);
+    this.status = status;
+    this.text = text;
+  }
+}
+
+/** Requête sans CORS (faite par l'app) : {status, text}. */
+function http(url, { method = 'GET', headers = {}, body = null } = {}) {
+  return call('http', { url, method, headers, body });
+}
+
+function parseOk(r) {
+  if (r.status < 200 || r.status >= 300) throw new HttpError(r.status, r.text);
+  return JSON.parse(r.text);
+}
+
+async function getJson(url, opts) {
+  return parseOk(await http(url, opts));
+}
+
+// ---- Fichiers gardés par l'app ----
+async function readFile(name) {
+  return (await call('read', { name })) || null; // {text, age}
+}
+function writeFile(name, text) {
+  return call('write', { name, text });
+}
+async function readJson(name) {
+  const f = await readFile(name);
+  try { return f ? JSON.parse(f.text) : null; } catch { return null; }
+}
+function writeJson(name, value) {
+  return writeFile(name, JSON.stringify(value));
+}
+
+/** JSON téléchargé et gardé `maxAge` ms ; en cas d'échec réseau, la dernière copie. */
+async function cachedJson(name, url, maxAge) {
+  const f = await readFile(name);
+  if (f && f.age < maxAge) {
+    try { return JSON.parse(f.text); } catch { /* copie abîmée : on retélécharge */ }
+  }
+  try {
+    const r = await http(url);
+    const value = parseOk(r);
+    writeFile(name, r.text);
+    return value;
+  } catch (e) {
+    if (f) return JSON.parse(f.text);
+    throw e;
+  }
+}
+
+// ---- DOM ----
+function h(tag, props, ...kids) {
+  // Deuxième argument texte, nœud ou liste : c'est un enfant, pas des attributs.
+  if (props != null && (typeof props !== 'object' || props instanceof Node || Array.isArray(props))) {
+    kids.unshift(props);
+    props = null;
+  }
+  const [t, ...cls] = tag.split('.');
+  const el = document.createElement(t || 'div');
+  if (cls.length) el.className = cls.join(' ');
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat(Infinity)) {
+    if (k == null || k === false) continue;
+    el.append(k instanceof Node ? k : String(k));
+  }
+  return el;
+}
+const img = (src, cls) => src ? h('img' + (cls ? '.' + cls : ''), { src, loading: 'lazy', alt: '' }) : null;
+const spinner = () => h('div.spin');
+const errorBox = (e) => h('div.error', errorText(e));
+
+function errorText(e) {
+  if (e instanceof HttpError) {
+    if (e.status === 429) return 'Trop de demandes : réessaie dans une minute.';
+    if (e.status === 401 || e.status === 403) return `Accès refusé (code ${e.status}). Reconnecte-toi puis réessaie.`;
+    return `Le serveur a répondu ${e.status}.`;
+  }
+  return (e && e.message) || String(e);
+}
+
+const fmt = (n) => Number(n || 0).toLocaleString('fr-FR');
+
+function fmtLeft(ms) {
+  if (ms <= 0) return 'maintenant';
+  const s = Math.floor(ms / 1000);
+  const d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
+  const p = (x) => String(x).padStart(2, '0');
+  return d > 0 ? `${d} j ${p(hh)} h ${p(mm)} min` : `${p(hh)}:${p(mm)}:${p(ss)}`;
+}
+/** Compte à rebours mis à jour chaque seconde. */
+const countdown = (end) => h('span.countdown', { 'data-end': String(+end) }, fmtLeft(+end - Date.now()));
+setInterval(() => {
+  for (const el of document.querySelectorAll('[data-end]')) el.textContent = fmtLeft(+el.dataset.end - Date.now());
+}, 1000);
+
+function fmtDate(d) {
+  return new Date(d).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+// ---- Fiche (panneau du bas) ----
+const sheet = document.getElementById('sheet');
+function openSheet(...content) {
+  const body = sheet.querySelector('.sheet-body');
+  body.replaceChildren(...content.flat().filter(Boolean));
+  sheet.hidden = false;
+  sheet.querySelector('.sheet-card').scrollTop = 0;
+  return body;
+}
+function closeSheet() {
+  sheet.hidden = true;
+  sheet.querySelector('.sheet-body').replaceChildren(); // arrête les vidéos
+}
+sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
+sheet.querySelector('.sheet-close').addEventListener('click', closeSheet);
+
+// ---- YouTube : vidéo de présentation (recherche interne du site, sans clé) ----
+const ytCache = {};
+async function youtubeFirst(query, preferChannel) {
+  const key = query + '|' + preferChannel;
+  if (key in ytCache) return ytCache[key];
+  const r = await http('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+    },
+    body: JSON.stringify({
+      context: { client: { clientName: 'WEB', clientVersion: '2.20251110.01.00', hl: 'en', gl: 'FR' } },
+      query, params: 'EgIQAQ%3D%3D',
+    }),
+  });
+  const videos = [];
+  (function walk(o) {
+    if (Array.isArray(o)) return o.forEach(walk);
+    if (!o || typeof o !== 'object') return;
+    const v = o.videoRenderer;
+    if (v && v.videoId) {
+      videos.push({ id: v.videoId, channel: (v.ownerText && v.ownerText.runs && v.ownerText.runs[0].text) || '' });
+      return;
+    }
+    Object.values(o).forEach(walk);
+  })(parseOk(r));
+  const found = (preferChannel && videos.slice(0, 5).find((v) => v.channel.toLowerCase() === preferChannel.toLowerCase()))
+    || videos[0];
+  return (ytCache[key] = found ? found.id : null);
+}
+const openYouTube = (id) => call('open', { url: 'https://www.youtube.com/watch?v=' + id });
+
+/** Bouton « Présentation YouTube » : cherche au clic puis ouvre l'app YouTube. */
+function youtubeButton(query, preferChannel, label = '▶ Présentation YouTube') {
+  const b = h('button.btn.ghost', {
+    onclick: async () => {
+      b.disabled = true;
+      b.textContent = 'Recherche…';
+      try {
+        const id = await youtubeFirst(query, preferChannel);
+        if (id) openYouTube(id);
+        b.textContent = id ? label : 'Aucune vidéo trouvée';
+      } catch {
+        b.textContent = 'YouTube injoignable';
+      }
+      b.disabled = false;
+    },
+  }, label);
+  return b;
+}
+
+// ---- Navigation : un jeu par onglet du bas, des sous-onglets en haut ----
+const GAMES = [];
+const state = { game: null, tab: null, token: 0 };
+const $ = (id) => document.getElementById(id);
+
+function go(gameId, tabId) {
+  const game = GAMES.find((g) => g.id === gameId) || GAMES[0];
+  const tab = game.tabs.find((t) => t.id === tabId) || game.tabs[0];
+  state.game = game;
+  state.tab = tab;
+  try { localStorage.setItem('nav', JSON.stringify([game.id, tab.id])); } catch { /* sans stockage */ }
+  renderTabs();
+  refresh();
+}
+
+function renderTabs() {
+  $('tabs').replaceChildren(...GAMES.map((g) =>
+    h('button' + (g === state.game ? '.on' : ''), { onclick: () => go(g.id) }, h('span.ic', g.short), g.label)));
+  $('sub').replaceChildren(...(state.game.tabs.length > 1 ? state.game.tabs : []).map((t) =>
+    h('button' + (t === state.tab ? '.on' : ''), { onclick: () => go(state.game.id, t.id) }, t.label)));
+  $('title').textContent = state.tab.title || state.game.name;
+}
+
+/** Redessine l'onglet affiché. `force` : relire chez le serveur plutôt que le cache. */
+async function refresh(force = false) {
+  const token = ++state.token;
+  const main = $('main');
+  const extra = $('extra');
+  extra.replaceChildren(h('button.chip', { onclick: () => refresh(true) }, '↻'));
+  main.replaceChildren(spinner());
+  window.scrollTo(0, 0);
+  const live = () => token === state.token;
+  try {
+    const nodes = await state.tab.render({ force, live, extra });
+    if (live()) main.replaceChildren(...[nodes].flat().filter(Boolean));
+  } catch (e) {
+    if (live()) main.replaceChildren(errorBox(e), h('div.center', h('button.btn.ghost', { onclick: () => refresh(true) }, 'Réessayer')));
+  }
+}
+
+function start() {
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem('nav')) || []; } catch { /* rien */ }
+  go(saved[0], saved[1]);
+}

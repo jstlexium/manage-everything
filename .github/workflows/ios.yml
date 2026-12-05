@@ -1,0 +1,39 @@
+name: iOS IPA
+
+# Compile l'app iPhone (dossier ios/) sur un Mac de GitHub et produit une IPA NON signée,
+# à installer avec Sideloadly / AltStore (ils la signent avec l'identifiant Apple de la personne).
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outils
+        run: brew install xcodegen
+      - name: Icône 1024 px
+        working-directory: ios
+        run: sips -z 1024 1024 App/icon-256.png --out App/Assets.xcassets/AppIcon.appiconset/icon.png
+      - name: Projet Xcode
+        working-directory: ios
+        run: xcodegen generate
+      - name: Compilation (sans signature)
+        working-directory: ios
+        run: |
+          xcodebuild -project ManageEverything.xcodeproj -scheme ManageEverything -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: IPA
+        working-directory: ios
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/ManageEverything.app Payload/
+          zip -qry ManageEverything.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ManageEverything-ipa
+          path: ios/ManageEverything.ipa
