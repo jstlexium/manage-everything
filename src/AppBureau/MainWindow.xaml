@@ -80,21 +80,6 @@
                     </DataTemplate>
                 </AutoSuggestBox.ItemTemplate>
             </AutoSuggestBox>
-
-            <!-- Apparence (sombre / claire) et langue (FR / EN), juste avant les boutons de la fenêtre. -->
-            <StackPanel x:Name="TitleBarSwitches" Grid.Column="2" Orientation="Horizontal" Spacing="2"
-                        VerticalAlignment="Center" Margin="0,0,6,0">
-                <Button x:Name="ThemeButton" Style="{StaticResource AppIconButtonStyle}" Click="ThemeButton_Click">
-                    <FontIcon x:Name="ThemeIcon" Glyph="&#xE706;" FontSize="14" />
-                </Button>
-                <Button x:Name="LanguageButton" Style="{StaticResource AppIconButtonStyle}" Width="Auto" Padding="8,0"
-                        Click="LanguageButton_Click">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE774;" FontSize="13" />
-                        <TextBlock x:Name="LanguageText" Text="FR" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
         </Grid>
 
         <!-- ===================== Menu latéral ===================== -->
@@ -189,19 +174,13 @@
             </StackPanel>
             </ScrollViewer>
 
-            <!-- Pied du menu : raccourci vers Windows + rappel du comportement de la fenêtre. -->
+            <!-- Pied du menu : paramètres de l'app (comptes, langue, thème) + rappel du comportement de la fenêtre. -->
             <StackPanel Grid.Row="1" Spacing="10">
                 <Rectangle Height="1" Fill="{ThemeResource AppDividerBrush}" Margin="4,0" />
-                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="34"
-                        Background="Transparent" BorderThickness="0" CornerRadius="4" Padding="14,0"
-                        Foreground="{ThemeResource AppTextSecondaryBrush}"
-                        Click="OpenWindowsSettings_Click">
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <FontIcon Glyph="&#xE713;" FontSize="14" />
-                        <TextBlock l:Tr.Text="Paramètres Windows" FontSize="13" />
-                        <FontIcon Glyph="&#xE8A7;" FontSize="10" Foreground="{ThemeResource AppTextTertiaryBrush}" />
-                    </StackPanel>
-                </Button>
+                <RadioButton x:Name="SettingsNav" l:Tr.Name="Paramètres de l'application" GroupName="Nav" Tag="&#xE713;"
+                             Style="{StaticResource AppNavButtonStyle}" Checked="Nav_Checked">
+                    <TextBlock l:Tr.Text="Paramètres de l'application" />
+                </RadioButton>
                 <Grid ColumnSpacing="10" Padding="14,0,8,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />

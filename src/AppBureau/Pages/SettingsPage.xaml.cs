@@ -1,0 +1,103 @@
+﻿using AppBureau.Controls;
+using AppBureau.Games;
+using AppBureau.Shell;
+using AppBureau.ViewModels;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+
+namespace AppBureau.Pages;
+
+/// <summary>
+/// Paramètres de l'application : comptes Riot (bascule par le Riot Client) et Epic, langue, thème.
+/// Thème et langue passent par la fenêtre (MainWindow), qui relit les couleurs et recharge la page.
+/// </summary>
+public sealed partial class SettingsPage : Page
+{
+    private bool _ready;
+
+    public SettingsPage()
+    {
+        Valorant = new ValorantViewModel();
+        InitializeComponent();
+        RiotPicker.ViewModel = Valorant;
+
+        LanguageChoice.SelectedIndex = Loc.IsEnglish ? 1 : 0;
+        foreach (var palette in AppPalettes.All)
+            ThemeChoice.Items.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Tag = palette,
+                Children =
+                {
+                    new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 12, Height = 12, Fill = new SolidColorBrush(palette.Accent), VerticalAlignment = VerticalAlignment.Center },
+                    new TextBlock { Text = Loc.T(palette.Name) },
+                },
+            });
+        ThemeChoice.SelectedIndex = Array.IndexOf(AppPalettes.All, AppPalettes.Current);
+        UpdateEpic();
+        _ready = true;
+
+        Loaded += (_, _) => Valorant.Start();
+        Unloaded += (_, _) => Valorant.Dispose();
+    }
+
+    public ValorantViewModel Valorant { get; }
+
+    private void ForgetRiot_Click(object sender, RoutedEventArgs e) => Valorant.ForgetSelected();
+
+    // ---- Epic ----
+
+    private void UpdateEpic(string? error = null)
+    {
+        var connected = EpicAccountService.IsConnected;
+        EpicName.Text = connected ? EpicAccountService.SavedName ?? Loc.T("Compte Epic") : Loc.T("Aucun compte connecté");
+        EpicStatus.Text = error ?? (connected ? Loc.T("V-Bucks, rang et stats Fortnite") : Loc.T("Connecte ton compte Epic pour tes V-Bucks, ton rang et tes stats Fortnite."));
+        EpicConnectButton.Visibility = connected ? Visibility.Collapsed : Visibility.Visible;
+        EpicDisconnectButton.Visibility = connected ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void ConnectEpic_Click(object sender, RoutedEventArgs e)
+    {
+        if (await EpicLogin.ShowAsync(XamlRoot) is not { } code)
+            return;
+        EpicBusy.IsActive = true;
+        EpicConnectButton.IsEnabled = false;
+        string? error = null;
+        try
+        {
+            await EpicAccountService.ConnectAsync(code, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        EpicBusy.IsActive = false;
+        EpicConnectButton.IsEnabled = true;
+        UpdateEpic(error);
+    }
+
+    private async void DisconnectEpic_Click(object sender, RoutedEventArgs e)
+    {
+        await EpicAccountService.DisconnectAsync();
+        UpdateEpic();
+    }
+
+    // ---- Langue et thème ----
+
+    private void LanguageChoice_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_ready && LanguageChoice.SelectedIndex >= 0)
+            MainWindow.Instance?.SetLanguage(LanguageChoice.SelectedIndex == 1 ? "en" : "fr");
+    }
+
+    private void ThemeChoice_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_ready && (ThemeChoice.SelectedItem as FrameworkElement)?.Tag is AppPalettes.Palette palette)
+            MainWindow.Instance?.ApplyPalette(palette);
+    }
+
+    private async void OpenWindowsSettings_Click(object sender, RoutedEventArgs e) =>
+        await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:"));
+}

@@ -1,4 +1,4 @@
-using AppBureau.Pages;
+﻿using AppBureau.Pages;
 using AppBureau.Profiles;
 using AppBureau.Shell;
 using Microsoft.UI.Input;
@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
         ["Valorant"] = (typeof(GamesPage), 10),
         ["Wuwa"] = (typeof(GamesPage), 11),
         ["Zzz"] = (typeof(GamesPage), 12),
+        ["Settings"] = (typeof(SettingsPage), 13),
     };
 
     private static readonly string IconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
@@ -37,8 +38,12 @@ public sealed partial class MainWindow : Window
     private int _currentIndex = -1;
     private bool _quitting;
 
+    /// <summary>Fenêtre de l'app : la page Paramètres y change le thème et la langue.</summary>
+    internal static MainWindow? Instance { get; private set; }
+
     public MainWindow(string? startPage = null)
     {
+        Instance = this;
         Status = new SystemStatus();
         InitializeComponent();
 
@@ -54,15 +59,12 @@ public sealed partial class MainWindow : Window
 
         ResizeAndCenter(1240, 800);
 
-        // La recherche et les boutons apparence / langue sont dans la barre de titre :
-        // ils doivent recevoir les clics au lieu de déplacer la fenêtre.
+        // La recherche est dans la barre de titre : elle doit recevoir les clics au lieu de déplacer la fenêtre.
         AppTitleBar.SizeChanged += (_, _) => UpdateTitleBarRegions();
         SearchBox.SizeChanged += (_, _) => UpdateTitleBarRegions();
-        TitleBarSwitches.SizeChanged += (_, _) => UpdateTitleBarRegions();
 
         Root.RequestedTheme = AppTheme.Current;
         AppTheme.ApplyCaptionButtons(AppWindow.TitleBar);
-        UpdateSwitches();
 
         // Fermer la fenêtre la range dans la zone de notification : l'app (et le voile
         // de luminosité) continue de tourner. « Quitter » dans le menu de l'icône l'arrête.
@@ -92,7 +94,7 @@ public sealed partial class MainWindow : Window
 
         // Au lancement, le focus va au menu plutôt qu'à la recherche (sinon le curseur y clignote).
         Root.Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-            new[] { ProfilesNav, SoundNav, DisplayNav, NetworkNav, WallpaperNav, AppsNav, OptimizationNav, FortniteNav, ValorantNav, WuwaNav, ZzzNav }
+            new[] { ProfilesNav, SoundNav, DisplayNav, NetworkNav, WallpaperNav, AppsNav, OptimizationNav, FortniteNav, ValorantNav, WuwaNav, ZzzNav, SettingsNav }
                 .FirstOrDefault(n => n.IsChecked == true)?.Focus(FocusState.Programmatic));
     }
 
@@ -110,6 +112,7 @@ public sealed partial class MainWindow : Window
             : ValorantNav.IsChecked == true ? "Valorant"
             : WuwaNav.IsChecked == true ? "Wuwa"
             : ZzzNav.IsChecked == true ? "Zzz"
+            : SettingsNav.IsChecked == true ? "Settings"
             : OptimizationNav.IsChecked == true ? "Optimization"
             : AppsNav.IsChecked == true ? "Apps"
             : WallpaperNav.IsChecked == true ? "Wallpaper"
@@ -197,6 +200,7 @@ public sealed partial class MainWindow : Window
             "Valorant" => ValorantNav,
             "Wuwa" => WuwaNav,
             "Zzz" => ZzzNav,
+            "Settings" => SettingsNav,
             _ => SoundNav,
         };
         nav.IsChecked = true;
@@ -207,9 +211,6 @@ public sealed partial class MainWindow : Window
         if ((sender as FrameworkElement)?.Tag is string route)
             Select(route);
     }
-
-    private async void OpenWindowsSettings_Click(object sender, RoutedEventArgs e) =>
-        await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:"));
 
     private void UpdateClock() =>
         ClockText.Text = DateTime.Now.ToString(Loc.IsEnglish ? "dddd, MMMM d · h:mm tt" : "dddd d MMMM · HH:mm", Loc.Culture);
@@ -269,7 +270,7 @@ public sealed partial class MainWindow : Window
             await Windows.System.Launcher.LaunchUriAsync(new Uri(entry.SettingsUri));
     }
 
-    /// <summary>Zones cliquables de la barre de titre (recherche, apparence, langue), en pixels physiques.</summary>
+    /// <summary>Zone cliquable de la barre de titre (recherche), en pixels physiques.</summary>
     private void UpdateTitleBarRegions()
     {
         if (Content.XamlRoot is null || SearchBox.ActualWidth == 0)
@@ -290,25 +291,38 @@ public sealed partial class MainWindow : Window
         }
 
         InputNonClientPointerSource.GetForWindowId(AppWindow.Id)
-            .SetRegionRects(NonClientRegionKind.Passthrough, [Region(SearchBox), Region(TitleBarSwitches)]);
+            .SetRegionRects(NonClientRegionKind.Passthrough, [Region(SearchBox)]);
     }
 
     // ======================= Apparence et langue =======================
 
-    private void ThemeButton_Click(object sender, RoutedEventArgs e)
+    /// <summary>Thème choisi dans la page Paramètres.</summary>
+    public void ApplyPalette(AppPalettes.Palette palette)
     {
-        AppTheme.Current = AppTheme.IsLight ? ElementTheme.Dark : ElementTheme.Light;
-        Root.RequestedTheme = AppTheme.Current;
+        if (palette == AppPalettes.Current)
+            return;
+        var wasLight = AppTheme.IsLight;
+        AppPalettes.Select(palette);
+        // Les {ThemeResource} ne se relisent qu'à un changement d'apparence : même apparence qu'avant
+        // → on passe par l'autre, puis on revient au tour suivant.
+        if (AppTheme.IsLight == wasLight)
+        {
+            Root.RequestedTheme = wasLight ? ElementTheme.Dark : ElementTheme.Light;
+            DispatcherQueue.TryEnqueue(() => Root.RequestedTheme = AppTheme.Current);
+        }
+        else
+            Root.RequestedTheme = AppTheme.Current;
         AppTheme.ApplyCaptionButtons(AppWindow.TitleBar);
-        UpdateSwitches();
     }
 
-    private void LanguageButton_Click(object sender, RoutedEventArgs e)
+    /// <summary>Langue choisie dans la page Paramètres (« fr » ou « en »).</summary>
+    public void SetLanguage(string language)
     {
+        if (language == Loc.Language)
+            return;
         // Les textes XAML marqués l:Tr.* se retraduisent seuls ; ceux calculés en code
         // (pages, barre d'état, recherche) sont relus : on recharge la page affichée.
-        Loc.Language = Loc.IsEnglish ? "fr" : "en";
-        UpdateSwitches();
+        Loc.Language = language;
         UpdateClock();
         Status.RefreshNow();
         SearchBox.ItemsSource = null;
@@ -319,20 +333,6 @@ public sealed partial class MainWindow : Window
             ContentFrame.Navigate(page, null, new SuppressNavigationTransitionInfo());
             ContentFrame.BackStack.Clear();
         }
-    }
-
-    /// <summary>Icône et info-bulle des deux boutons : elles annoncent ce que fait le clic.</summary>
-    private void UpdateSwitches()
-    {
-        ThemeIcon.Glyph = AppTheme.IsLight ? "" : ""; // lune : passer en sombre ; soleil : passer en clair
-        var themeTip = AppTheme.IsLight ? Loc.T("Passer en apparence sombre") : Loc.T("Passer en apparence claire");
-        ToolTipService.SetToolTip(ThemeButton, themeTip);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ThemeButton, themeTip);
-
-        LanguageText.Text = Loc.IsEnglish ? "EN" : "FR";
-        var languageTip = Loc.IsEnglish ? "Passer en français" : "Switch to English";
-        ToolTipService.SetToolTip(LanguageButton, languageTip);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(LanguageButton, languageTip);
     }
 
     // ======================= Fenêtre et zone de notification =======================

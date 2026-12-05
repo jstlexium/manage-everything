@@ -70,6 +70,7 @@ public sealed record SearchEntry(
         new("Zone de notification", "Fermer les programmes cachés derrière la flèche", "Applications", "", "Apps", Keywords: "tray icônes cachées quitter"),
         new("Programmes au démarrage", "Activer ou désactiver le lancement à l'ouverture de session", "Applications", "", "Apps", Keywords: "startup démarrage automatique"),
         new("Optimisation", "Profils performance et réseau, avec sauvegarde", "Page", "", "Optimization", Keywords: "optimiser fps latence animations nvidia boost"),
+        new("Paramètres de l'application", "Comptes connectés, langue et thème", "Page", "", "Settings", Keywords: "paramètres réglages settings compte riot epic connexion langue anglais english thème couleur"),
         new("Applications de démarrage de Windows", "Ouvre les Paramètres Windows", "Windows", "", SettingsUri: "ms-settings:startupapps", Keywords: "startup démarrage"),
 
         new("Boutique Fortnite", "Toute la boutique du jour, mise à jour à minuit UTC", "Jeux", "", "Fortnite", Keywords: "fortnite shop skins vbucks v-bucks"),

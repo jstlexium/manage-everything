@@ -54,6 +54,9 @@ public partial class App : Application
             return;
         }
 
+        // Couleurs du thème choisi, avant la fenêtre (les ressources de l'app ne sont pas prêtes dans le constructeur).
+        AppPalettes.Apply();
+
         var page = Array.IndexOf(cli, "--page") is var i and >= 0 && i + 1 < cli.Length ? cli[i + 1] : null;
         _window = new MainWindow(page);
         _window.Activate();

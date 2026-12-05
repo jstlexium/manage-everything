@@ -14,6 +14,9 @@ public sealed class AppSettings
     /// <summary>« Dark » ou « Light ».</summary>
     public string Theme { get; set; } = "Dark";
 
+    /// <summary>Thème de couleurs choisi (identifiant de <see cref="AppPalettes"/>) ; vide = selon <see cref="Theme"/>.</summary>
+    public string Palette { get; set; } = "";
+
     /// <summary>« fr » ou « en ».</summary>
     public string Language { get; set; } = "fr";
 
