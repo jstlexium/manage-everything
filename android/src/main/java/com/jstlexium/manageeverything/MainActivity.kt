@@ -104,8 +104,10 @@ class MainActivity : Activity() {
                 }
                 "riotAuth" -> main.post { Auth(riot = true, silent = !m.optBoolean("interactive"), reply).start() }
                 "epicLogin" -> main.post { Auth(riot = false, silent = false, reply).start() }
-                // shortcut: efface les cookies de tous les sites (Riot ET Epic), Android ne sait pas les trier par site ; à affiner si gênant.
-                "logout" -> main.post { CookieManager.getInstance().removeAllCookies { reply(true, null) } }
+                // shortcut: Android ne sait pas trier les cookies par site : efface tout sauf Riot (remis après) ; à affiner si gênant.
+                "logout" -> main.post { setRiotCookies(riotCookies(), reply) }
+                // Plusieurs comptes Riot : sans « set », les cookies Riot actuels ; avec, les remplace (null = aucun).
+                "riotCookies" -> main.post { if (m.has("set")) setRiotCookies(m.str("set"), reply) else reply(riotCookies(), null) }
                 else -> reply(null, "action inconnue : $action")
             }
         }
@@ -228,6 +230,29 @@ class MainActivity : Activity() {
         c.init(Cipher.ENCRYPT_MODE, secretKey())
         val out = c.iv + c.doFinal(value.toByteArray())
         secrets.edit().putString(key, Base64.encodeToString(out, Base64.NO_WRAP)).apply()
+    }
+
+    // ---- Cookies Riot d'un compte (le JS garde ceux de chaque compte dans les secrets) ----
+    // CookieManager ne donne que « nom=valeur » par adresse : remis sur la même adresse, valables 1 an (Riot juge lui-même).
+
+    private val riotHosts = listOf("https://auth.riotgames.com", "https://authenticate.riotgames.com")
+
+    private fun riotCookies(): String {
+        val cm = CookieManager.getInstance()
+        return JSONObject().apply { riotHosts.forEach { put(it, cm.getCookie(it) ?: "") } }.toString()
+    }
+
+    private fun setRiotCookies(saved: String?, reply: Reply) {
+        val cm = CookieManager.getInstance()
+        cm.removeAllCookies {
+            val list = try { saved?.let { JSONObject(it) } } catch (_: Exception) { null }
+            riotHosts.forEach { host ->
+                list?.optString(host).orEmpty().split("; ").filter { it.contains('=') }
+                    .forEach { cm.setCookie(host, "$it; Path=/; Secure; Max-Age=31536000") }
+            }
+            cm.flush()
+            reply(true, null)
+        }
     }
 
     // ---- Connexion sur les vraies pages de Riot / Epic (l'app ne voit jamais le mot de passe) ----

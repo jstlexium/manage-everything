@@ -53,6 +53,7 @@ async function native(m) {
     case 'open': console.log('open', m.url); return true;
     case 'logout': return true;
     case 'riotAuth': return riotClientSession();
+    case 'riotCookies': return 'set' in m ? true : '[]'; // pas de cookies sur PC : compte du Riot Client
     default: throw new Error('login'); // riotAuth / epicLogin : impossibles hors iPhone
   }
 }
@@ -72,4 +73,4 @@ http.createServer(async (req, res) => {
   if (!file.startsWith(web) || !fs.existsSync(file)) { res.statusCode = 404; return res.end(); }
   res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream');
   fs.createReadStream(file).pipe(res);
-}).listen(8765, () => console.log('http://localhost:8765'));
+}).listen(process.env.PORT || 8765, () => console.log('http://localhost:' + (process.env.PORT || 8765)));

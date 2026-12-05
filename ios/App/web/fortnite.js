@@ -102,9 +102,36 @@ function offerSheet(o, vbuck) {
 // ======================= Compte Epic =======================
 let epicSession = null;
 
+// Plusieurs comptes : {active: accountId, list: [{accountId, deviceId, secret, name}]} dans le trousseau.
+async function epicAccounts() {
+  let a = null;
+  try { a = JSON.parse(await call('secretGet', { key: 'epic-accounts' })); } catch { /* vide */ }
+  if (a) return a;
+  // Ancienne version : un seul compte sous « epic-device ».
+  let old = null;
+  try { old = JSON.parse(await call('secretGet', { key: 'epic-device' })); } catch { /* vide */ }
+  a = { active: old ? old.accountId : null, list: old ? [old] : [] };
+  if (old) {
+    await epicSave(a);
+    await call('secretSet', { key: 'epic-device', value: null });
+  }
+  return a;
+}
+function epicSave(a) {
+  return call('secretSet', { key: 'epic-accounts', value: JSON.stringify(a) });
+}
+
+/** Autorisation du compte Epic ouvert, ou null. */
 async function epicDevice() {
-  const raw = await call('secretGet', { key: 'epic-device' });
-  try { return raw ? JSON.parse(raw) : null; } catch { return null; }
+  const a = await epicAccounts();
+  return a.list.find((d) => d.accountId === a.active) || null;
+}
+
+async function epicUse(accountId) {
+  const a = await epicAccounts();
+  a.active = accountId;
+  epicSession = null;
+  await epicSave(a);
 }
 
 async function epicToken(form) {
@@ -127,13 +154,18 @@ function epicError(text) {
 }
 
 async function epicConnect() {
+  // Sans ses cookies, la page Epic redemande le compte (sinon elle reconnecte celui déjà ouvert).
+  await call('logout', { site: 'epicgames' }).catch(() => {});
   const code = await call('epicLogin');
   const s = await epicToken({ grant_type: 'authorization_code', code });
   const r = await http(`${EPIC.account}/public/account/${s.accountId}/deviceAuth`, {
     method: 'POST', headers: { Authorization: 'Bearer ' + s.token, 'Content-Type': 'application/json' }, body: '{}',
   });
   const d = parseOk(r);
-  await call('secretSet', { key: 'epic-device', value: JSON.stringify({ accountId: s.accountId, deviceId: d.deviceId, secret: d.secret, name: s.name }) });
+  const a = await epicAccounts();
+  a.list = a.list.filter((x) => x.accountId !== s.accountId).concat({ accountId: s.accountId, deviceId: d.deviceId, secret: d.secret, name: s.name });
+  a.active = s.accountId;
+  await epicSave(a);
   epicSession = s;
 }
 
@@ -145,7 +177,11 @@ async function epicGetSession() {
     epicSession = await epicToken({ grant_type: 'device_auth', account_id: d.accountId, device_id: d.deviceId, secret: d.secret });
   } catch (e) {
     if (e.auth) {
-      await call('secretSet', { key: 'epic-device', value: null });
+      // Autorisation retirée chez Epic : compte oublié, à reconnecter.
+      const a = await epicAccounts();
+      a.list = a.list.filter((x) => x.accountId !== d.accountId);
+      a.active = null;
+      await epicSave(a);
       throw new Error('epic-login');
     }
     throw e;
@@ -153,15 +189,28 @@ async function epicGetSession() {
   return epicSession;
 }
 
-async function epicDisconnect() {
-  const d = await epicDevice();
+/** Retire un compte Epic (le compte ouvert par défaut) et son autorisation chez Epic ; passe au suivant gardé. */
+async function epicDisconnect(accountId) {
+  const a = await epicAccounts();
+  const d = a.list.find((x) => x.accountId === (accountId || a.active));
+  if (!d) return;
   try {
-    const s = await epicGetSession();
+    const s = await epicToken({ grant_type: 'device_auth', account_id: d.accountId, device_id: d.deviceId, secret: d.secret });
     await http(`${EPIC.account}/public/account/${d.accountId}/deviceAuth/${d.deviceId}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + s.token } });
   } catch { /* hors ligne ou déjà retirée */ }
-  epicSession = null;
-  await call('secretSet', { key: 'epic-device', value: null });
-  await call('logout', { site: 'epicgames' });
+  a.list = a.list.filter((x) => x !== d);
+  if (a.active === d.accountId) {
+    a.active = a.list.length ? a.list[0].accountId : null;
+    epicSession = null;
+  }
+  await epicSave(a);
+}
+
+async function epicAccountSheet() {
+  const a = await epicAccounts();
+  openSheet(h('h3', 'Comptes Epic Games'),
+    accountSwitcher(a.list.map((x) => ({ id: x.accountId, name: x.name })), a.active,
+      { use: epicUse, add: epicConnect, remove: epicDisconnect }));
 }
 
 async function epicGet(url, opts = {}) {
@@ -261,6 +310,7 @@ async function renderFnAccount(ctx) {
     if (e.message === 'epic-login') return renderFnAccount(ctx);
     throw e;
   }
+  if (ctx.live()) ctx.extra.prepend(h('button.chip', { onclick: () => epicAccountSheet() }, s.name || device.name || 'Compte'));
   const [vbucks, stats, ranks] = await Promise.all([epicVbucks().catch(() => null), epicStats(s.accountId).catch((e) => e), epicRanks(s.accountId).catch(() => [])]);
   const out = [
     h('div.card.pad.row',

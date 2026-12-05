@@ -89,6 +89,9 @@ const EN = {
   'Que des skins standard.': 'Only default skins.', 'Choix en cours': 'Picking', 'pas verrouillé': 'not locked',
   '5 dernières': 'Last 5', 'Touche un joueur pour voir ses skins, son nom pour ouvrir son profil tracker.gg.': 'Tap a player to see their skins, their name to open their tracker.gg profile.',
   'Connexions': 'Connections', 'Non connecté': 'Not signed in', 'Se connecter': 'Sign in', 'Connecté': 'Signed in',
+  'Utiliser': 'Use', 'Retirer': 'Remove', 'Compte ouvert': 'Active account', 'Session expirée': 'Session expired',
+  'Se reconnecter': 'Sign in again', 'Ajouter un compte': 'Add an account', 'Ajouter un compte Riot': 'Add a Riot account',
+  'Ajouter un compte Epic': 'Add an Epic account', 'Comptes Epic Games': 'Epic Games accounts',
   'Les connexions se font sur les pages officielles : l\'app ne voit jamais tes mots de passe.': 'You sign in on the official pages: the app never sees your passwords.',
 };
 

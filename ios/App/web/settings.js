@@ -1,28 +1,31 @@
 'use strict';
 // Réglages de l'app : comptes connectés (Riot, Epic), langue (français / anglais) et thème (sombre / clair). Valeurs dans PREFS (core.js).
 
-/** Une ligne de compte : état + bouton se connecter / se déconnecter. */
-function accountRow(name, icon, state, connect, disconnect) {
-  const btn = (label, fn, ghost) => {
-    const b = h('button.btn.small' + (ghost ? '.ghost' : ''), {
-      onclick: async () => {
-        b.disabled = true;
-        try { await fn(); } catch (e) { if (e.message !== 'cancel' && e.message !== 'login') alert(errorText(e)); }
-        refresh();
-      },
-    }, label);
-    return b;
+/** Comptes d'une plateforme : compte ouvert marqué, « Utiliser » / « Retirer » sur chacun, « Ajouter un compte ».
+ *  `list` : [{id, name, expired}] ; `actions` : {use(id), add(), remove(id)}. Après chaque action : fiche fermée, page redessinée. */
+function accountSwitcher(list, active, actions, addLabel = 'Ajouter un compte') {
+  const act = (fn) => async (e) => {
+    e.currentTarget.disabled = true;
+    try { await fn(); } catch (err) { if (err.message !== 'cancel' && err.message !== 'login') alert(errorText(err)); }
+    closeSheet();
+    refresh();
   };
-  return h('div.card.pad.row', { style: { marginBottom: '8px' } },
-    img(icon, 'mini'),
-    h('div.grow', h('b', name), h('div.small.muted.ellipsis', state || 'Non connecté')),
-    state ? btn('Se déconnecter', disconnect, true) : btn('Se connecter', connect));
+  return h('div.list', { style: { marginBottom: '8px' } },
+    list.map((x) => h('div.card.pad.row',
+      h('div.grow', h('b.ellipsis', x.name || 'Compte'),
+        h('div.small.muted', x.expired ? 'Session expirée' : x.id === active ? 'Compte ouvert' : '')),
+      x.id === active && !x.expired ? null
+        : h('button.btn.small', { onclick: act(() => actions.use(x.id)) }, x.expired ? 'Se reconnecter' : 'Utiliser'),
+      h('button.btn.small.ghost', { onclick: act(() => actions.remove(x.id)) }, 'Retirer'))),
+    h('button.btn' + (list.length ? '.ghost' : ''), { onclick: act(actions.add) }, addLabel));
 }
 
 async function renderSettings() {
-  // Comptes : Riot par la session gardée dans l'app (cookies), Epic par la « deviceAuth » du trousseau.
+  // Comptes : Riot par les cookies de chaque compte (trousseau), Epic par la « deviceAuth » de chaque compte (trousseau).
+  // Session d'abord : elle enregistre le compte ouvert d'une ancienne version (un seul compte, pas encore dans la liste).
   const riot = await Riot.session().catch(() => null);
-  const epic = await epicDevice().catch(() => null);
+  const riotA = await Riot.accounts();
+  const epicA = await epicAccounts().catch(() => ({ active: null, list: [] }));
   // Changer de langue recharge la page : catalogues et noms d'objets sont relus dans la nouvelle langue.
   const choice = (key, options, reload) => h('div.seg', options.map(([value, label]) =>
     h('button' + (PREFS[key] === value ? '.on' : ''), {
@@ -33,9 +36,12 @@ async function renderSettings() {
       },
     }, label)));
   return [
-    h('h2', 'Connexions'),
-    accountRow('Riot Games', 'icons/valorant.png', riot && (riot.player || 'Connecté'), () => Riot.session(true), () => Riot.logout()),
-    accountRow('Epic Games', 'icons/fortnite.png', epic && (epic.name || 'Connecté'), () => epicConnect(), () => epicDisconnect()),
+    h('h2', img('icons/valorant.png', 'mini'), 'Riot Games'),
+    accountSwitcher(riotA.list.map((x) => ({ id: x.puuid, name: x.player, expired: x.puuid === riotA.active && !riot })), riotA.active,
+      { use: (id) => Riot.use(id), add: () => Riot.add(), remove: (id) => Riot.remove(id) }, 'Ajouter un compte Riot'),
+    h('h2', img('icons/fortnite.png', 'mini'), 'Epic Games'),
+    accountSwitcher(epicA.list.map((x) => ({ id: x.accountId, name: x.name })), epicA.active,
+      { use: epicUse, add: epicConnect, remove: epicDisconnect }, 'Ajouter un compte Epic'),
     h('p.small.muted', 'Les connexions se font sur les pages officielles : l\'app ne voit jamais tes mots de passe.'),
     h('h2', 'Langue'),
     choice('lang', [['fr', 'Français'], ['en', 'English']], true),

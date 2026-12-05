@@ -61,7 +61,55 @@ const Riot = {
         'X-Riot-ClientVersion': version.riotClientVersion,
       },
     };
+    // Cookies de ce compte gardés à chaque connexion (Riot peut les renouveler) : de quoi revenir dessus plus tard.
+    const cookies = await call('riotCookies').catch(() => null);
+    const a = await this.accounts();
+    a.list = a.list.filter((x) => x.puuid !== this.s.puuid).concat({ puuid: this.s.puuid, player: this.s.player, cookies });
+    a.active = this.s.puuid;
+    await this.save(a);
     return this.s;
+  },
+
+  // ---- Plusieurs comptes : {active: puuid, list: [{puuid, player, cookies}]} dans le trousseau ----
+  async accounts() {
+    try { return JSON.parse(await call('secretGet', { key: 'riot-accounts' })) || { active: null, list: [] }; } catch { return { active: null, list: [] }; }
+  },
+  save(a) {
+    return call('secretSet', { key: 'riot-accounts', value: JSON.stringify(a) });
+  },
+  /** Passe sur un compte gardé : remet ses cookies puis reconnexion silencieuse ; s'ils ont expiré, page de connexion Riot. */
+  async use(puuid) {
+    const a = await this.accounts();
+    const acc = a.list.find((x) => x.puuid === puuid);
+    if (!acc) return this.session();
+    this.s = null;
+    await call('riotCookies', { set: acc.cookies || null });
+    a.active = puuid;
+    await this.save(a);
+    return this.session().catch((e) => { if (e.message === 'login') return this.session(true); throw e; });
+  },
+  /** Nouveau compte : page Riot sans cookies (sinon Riot reconnecte le compte ouvert). Annulé : retour au compte d'avant. */
+  async add() {
+    const a = await this.accounts();
+    this.s = null;
+    await call('riotCookies', { set: null });
+    try {
+      return await this.session(true);
+    } catch (e) {
+      const cur = a.list.find((x) => x.puuid === a.active);
+      if (cur) await call('riotCookies', { set: cur.cookies || null });
+      throw e;
+    }
+  },
+  /** Retire un compte ; si c'était le compte ouvert, passe au suivant gardé. */
+  async remove(puuid) {
+    const a = await this.accounts();
+    a.list = a.list.filter((x) => x.puuid !== puuid);
+    if (a.active !== puuid) return this.save(a);
+    this.s = null;
+    a.active = a.list.length ? a.list[0].puuid : null;
+    await this.save(a);
+    await call('riotCookies', { set: a.list.length ? a.list[0].cookies : null });
   },
 
   async req(url, opts = {}) {
@@ -72,8 +120,7 @@ const Riot = {
     return parseOk(await this.req(url, opts));
   },
   async logout() {
-    this.s = null;
-    await call('logout', { site: 'riotgames' });
+    await this.remove((await this.accounts()).active);
   },
 };
 
@@ -113,17 +160,13 @@ async function withRiot(ctx, render) {
   }
 }
 
-function accountSheet(s) {
+async function accountSheet(s) {
+  const a = await Riot.accounts();
   openSheet(
     h('h3', s.player || 'Compte Riot'),
     h('p.muted.small', 'Région : ' + s.pd.split('.')[1].toUpperCase()),
-    h('button.btn.ghost', {
-      onclick: async () => {
-        await Riot.logout();
-        closeSheet();
-        refresh();
-      },
-    }, 'Se déconnecter'));
+    accountSwitcher(a.list.map((x) => ({ id: x.puuid, name: x.player })), s.puuid,
+      { use: (id) => Riot.use(id), add: () => Riot.add(), remove: (id) => Riot.remove(id) }));
 }
 
 // ======================= Catalogue (armes, skins, éditions) =======================

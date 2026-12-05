@@ -82,6 +82,7 @@ final class MainViewController: UIViewController, WKScriptMessageHandlerWithRepl
         case "riotAuth": auth(.riot, interactive: body["interactive"] as? Bool ?? false, replyHandler)
         case "epicLogin": auth(.epic, interactive: true, replyHandler)
         case "logout": logout(body["site"] as? String ?? "", replyHandler)
+        case "riotCookies": riotCookies(set: body.keys.contains("set"), body["set"] as? String, replyHandler)
         default: replyHandler(nil, "action inconnue : \(action)")
         }
     }
@@ -206,6 +207,37 @@ final class MainViewController: UIViewController, WKScriptMessageHandlerWithRepl
         store.fetchDataRecords(ofTypes: types) { records in
             let mine = records.filter { $0.displayName.contains(site) }
             store.removeData(ofTypes: types, for: mine) { reply(true, nil) }
+        }
+    }
+
+    /// Plusieurs comptes Riot : sans `set`, renvoie les cookies Riot actuels (JSON) ; avec `set`, remplace les cookies Riot
+    /// par ceux donnés (null = aucun). Le JS garde ceux de chaque compte dans le trousseau.
+    private func riotCookies(set: Bool, _ saved: String?, _ reply: @escaping Reply) {
+        let store = WKWebsiteDataStore.default().httpCookieStore
+        Task {
+            let mine = await store.allCookies().filter { $0.domain.hasSuffix("riotgames.com") }
+            guard set else {
+                let list = mine.map { c -> [String: Any] in
+                    var p: [String: Any] = ["name": c.name, "value": c.value, "domain": c.domain, "path": c.path,
+                                            "secure": c.isSecure, "httpOnly": c.isHTTPOnly]
+                    if let d = c.expiresDate { p["expires"] = d.timeIntervalSince1970 }
+                    return p
+                }
+                let data = (try? JSONSerialization.data(withJSONObject: list)) ?? Data("[]".utf8)
+                reply(String(decoding: data, as: UTF8.self), nil)
+                return
+            }
+            for c in mine { await store.deleteCookie(c) }
+            let list = (saved?.data(using: .utf8)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]] ?? []
+            for p in list {
+                var props: [HTTPCookiePropertyKey: Any] = [.name: p["name"] ?? "", .value: p["value"] ?? "",
+                                                           .domain: p["domain"] ?? "", .path: p["path"] ?? "/"]
+                if p["secure"] as? Bool == true { props[.secure] = "TRUE" }
+                if p["httpOnly"] as? Bool == true { props[HTTPCookiePropertyKey("HttpOnly")] = "TRUE" }
+                if let e = p["expires"] as? Double { props[.expires] = Date(timeIntervalSince1970: e) }
+                if let c = HTTPCookie(properties: props) { await store.setCookie(c) }
+            }
+            reply(true, nil)
         }
     }
 }
