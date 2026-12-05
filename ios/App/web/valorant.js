@@ -604,7 +604,7 @@ async function careerCatalog() {
   for (const s of seasons) {
     c.season[s.uuid] = { name: cap(s.displayName), start: Date.parse(s.startTime), end: Date.parse(s.endTime), parent: s.parentUuid, type: s.type || '' };
   }
-  for (const m of maps) if (m.mapUrl) c.map[m.mapUrl] = { name: m.displayName, image: m.listViewIcon || m.splash };
+  for (const m of maps) if (m.mapUrl) c.map[m.mapUrl] = { name: m.displayName, image: m.listViewIcon || m.splash, splash: m.splash || m.listViewIcon };
   for (const a of agents) {
     c.agent[a.uuid.toLowerCase()] = { name: a.displayName, icon: a.displayIconSmall || a.displayIcon, portrait: a.fullPortrait,
       background: a.background, colors: (a.backgroundGradientColors || []).map((x) => '#' + x.slice(0, 6)) };
@@ -1093,7 +1093,7 @@ async function liveContent(s) {
   return {
     next: inGame ? 30e3 : 4e3,
     nodes: [
-      h('div.hero', img(map.image), h('div.over', h('div.name', map.name || 'Carte'),
+      h('div.hero', img(map.splash || map.image), h('div.over', h('div.name', map.name || 'Carte'),
         h('div.small', `${c.queueName(queueId)} · ${inGame ? 'en partie' : 'sélection d\'agents'}${onConsole ? ' · console' : ''}`))),
       h('p.small.muted', 'Touche un joueur pour voir ses skins, son nom pour ouvrir son profil tracker.gg.'),
       h('h2', 'Ton équipe'), h('div.list', allies.map(card)),

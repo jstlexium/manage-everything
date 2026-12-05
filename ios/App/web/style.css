@@ -150,10 +150,9 @@ main, .sheet-body { zoom: var(--z, 1); }
 .zoom { display: flex; border-radius: 999px; background: var(--panel); overflow: hidden; }
 .zoom button { width: 32px; height: 30px; font-size: 18px; font-weight: 700; }
 .zoom button:disabled { opacity: .3; }
-/* Packs et bannières suivent le zoom comme les vignettes (sinon ils restent pleine largeur). */
-.packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-#main > .hero, #main > div > .hero { max-width: 360px; }
-.packs .hero { width: 100%; max-width: 360px; }
+/* Packs et bannières : pleine largeur, un par ligne. */
+.packs { display: grid; gap: 10px; }
+.packs .hero { width: 100%; }
 /* Carrière : rang par acte */
 .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
 img.act { width: 40px; height: 40px; margin: 0 auto 4px; }

@@ -294,7 +294,7 @@ function renderMatch(r) {
     h('div.small', { style: { textAlign: 'right' } }, h('b', `${p.kills}/${p.deaths}/${p.assists}`),
       r.hasRounds ? h('div.k', `TS ${dec(p.tracker, 1)} · n° ${p.trackerRank}`) : null))))];
   const out = [
-    h('div.hero', img(r.map.image), h('div.over',
+    h('div.hero', img(r.map.splash || r.map.image), h('div.over',
       h('div.name', h('span' + resCls, `${resultText} ${r.ally}-${r.enemy}`), ` · ${r.map.name || ''}`),
       h('div.small', `${r.queue} · ${fmtDate(r.start)} · ${Math.round(r.duration / 60)} min`
         + (r.hasRounds ? ` · début en ${r.startedAttack ? 'attaque' : 'défense'}` : '')))),
