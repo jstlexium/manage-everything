@@ -349,7 +349,7 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
     }
 
     /// <summary>Clic sur un skin du casier : même fiche que la boutique (niveaux, variantes, vidéos), sans prix.</summary>
-    private void LockerSkin_Tapped(object sender, TappedRoutedEventArgs e)
+    private void LockerSkin_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is ValorantOwnedSkinItem item)
             OpenValorant(item, item.Name, string.Join(" · ", new[] { item.WeaponName, item.IsEquipped ? Loc.T("Équipé") : Loc.T("Possédé") }),
@@ -683,6 +683,17 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
     {
         if (ItemOverlay.Visibility == Visibility.Visible)
             LayoutItemCard();
+    }
+
+    /// <summary>Bandeau compte Valorant : sous 820 px, le porte-monnaie passe sous le compte au lieu d'être coupé à droite.</summary>
+    private void ValorantHeader_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var narrow = e.NewSize.Width < 820;
+        Grid.SetRow(WalletBar, narrow ? 1 : 0);
+        Grid.SetColumn(WalletBar, narrow ? 1 : 4);
+        Grid.SetColumnSpan(WalletBar, narrow ? 4 : 1);
+        WalletBar.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        WalletBar.Margin = new Thickness(0, narrow ? 10 : 0, 0, 0);
     }
 
     /// <summary>Fiche aussi large que possible (880 max), vidéo en 16:9, et au moins 210 px pour le texte.</summary>

@@ -176,7 +176,8 @@ public sealed class ValorantBundleItem(ValorantBundle bundle) : ObservableObject
     public string PriceText => Bundle.Price > 0 ? GameFormat.Price(Bundle.Price) : "—";
     public string BasePriceText => GameFormat.Price(Bundle.BasePrice);
     public bool HasDiscount => Bundle.BasePrice > Bundle.Price && Bundle.Price > 0;
-    public ImageSource? Image => _image ??= GameFormat.Image(Bundle.ImageUrl, 640);
+    // Image absente (boutique gardée d'une lecture ratée) : même adresse que valorant-api donne pour chaque pack.
+    public ImageSource? Image => _image ??= GameFormat.Image(Bundle.ImageUrl ?? $"https://media.valorant-api.com/bundles/{Bundle.Id}/displayicon.png", 640);
 
     public string Countdown
     {

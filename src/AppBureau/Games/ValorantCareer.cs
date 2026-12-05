@@ -109,6 +109,8 @@ public static class ValorantCareerService
             foreach (var file in Directory.EnumerateFiles(GameHttp.CacheDir, "valorant-career-*.json"))
                 if (!names.Contains(Path.GetFileName(file)))
                     File.Delete(file);
+            // Détails des parties : seulement celles encore dans une carrière gardée.
+            ValorantMatchService.Prune(keep.SelectMany(p => Load(p)?.Matches ?? []).Select(m => m.Id).ToHashSet());
         }
         catch
         {
@@ -234,7 +236,9 @@ public static class ValorantCareerService
                 }
                 if (!response.IsSuccessStatusCode)
                     return;
-                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+                var json = await response.Content.ReadAsStringAsync(ct);
+                ValorantMatchService.Save(id, json); // détail manche par manche, sans redemander à Riot
+                using var doc = JsonDocument.Parse(json);
                 if (ParseMatch(doc.RootElement, api.Puuid, catalog) is { } match)
                     lock (fresh)
                         fresh[id] = match;
@@ -398,7 +402,9 @@ internal sealed class CareerCatalog
     private readonly Dictionary<string, (string Name, DateTimeOffset Start, DateTimeOffset End, string? Parent, string Type)> _seasons = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string Name, string? Image)> _maps = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string Name, string? Icon)> _agents = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string Name, string? Icon)> _abilities = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _queues = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string Name, string? Icon)> _weapons = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string? Wide, string? Small)> _cards = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string?> _titles = new(StringComparer.OrdinalIgnoreCase);
     private string? _latestTierSet;
@@ -416,7 +422,8 @@ internal sealed class CareerCatalog
             Try(catalog.LoadSeasonsAsync(q, ct)),
             Try(catalog.LoadMapsAsync(q, ct)),
             Try(catalog.LoadAgentsAsync(q, ct)),
-            Try(catalog.LoadQueuesAsync(q, ct)));
+            Try(catalog.LoadQueuesAsync(q, ct)),
+            Try(catalog.LoadWeaponsAsync(q, ct)));
         if (catalog._tierSets.Count > 0)
             Loaded[language] = catalog; // sinon on retentera à la prochaine lecture
         return catalog;
@@ -474,8 +481,20 @@ internal sealed class CareerCatalog
         using var doc = await GameHttp.GetJsonAsync($"https://valorant-api.com/v1/agents{q}&isPlayableCharacter=true", ct);
         foreach (var a in doc.RootElement.Arr("data"))
             if (a.Str("uuid") is { } id)
+            {
                 _agents[id] = (a.Str("displayName") ?? "", a.Str("displayIconSmall") ?? a.Str("displayIcon"));
+                foreach (var ab in a.Arr("abilities"))
+                    if (ab.Str("slot") is { } slot && ab.Str("displayName") is { Length: > 0 } name)
+                        _abilities[$"{id}/{slot}"] = (name, ab.Str("displayIcon"));
+            }
     }
+
+    /// <summary>
+    /// Capacité d'un agent d'après l'objet de dégâts de Riot (« Ability1 », « Ability2 », « GrenadeAbility », « Ultimate ») ;
+    /// nom vide si inconnue.
+    /// </summary>
+    public (string Name, string? Icon) Ability(string agentId, string item) =>
+        _abilities.TryGetValue($"{agentId}/{(item == "GrenadeAbility" ? "Grenade" : item)}", out var a) ? a : ("", null);
 
     private async Task LoadQueuesAsync(string q, CancellationToken ct)
     {
@@ -484,6 +503,18 @@ internal sealed class CareerCatalog
             if (x.Str("queueId") is { Length: > 0 } id)
                 _queues[id] = x.Str("dropdownText") ?? x.Str("displayName") ?? id;
     }
+
+    private async Task LoadWeaponsAsync(string q, CancellationToken ct)
+    {
+        using var doc = await GameHttp.GetJsonAsync($"https://valorant-api.com/v1/weapons{q}", ct);
+        foreach (var w in doc.RootElement.Arr("data"))
+            if (w.Str("uuid") is { } id)
+                _weapons[id] = (w.Str("displayName") ?? "", w.Str("killStreamIcon") ?? w.Str("displayIcon"));
+    }
+
+    /// <summary>Arme d'après son uuid (Riot l'écrit parfois en majuscules) ; nom vide si inconnue.</summary>
+    public (string Name, string? Icon) Weapon(string? id) =>
+        id is not null && _weapons.TryGetValue(id, out var w) ? w : ("", null);
 
     private static DateTimeOffset Date(string? s) =>
         DateTimeOffset.TryParse(s, null, System.Globalization.DateTimeStyles.AssumeUniversal, out var d) ? d : DateTimeOffset.MinValue;

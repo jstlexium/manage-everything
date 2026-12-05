@@ -5,6 +5,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:l="using:AppBureau.Shell"
+    xmlns:local="using:AppBureau.Controls"
     xmlns:vm="using:AppBureau.ViewModels">
 
     <UserControl.Resources>
@@ -44,9 +45,11 @@
 
         <!-- Une partie de l'historique (façon tracker) : fond teinté du résultat, bande à gauche, libellés au-dessus des valeurs. -->
         <DataTemplate x:Key="MatchTemplate" x:DataType="vm:ValorantMatchItem">
-            <Grid Height="66" CornerRadius="8" Background="{ThemeResource AppCardBrush}"
-                  BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1"
-                  AutomationProperties.Name="{x:Bind}" ToolTipService.ToolTip="{x:Bind DateTooltip}">
+            <!-- Clic : détail de la partie (manches, analyse, notes). -->
+            <!-- AppCardButtonStyle : survol = liseré d'accent + léger soulèvement ; chevron à droite = « s'ouvre ». -->
+            <Button Style="{StaticResource AppCardButtonStyle}" CornerRadius="8" Click="Match_Click" Tag="{x:Bind}"
+                    AutomationProperties.Name="{x:Bind}" ToolTipService.ToolTip="{x:Bind DateTooltip}">
+            <Grid Height="64">
                 <Border Background="{x:Bind ResultTint}" />
                 <!-- Carte en fond très léger, sur toute la ligne (pas de bord net qui coupe les chiffres). -->
                 <Image Source="{x:Bind MapImage}" Stretch="UniformToFill" VerticalAlignment="Center" Opacity="0.10" />
@@ -56,6 +59,7 @@
                         <ColumnDefinition Width="4" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -111,14 +115,18 @@
                         <TextBlock Text="ACS" Style="{StaticResource CellLabelStyle}" />
                         <TextBlock Text="{x:Bind AcsText}" Style="{StaticResource CellValueStyle}" />
                     </StackPanel>
+                    <FontIcon Grid.Column="10" Glyph="&#xE76C;" FontSize="12" Width="12" Margin="12,0,0,0" VerticalAlignment="Center"
+                              Foreground="{ThemeResource AppTextTertiaryBrush}" />
                 </Grid>
             </Grid>
+            </Button>
         </DataTemplate>
 
         <!-- Un jour de l'historique : date, nombre de parties, bilan V // D, puis les totaux alignés sur les colonnes des lignes. -->
         <DataTemplate x:Key="DayTemplate" x:DataType="vm:CareerDayGroup">
             <StackPanel Spacing="6" AutomationProperties.Name="{x:Bind}">
-                <Grid Padding="4,4,15,0">
+                <!-- Marge droite = marge des lignes (14 + bord 1) + chevron (12 + 12). -->
+                <Grid Padding="4,4,39,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -196,32 +204,38 @@
         </DataTemplate>
 
         <DataTemplate x:Key="MapTemplate" x:DataType="vm:CareerMapItem">
-            <Grid Height="44" CornerRadius="8" AutomationProperties.Name="{x:Bind}" Background="{ThemeResource AppPanelHeaderBrush}">
-                <Image Source="{x:Bind Image}" Stretch="UniformToFill" Opacity="0.35" />
-                <Grid Padding="12,0" ColumnSpacing="10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{x:Bind Name}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
-                               Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                    <TextBlock Grid.Column="1" Text="{x:Bind RecordText}" FontSize="12" VerticalAlignment="Center"
-                               Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                    <TextBlock Grid.Column="2" Text="{x:Bind WinRateText}" FontSize="13" FontWeight="SemiBold" MinWidth="44"
-                               TextAlignment="Right" VerticalAlignment="Center" Foreground="{x:Bind WinRateBrush}" />
-                </Grid>
+            <!-- Même forme que la liste des agents : vignette, nom + bilan, barre de victoires, pourcentage. -->
+            <Grid ColumnSpacing="10" Padding="0,4" AutomationProperties.Name="{x:Bind}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <!-- Marge négative : rogne le cadre que certaines images de carte ont sur les bords. -->
+                <Border Width="64" Height="36" CornerRadius="8" Background="{ThemeResource AppPanelHeaderBrush}">
+                    <Image Source="{x:Bind Image}" Stretch="UniformToFill" Margin="-6" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{x:Bind Name}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                        <TextBlock Text="{x:Bind RecordText}" FontSize="11" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                    </StackPanel>
+                    <ProgressBar Value="{x:Bind WinRate}" Maximum="100" MinHeight="3" Foreground="{x:Bind WinRateBrush}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{x:Bind WinRateText}" FontSize="13" FontWeight="SemiBold" MinWidth="44"
+                           TextAlignment="Right" VerticalAlignment="Center" Foreground="{x:Bind WinRateBrush}" />
             </Grid>
         </DataTemplate>
 
         <DataTemplate x:Key="ActTemplate" x:DataType="vm:CareerActItem">
-            <Border Style="{StaticResource StatTileStyle}" BorderBrush="{x:Bind Accent}" AutomationProperties.Name="{x:Bind}">
+            <Border Style="{StaticResource StatTileStyle}" Padding="10,8" BorderBrush="{x:Bind Accent}" AutomationProperties.Name="{x:Bind}">
                 <Grid ColumnSpacing="10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Image Source="{x:Bind Icon}" Width="40" Height="40" />
+                    <Image Source="{x:Bind Icon}" Width="36" Height="36" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                         <TextBlock Text="{x:Bind Name}" FontSize="11" TextTrimming="CharacterEllipsis"
                                    Foreground="{ThemeResource AppTextTertiaryBrush}" />
@@ -269,7 +283,7 @@
         </ScrollViewer>
 
         <!-- ===================== Carrière ===================== -->
-        <ScrollViewer Visibility="{x:Bind Career.HasCareer, Mode=OneWay}">
+        <ScrollViewer Visibility="{x:Bind Career.ShowCareer, Mode=OneWay}">
             <StackPanel Padding="18,16,18,18" Spacing="14">
                 <InfoBar IsOpen="{x:Bind Career.HasMessage, Mode=OneWay}" IsClosable="False" Severity="Warning"
                          Message="{x:Bind Career.Message, Mode=OneWay}">
@@ -353,6 +367,16 @@
                         </Border>
                     </Grid>
                 </Grid>
+
+                <!-- Rang par acte : juste sous le profil, du plus récent au plus ancien. -->
+                <StackPanel Spacing="10" Visibility="{x:Bind Career.HasActs, Mode=OneWay}">
+                    <TextBlock l:Tr.Text="RANG PAR ACTE" Style="{StaticResource CareerSectionStyle}" />
+                    <ItemsRepeater ItemsSource="{x:Bind Career.Acts}" ItemTemplate="{StaticResource ActTemplate}">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout MinItemWidth="180" MinColumnSpacing="8" MinRowSpacing="8" ItemsStretch="Fill" />
+                        </ItemsRepeater.Layout>
+                    </ItemsRepeater>
+                </StackPanel>
 
                 <!-- Filtre de mode + état de la lecture -->
                 <Grid ColumnSpacing="12" Margin="0,4,0,0">
@@ -448,11 +472,7 @@
                     <Border x:Name="MapsBox" Grid.Column="1" Style="{StaticResource StatTileStyle}" Padding="16,12" VerticalAlignment="Top">
                         <StackPanel Spacing="8">
                             <TextBlock l:Tr.Text="CARTES" Style="{StaticResource StatLabelStyle}" />
-                            <ItemsRepeater ItemsSource="{x:Bind Career.Maps}" ItemTemplate="{StaticResource MapTemplate}">
-                                <ItemsRepeater.Layout>
-                                    <StackLayout Spacing="6" />
-                                </ItemsRepeater.Layout>
-                            </ItemsRepeater>
+                            <ItemsRepeater ItemsSource="{x:Bind Career.Maps}" ItemTemplate="{StaticResource MapTemplate}" />
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -474,19 +494,13 @@
                     </StackPanel>
                 </Button>
 
-                <!-- Actes passés -->
-                <StackPanel Spacing="10" Margin="0,6,0,0" Visibility="{x:Bind Career.HasActs, Mode=OneWay}">
-                    <TextBlock l:Tr.Text="RANG PAR ACTE" Style="{StaticResource CareerSectionStyle}" />
-                    <ItemsRepeater ItemsSource="{x:Bind Career.Acts}" ItemTemplate="{StaticResource ActTemplate}">
-                        <ItemsRepeater.Layout>
-                            <UniformGridLayout MinItemWidth="220" MinColumnSpacing="10" MinRowSpacing="10" ItemsStretch="Fill" />
-                        </ItemsRepeater.Layout>
-                    </ItemsRepeater>
-                </StackPanel>
-
                 <TextBlock Style="{StaticResource AppCaptionStyle}" Margin="0,8,0,0" TextWrapping="Wrap"
                            l:Tr.Text="Lue en lecture seule à travers le Riot Client de ce PC (API non officielle du jeu) ; noms et images : valorant-api.com. Riot ne garde qu'environ 100 parties d'historique. Statistiques calculées sur les parties lues ; le deathmatch n'est compté que si tu le choisis dans le filtre." />
             </StackPanel>
         </ScrollViewer>
+
+        <!-- ===================== Détail d'une partie (clic dans l'historique) ===================== -->
+        <local:ValorantMatchView Match="{x:Bind Career.SelectedMatch, Mode=OneWay}" Closed="MatchView_Closed"
+                                 Visibility="{x:Bind Career.HasSelectedMatch, Mode=OneWay}" />
     </Grid>
 </UserControl>

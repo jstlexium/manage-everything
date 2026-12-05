@@ -71,7 +71,7 @@
 
         <!-- Vignette de skin Valorant : couleur de l'édition (Select, Deluxe, Premium…). Bouton = survol/appui visibles (clic = vidéo). -->
         <DataTemplate x:Key="SkinTileTemplate" x:DataType="vm:ValorantSkinItem">
-            <Button Click="SkinTile_Click" Tag="{x:Bind}" Padding="0" CornerRadius="10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+            <Button Style="{StaticResource AppCardButtonStyle}" Click="SkinTile_Click" Tag="{x:Bind}" Padding="0" CornerRadius="10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                     Background="{ThemeResource AppCardBrush}" BorderBrush="{x:Bind Accent}"
                     AutomationProperties.Name="{x:Bind Name}" ToolTipService.ToolTip="{x:Bind Name}">
@@ -114,7 +114,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="BundleTemplate" x:DataType="vm:ValorantBundleItem">
-            <Button Click="BundleTile_Click" Tag="{x:Bind}" Padding="0" CornerRadius="10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+            <Button Style="{StaticResource AppCardButtonStyle}" Click="BundleTile_Click" Tag="{x:Bind}" Padding="0" CornerRadius="10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                     Background="{ThemeResource AppCardBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
                     AutomationProperties.Name="{x:Bind Name}" ToolTipService.ToolTip="{x:Bind Name}">
@@ -161,7 +161,7 @@
                 <ItemsControl ItemsSource="{x:Bind Items}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ValorantLoadoutItem">
-                            <Button Click="LockerWeapon_Click" Tag="{x:Bind}" Padding="0" Margin="0,0,0,6" CornerRadius="4"
+                            <Button Style="{StaticResource AppCardButtonStyle}" Click="LockerWeapon_Click" Tag="{x:Bind}" Padding="0" Margin="0,0,0,6" CornerRadius="6"
                                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                                     Background="{ThemeResource AppCardBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
                                     ToolTipService.ToolTip="{x:Bind SkinName}" AutomationProperties.Name="{x:Bind ToString()}">
@@ -719,7 +719,12 @@
 
                     <!-- Compte (liste des comptes déjà vus) et porte-monnaie -->
                     <Grid Padding="12,10" ColumnSpacing="10" Background="{ThemeResource AppPanelHeaderBrush}"
-                          BorderBrush="{ThemeResource AppPanelBorderBrush}" BorderThickness="0,0,0,1">
+                          BorderBrush="{ThemeResource AppPanelBorderBrush}" BorderThickness="0,0,0,1"
+                          SizeChanged="ValorantHeader_SizeChanged">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
@@ -739,29 +744,64 @@
                             <TextBlock Text="{x:Bind Valorant.Activity, Mode=OneWay}" FontSize="12" TextWrapping="Wrap" MaxWidth="420"
                                        VerticalAlignment="Center" Foreground="{ThemeResource AppTextSecondaryBrush}" />
                         </StackPanel>
-                        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center"
-                                    Visibility="{x:Bind Valorant.HasWallet, Mode=OneWay}">
-                            <Border Padding="12,4,14,4" CornerRadius="16" Background="{ThemeResource AppCardBrush}" VerticalAlignment="Center"
-                                    BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1" ToolTipService.ToolTip="Valorant Points">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <Image Source="https://media.valorant-api.com/currencies/85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741/displayicon.png" Width="24" Height="24" VerticalAlignment="Center" />
+                        <!-- Porte-monnaie : une barre à trois segments (icône sur tuile en dégradé, montant, nom en couleur).
+                             Passe sous le compte quand c'est étroit (ValorantHeader_SizeChanged). -->
+                        <Border x:Name="WalletBar" Grid.Column="4" Padding="4" CornerRadius="8" VerticalAlignment="Center"
+                                Background="{ThemeResource AppCardBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1"
+                                Visibility="{x:Bind Valorant.HasWallet, Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal">
+                                <StackPanel Orientation="Horizontal" Spacing="9" Padding="4,2,12,2" ToolTipService.ToolTip="Valorant Points">
+                                    <Border Width="30" Height="30" CornerRadius="6">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop Color="#CCFF4655" Offset="0" />
+                                                <GradientStop Color="#40FF4655" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <Image Source="https://media.valorant-api.com/currencies/85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741/displayicon.png" Width="16" Height="16" />
+                                    </Border>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock l:Tr.Text="MES VP" FontSize="10" FontWeight="SemiBold" CharacterSpacing="60"
-                                                   Foreground="{ThemeResource AppTextTertiaryBrush}" />
-                                        <TextBlock Text="{x:Bind Valorant.VpText, Mode=OneWay}" FontSize="18" FontWeight="Bold"
-                                                   Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="{x:Bind Valorant.VpText, Mode=OneWay}" FontSize="15" FontWeight="Bold"
+                                                   FontFamily="{StaticResource AppDisplayFont}" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="VP" FontSize="10" FontWeight="SemiBold" CharacterSpacing="40" Foreground="#FFFF4655" />
                                     </StackPanel>
                                 </StackPanel>
-                            </Border>
-                            <StackPanel Orientation="Horizontal" Spacing="6" l:Tr.ToolTip="Points de Radianite">
-                                <Image Source="https://media.valorant-api.com/currencies/e59aa87c-4cbf-517a-5983-6e81511be9b7/displayicon.png" Width="16" Height="16" />
-                                <TextBlock Text="{x:Bind Valorant.RadianiteText, Mode=OneWay}" FontWeight="SemiBold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                <Rectangle Width="1" Margin="0,6" Fill="{ThemeResource AppDividerBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="9" Padding="12,2" l:Tr.ToolTip="Points de Radianite">
+                                    <Border Width="30" Height="30" CornerRadius="6">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop Color="#CC3DD6C8" Offset="0" />
+                                                <GradientStop Color="#403DD6C8" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <Image Source="https://media.valorant-api.com/currencies/e59aa87c-4cbf-517a-5983-6e81511be9b7/displayicon.png" Width="16" Height="16" />
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Bind Valorant.RadianiteText, Mode=OneWay}" FontSize="15" FontWeight="Bold"
+                                                   FontFamily="{StaticResource AppDisplayFont}" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="RADIANITE" FontSize="10" FontWeight="SemiBold" CharacterSpacing="40" Foreground="#FF3DD6C8" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <Rectangle Width="1" Margin="0,6" Fill="{ThemeResource AppDividerBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="9" Padding="12,2,12,2" l:Tr.ToolTip="Crédits Kingdom">
+                                    <Border Width="30" Height="30" CornerRadius="6">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop Color="#CCF5D547" Offset="0" />
+                                                <GradientStop Color="#40F5D547" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <Image Source="https://media.valorant-api.com/currencies/85ca954a-41f2-ce94-9b45-8ca3dd39a00d/displayicon.png" Width="16" Height="16" />
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Bind Valorant.KingdomText, Mode=OneWay}" FontSize="15" FontWeight="Bold"
+                                                   FontFamily="{StaticResource AppDisplayFont}" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="KINGDOM" FontSize="10" FontWeight="SemiBold" CharacterSpacing="40" Foreground="#FFF5D547" />
+                                    </StackPanel>
+                                </StackPanel>
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="6" l:Tr.ToolTip="Crédits Kingdom">
-                                <Image Source="https://media.valorant-api.com/currencies/85ca954a-41f2-ce94-9b45-8ca3dd39a00d/displayicon.png" Width="16" Height="16" />
-                                <TextBlock Text="{x:Bind Valorant.KingdomText, Mode=OneWay}" FontWeight="SemiBold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                            </StackPanel>
-                        </StackPanel>
+                        </Border>
                     </Grid>
 
                     <!-- Pas encore de boutique : il faut le Riot Client -->
@@ -985,8 +1025,9 @@
                                     </ItemsRepeater.Layout>
                                     <ItemsRepeater.ItemTemplate>
                                         <DataTemplate x:DataType="vm:ValorantOwnedSkinItem">
-                                            <Grid Height="176" CornerRadius="10" Padding="14,12" RowSpacing="8" Tapped="LockerSkin_Tapped" Tag="{x:Bind}"
-                                                  Background="{x:Bind Glow}" BorderBrush="{x:Bind Accent}" BorderThickness="1">
+                                            <Button Style="{StaticResource AppCardButtonStyle}" Click="LockerSkin_Click" Tag="{x:Bind}"
+                                                    BorderBrush="{x:Bind Accent}" AutomationProperties.Name="{x:Bind Name}">
+                                            <Grid Height="176" CornerRadius="10" Padding="14,12" RowSpacing="8" Background="{x:Bind Glow}">
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto" />
                                                     <RowDefinition Height="*" />
@@ -1000,6 +1041,10 @@
                                                     </Border>
                                                 </Grid>
                                                 <Image Grid.Row="1" Source="{x:Bind Image}" Stretch="Uniform" Margin="6,0" />
+                                                <Border Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="26" Height="26" CornerRadius="13"
+                                                        Background="#B3000000" l:Tr.ToolTip="Voir le détail (variantes, animations)">
+                                                    <FontIcon Glyph="&#xE71E;" FontSize="11" Foreground="White" />
+                                                </Border>
                                                 <StackPanel Grid.Row="2" Spacing="1">
                                                     <TextBlock Text="{x:Bind Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                                                Foreground="{ThemeResource AppTextPrimaryBrush}" ToolTipService.ToolTip="{x:Bind Name}" />
@@ -1010,6 +1055,7 @@
                                                     </TextBlock>
                                                 </StackPanel>
                                             </Grid>
+                                            </Button>
                                         </DataTemplate>
                                     </ItemsRepeater.ItemTemplate>
                                 </ItemsRepeater>

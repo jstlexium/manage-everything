@@ -377,7 +377,48 @@ public sealed class ValorantCareerViewModel : ObservableObject
             _ = LoadAsync(more: true);
     }
 
-    public void Cancel() => _cts?.Cancel();
+    public void Cancel()
+    {
+        _cts?.Cancel();
+        _selected?.Cancel();
+    }
+
+    // ---- Détail d'une partie ----
+
+    private ValorantMatchViewModel? _selected;
+
+    /// <summary>Partie ouverte depuis l'historique (null = liste affichée).</summary>
+    public ValorantMatchViewModel? SelectedMatch
+    {
+        get => _selected;
+        private set
+        {
+            if (SetProperty(ref _selected, value))
+            {
+                OnPropertyChanged(nameof(HasSelectedMatch));
+                OnPropertyChanged(nameof(ShowCareer));
+            }
+        }
+    }
+
+    public bool HasSelectedMatch => _selected is not null;
+    public bool ShowCareer => _career is not null && _selected is null;
+
+    public void OpenMatch(ValorantMatchItem row)
+    {
+        if (_career is null)
+            return;
+        _selected?.Cancel();
+        var match = new ValorantMatchViewModel(row, _career.Puuid, _career.Player);
+        SelectedMatch = match;
+        _ = match.LoadAsync();
+    }
+
+    public void CloseMatch()
+    {
+        _selected?.Cancel();
+        SelectedMatch = null;
+    }
 
     private async Task LoadAsync(bool more)
     {
@@ -451,6 +492,9 @@ public sealed class ValorantCareerViewModel : ObservableObject
 
     private void Show(ValorantCareer? career)
     {
+        // Autre compte : la partie ouverte n'est plus la sienne. Simple actualisation : on la garde ouverte.
+        if (career?.Puuid != _career?.Puuid)
+            CloseMatch();
         _career = career;
         _cardImage = GameFormat.Image(career?.CardWide, 900);
         _tierIcon = GameFormat.Image(career?.TierIcon, 128);
@@ -473,7 +517,7 @@ public sealed class ValorantCareerViewModel : ObservableObject
 
         foreach (var name in new[]
                  {
-                     nameof(HasCareer), nameof(HasNoCareer), nameof(HasActs), nameof(Player), nameof(LevelText), nameof(TitleText),
+                     nameof(HasCareer), nameof(HasNoCareer), nameof(ShowCareer), nameof(HasActs), nameof(Player), nameof(LevelText), nameof(TitleText),
                      nameof(HasTitle), nameof(CardImage), nameof(TierIcon), nameof(PeakIcon), nameof(TierName), nameof(TierBrush),
                      nameof(ActText), nameof(IsRanked), nameof(RrText), nameof(RrValue), nameof(ShowRrBar), nameof(RankDetail),
                      nameof(HasPeak), nameof(PeakName), nameof(PeakBrush), nameof(PeakAct), nameof(UpdatedText), nameof(CanLoadMore),

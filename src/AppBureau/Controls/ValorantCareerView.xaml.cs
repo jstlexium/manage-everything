@@ -68,6 +68,15 @@ public sealed partial class ValorantCareerView : UserControl
         SplitGrid.RowSpacing = wide ? 0 : 12;
     }
 
+    private void Match_Click(object sender, RoutedEventArgs e)
+    {
+        // ItemsRepeater ne remplit pas DataContext avec x:Bind : la partie est passée par Tag.
+        if (((FrameworkElement)sender).Tag is ValorantMatchItem row)
+            Career.OpenMatch(row);
+    }
+
+    private void MatchView_Closed(object? sender, EventArgs e) => Career.CloseMatch();
+
     private async void OpenRiotClient_Click(object sender, RoutedEventArgs e)
     {
         if (ValorantStoreService.RiotClientPath() is not { } path)

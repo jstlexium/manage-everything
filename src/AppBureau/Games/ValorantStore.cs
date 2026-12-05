@@ -263,6 +263,9 @@ public static class ValorantStoreService
             {
                 var id = b.Str("DataAssetID") ?? "";
                 var info = await ValorantCatalog.BundleAsync(id, language, ct);
+                // Toujours introuvable : reprendre le nom et l'image lus pour ce pack sur un autre compte.
+                if (info.Image is null && LoadAccounts().SelectMany(s => s.Bundles ?? []).FirstOrDefault(x => x.Id == id && x.ImageUrl is not null) is { } known)
+                    info = (known.Name, known.ImageUrl);
                 var seconds = b.Int("DurationRemainingInSeconds");
                 if (seconds <= 0)
                     seconds = featured.Int("BundleRemainingDurationInSeconds");
@@ -486,15 +489,20 @@ internal sealed class ValorantCatalog
 
     public static async Task<(string Name, string? Image)> BundleAsync(string id, string language, CancellationToken ct)
     {
-        try
+        // Deux essais : un échec passager de valorant-api donnait « Pack » sans image, gardé ensuite dans le cache.
+        for (var attempt = 0; attempt < 2; attempt++)
         {
-            using var doc = await GameHttp.GetJsonAsync($"https://valorant-api.com/v1/bundles/{id}?language={language}", ct);
-            var data = doc.RootElement.Obj("data");
-            return (data.Str("displayName") ?? Loc.T("Pack"), data.Str("displayIcon") ?? data.Str("displayIcon2"));
+            try
+            {
+                using var doc = await GameHttp.GetJsonAsync($"https://valorant-api.com/v1/bundles/{id}?language={language}", ct);
+                var data = doc.RootElement.Obj("data");
+                return (data.Str("displayName") ?? Loc.T("Pack"), data.Str("displayIcon") ?? data.Str("displayIcon2"));
+            }
+            catch (Exception ex) when (ex is HttpRequestException or JsonException
+                                       || ex is TaskCanceledException && !ct.IsCancellationRequested)
+            {
+            }
         }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException)
-        {
-            return (Loc.T("Pack"), null);
-        }
+        return (Loc.T("Pack"), null);
     }
 }
