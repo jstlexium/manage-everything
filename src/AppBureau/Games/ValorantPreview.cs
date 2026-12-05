@@ -20,6 +20,7 @@ public static class ValorantPreviewService
     private const string CardType = "3f296c07-64c3-494c-923b-fe692a4fa1bd";
     private const string SprayType = "d5f120f8-ff8c-4aac-92ea-f2b5acbe9475";
     private const string TitleType = "de7caa6b-adf7-4588-bbd1-143831e786c6";
+    private const string StandardTheme = "5a629df4-4765-0214-bd40-fbb96542941f"; // thème « Standard » (skins par défaut)
 
     /// <summary>Skin auquel appartient ce niveau (l'identifiant que donne la boutique).</summary>
     public static async Task<ValorantSkinPreview?> SkinAsync(string levelId, string language, CancellationToken ct)
@@ -35,10 +36,12 @@ public static class ValorantPreviewService
                 continue;
 
             var name = skin.Str("displayName") ?? "";
-            var levels = skin.Arr("levels").Select((l, i) => new ValorantVariant(
-                Level(l.Str("levelItem"), i), l.Str("displayIcon"), l.Str("streamedVideo"), null, false)).ToList();
             var chromas = skin.Arr("chromas").Select(c => new ValorantVariant(
                 Chroma(c.Str("displayName"), name), c.Str("fullRender") ?? c.Str("displayIcon"), c.Str("streamedVideo"), c.Str("swatch"), true)).ToList();
+            // Skins Standard : l'icône du niveau est un « X » générique chez valorant-api → rendu de la variante.
+            var standard = string.Equals(skin.Str("themeUuid"), StandardTheme, StringComparison.OrdinalIgnoreCase);
+            var levels = skin.Arr("levels").Select((l, i) => new ValorantVariant(
+                Level(l.Str("levelItem"), i), standard ? chromas.FirstOrDefault()?.Image : l.Str("displayIcon"), l.Str("streamedVideo"), null, false)).ToList();
             var image = chromas.FirstOrDefault()?.Image ?? skin.Str("displayIcon") ?? levels.FirstOrDefault()?.Image;
             return new ValorantSkinPreview(name, image, levels, chromas.Count > 1 ? chromas : []);
         }

@@ -187,13 +187,36 @@ public sealed class CareerActItem(ValorantActRank act)
 /// <summary>Maîtrise d'un agent (top 3).</summary>
 public sealed class CareerMasteryItem(ValorantMastery mastery)
 {
-    private ImageSource? _icon;
+    private static readonly Brush PipOff = new SolidColorBrush(Color.FromArgb(0x60, 0x80, 0x80, 0x90)); // visible en thème clair et sombre
+    private static readonly Brush PipOn = new SolidColorBrush(Color.FromArgb(255, 0xFF, 0xFF, 0xFF));
+    private static readonly Brush RowOn = new SolidColorBrush(Color.FromArgb(255, 0xFF, 0x46, 0x55));
+    private ImageSource? _icon, _portrait, _background;
 
     public string Name => mastery.AgentName;
+    public string NameUpper => mastery.AgentName.ToUpper(Loc.Culture);
     public override string ToString() => $"{Name} {LevelText}";
     public ImageSource? Icon => _icon ??= GameFormat.Image(mastery.AgentIcon, 64);
+    public ImageSource? Portrait => _portrait ??= GameFormat.Image(mastery.Portrait, 480);
+    public ImageSource? Background => _background ??= GameFormat.Image(mastery.Background, 480);
     public string LevelText => Loc.F("Maîtrise {0}", mastery.Level);
-    public string PointsText => mastery.Points > 0 ? Loc.F("{0} pts", mastery.Points.ToString("N0", Loc.Culture)) : "";
+    public string LevelNumber => mastery.Level.ToString(Loc.Culture);
+    public string LevelBadge => mastery.Level.ToString("00", Loc.Culture);
+    public string PointsText => mastery.Points > 0 ? Loc.F("{0} MP", mastery.Points.ToString("N0", Loc.Culture)) : "";
+
+    /// <summary>Dégradé de l'agent (valorant-api), comme la carte de l'écran Maîtrise du jeu.</summary>
+    public Brush CardBrush => new LinearGradientBrush
+    {
+        StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 1),
+        GradientStops =
+        {
+            new GradientStop { Color = GameFormat.Hex(mastery.Color1) ?? Color.FromArgb(255, 0x7C, 0x5C, 0xFF), Offset = 0 },
+            new GradientStop { Color = GameFormat.Hex(mastery.Color2) ?? Color.FromArgb(255, 0x2A, 0x1D, 0x4F), Offset = 1 },
+        },
+    };
+
+    // 10 segments : un par niveau (le seuil de MP du niveau suivant n'est pas donné par Riot).
+    public IReadOnlyList<Brush> Pips => Enumerable.Range(0, 10).Select(i => i < mastery.Level ? PipOn : PipOff).ToList();
+    public IReadOnlyList<Brush> RowPips => Enumerable.Range(0, 10).Select(i => i < mastery.Level ? RowOn : PipOff).ToList();
 }
 
 /// <summary>Un mode de jeu du filtre (« Tous les modes », « Compétition »…).</summary>
@@ -280,6 +303,8 @@ public sealed class ValorantCareerViewModel : ObservableObject
     public bool HasNoMatches => Days.Count == 0;
     public bool HasActs => Acts.Count > 0;
     public bool HasMasteries => Masteries.Count > 0;
+    public CareerMasteryItem? TopMastery => Masteries.FirstOrDefault();
+    public List<CareerMasteryItem> OtherMasteries => Masteries.Skip(1).ToList();
 
     public bool IsLoading
     {
@@ -561,7 +586,7 @@ public sealed class ValorantCareerViewModel : ObservableObject
 
         foreach (var name in new[]
                  {
-                     nameof(HasCareer), nameof(HasNoCareer), nameof(ShowCareer), nameof(HasActs), nameof(HasMasteries), nameof(Player), nameof(LevelText), nameof(TitleText),
+                     nameof(HasCareer), nameof(HasNoCareer), nameof(ShowCareer), nameof(HasActs), nameof(HasMasteries), nameof(TopMastery), nameof(OtherMasteries), nameof(Player), nameof(LevelText), nameof(TitleText),
                      nameof(HasTitle), nameof(CardImage), nameof(TierIcon), nameof(PeakIcon), nameof(TierName), nameof(TierBrush),
                      nameof(ActText), nameof(IsRanked), nameof(RrText), nameof(RrValue), nameof(ShowRrBar), nameof(RankDetail),
                      nameof(HasPeak), nameof(PeakName), nameof(PeakBrush), nameof(PeakAct), nameof(UpdatedText), nameof(CanLoadMore),

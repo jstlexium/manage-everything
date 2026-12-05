@@ -224,10 +224,35 @@ img.vic.killer { outline: 1.5px solid var(--bad); }
 .tile .pic { overflow: hidden; }
 .tile .pic img { max-height: 80%; }
 
-/* Maîtrise des agents */
-.mastery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.mastery .stat { display: flex; align-items: center; gap: 10px; }
-.mastery img { width: 40px; height: 40px; border-radius: 8px; background: var(--panel2); object-fit: cover; flex: none; }
+/* Fortnite : scène de la fiche d'offre, bouton ▶ par-dessus l'image */
+.card.stage { position: relative; }
+.stage .play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 64px; height: 64px;
+  border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 26px; padding-left: 5px; }
+
+/* Maîtrise des agents (façon écran Riot) : grande carte du 1er agent, puis lignes */
+.mtop { position: relative; overflow: hidden; border-radius: 16px; min-height: 190px; margin-bottom: 8px; color: #fff; }
+.mtop .bg { position: absolute; right: -10%; top: 0; height: 100%; opacity: .25; }
+.mtop .portrait { position: absolute; right: -30%; top: -22%; height: 175%; pointer-events: none; }
+.mtext { position: relative; padding: 14px 16px 50px; text-shadow: 0 1px 6px rgba(0,0,0,.4); }
+.mlvl { display: inline-block; padding: 3px 10px; border-radius: 999px; background: rgba(0,0,0,.3); font-weight: 700; font-size: 13px; }
+.mname { font-size: 34px; font-weight: 900; line-height: 1.05; margin-top: 8px; }
+.msub { font-weight: 750; margin: 2px 0 4px; }
+.mfoot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px;
+  padding: 10px 0 10px 16px; background: rgba(0,0,0,.35); }
+.mfoot .pips { flex: 1; }
+.mfoot .pips span { background: rgba(255,255,255,.25); }
+.mfoot .pips span.on { background: #fff; }
+.mbadge { background: #fff; color: #111; font-weight: 900; font-size: 18px; padding: 2px 12px 2px 16px;
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%); }
+.pips { display: flex; gap: 4px; margin: 6px 0 4px; }
+.pips span { flex: 1; height: 5px; border-radius: 3px; background: var(--panel2); }
+.pips span.on { background: var(--accent); }
+.mrow { display: flex; gap: 12px; align-items: center; padding: 10px 12px; }
+.mrow + .mrow { border-top: 1px solid var(--line); }
+.mico { position: relative; flex: none; }
+.mico img { width: 52px; height: 52px; border-radius: 10px; background: var(--panel2); object-fit: cover; display: block; }
+.mico span { position: absolute; right: -2px; bottom: -2px; background: var(--accent); color: #fff; font-size: 11px;
+  font-weight: 800; padding: 1px 5px; border-radius: 6px; }
 
 /* Boutique : objets d'un pack déjà possédés */
 .tile.owned { opacity: .45; }

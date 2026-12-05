@@ -91,12 +91,33 @@ class MainActivity : Activity() {
                     try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(m.optString("url")))) } catch (_: Exception) { }
                     reply(true, null)
                 }
+                "video" -> main.post {
+                    showVideo(m.optString("html"))
+                    reply(true, null)
+                }
                 "riotAuth" -> main.post { Auth(riot = true, silent = !m.optBoolean("interactive"), reply).start() }
                 "epicLogin" -> main.post { Auth(riot = false, silent = false, reply).start() }
                 // shortcut: efface les cookies de tous les sites (Riot ET Epic), Android ne sait pas les trier par site ; à affiner si gênant.
                 "logout" -> main.post { CookieManager.getInstance().removeAllCookies { reply(true, null) } }
                 else -> reply(null, "action inconnue : $action")
             }
+        }
+    }
+
+    /** Lecteur vidéo (YouTube) dans l'app, en fenêtre 16:9 ; retour ou toucher à côté = fermer.
+     *  YouTube refuse un lecteur intégré sans page d'origine https (erreur 153) : page du JS chargée sous une adresse https locale. */
+    private fun showVideo(html: String) {
+        val player = WebView(this)
+        player.setBackgroundColor(Color.BLACK)
+        player.settings.javaScriptEnabled = true
+        player.settings.mediaPlaybackRequiresUserGesture = false
+        player.loadDataWithBaseURL("https://app.manage-everything.local/", html, "text/html", "utf-8", null)
+        val width = resources.displayMetrics.widthPixels
+        Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar).apply {
+            setContentView(player, android.view.ViewGroup.LayoutParams(width, width * 9 / 16))
+            window?.setLayout(width, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+            setOnDismissListener { player.destroy() } // coupe le son
+            show()
         }
     }
 

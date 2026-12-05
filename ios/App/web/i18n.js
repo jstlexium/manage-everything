@@ -37,6 +37,8 @@ const EN = {
   'Dernières parties': 'Recent matches', 'Non classé': 'Unrated', 'Compétition': 'Competitive', 'Personnalisée': 'Custom',
   'Deathmatch par équipe': 'Team Deathmatch', 'Escalade': 'Escalation', 'Réplication': 'Replication', 'Acte inconnu': 'Unknown act',
   'Maîtrise des agents': 'Agent mastery', 'PC': 'PC', 'Console': 'Console',
+  'Statistiques (classé, acte)': 'Stats (ranked, act)', 'Dégâts / manche': 'Damage / round', 'Victoires %': 'Win %', 'V / D': 'W / L',
+  'Présentation': 'Showcase',
   'Aucune partie sur console pour ce compte.': 'No console matches on this account.',
   'Riot limite le nombre de demandes : le reste de l\'historique sera lu au prochain ↻.': 'Riot is rate limiting: the rest of the history loads on the next ↻.',
   // Partie en cours
@@ -94,6 +96,7 @@ const RULES = [
   [/^(.*) · (en partie|sélection d'agents) · console$/, (m, q, st) => `${tr(q)} · ${st === 'en partie' ? 'in match' : 'agent select'} · console`],
   [/^(\d+) j (\d+) h (\d+) min$/, '$1 d $2 h $3 min'],
   [/^Niveau (\d+)( · )?(.*)$/, (m, n, sep, rest) => `Level ${n}${sep ? ' · ' + tr(rest) : ''}`],
+  [/^Sur (\d+) parties classées de l'acte lues par l'app\.$/, 'From $1 ranked matches of the act read by the app.'],
   [/^Rang (\d+)$/, 'Rank $1'], [/^niv\. (\d+)$/, 'lvl $1'], [/^Maîtrise (\d+)$/, 'Mastery $1'],
   [/^(\d+) skins possédés$/, '$1 skins owned'], [/^(\d+) possédés?$/, '$1 owned'], [/^(\d+)\/(\d+) variantes$/, '$1/$2 variants'],
   [/^(\d+) V · (\d+) parties$/, '$1 W · $2 matches'], [/^(\d+) kills?$/, (m, n) => `${n} kill${n > 1 ? 's' : ''}`],

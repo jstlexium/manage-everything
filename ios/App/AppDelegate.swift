@@ -76,6 +76,9 @@ final class MainViewController: UIViewController, WKScriptMessageHandlerWithRepl
         case "open":
             if let s = body["url"] as? String, let url = URL(string: s) { UIApplication.shared.open(url) }
             replyHandler(true, nil)
+        case "video":
+            showVideo(body["html"] as? String ?? "")
+            replyHandler(true, nil)
         case "riotAuth": auth(.riot, interactive: body["interactive"] as? Bool ?? false, replyHandler)
         case "epicLogin": auth(.epic, interactive: true, replyHandler)
         case "logout": logout(body["site"] as? String ?? "", replyHandler)
@@ -174,6 +177,27 @@ final class MainViewController: UIViewController, WKScriptMessageHandlerWithRepl
                                                  userInfo: nil, repeats: false)
         }
         session.start()
+    }
+
+    /// Lecteur vidéo (YouTube) dans l'app. YouTube refuse un lecteur intégré sans page d'origine https (erreur 153) :
+    /// la page vient du JS (core.js, openYouTube) et est chargée sous une adresse https locale.
+    private func showVideo(_ html: String) {
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        let player = WKWebView(frame: .zero, configuration: config)
+        player.isOpaque = false
+        player.backgroundColor = .black
+        player.scrollView.isScrollEnabled = false
+        player.loadHTMLString(html, baseURL: URL(string: "https://app.manage-everything.local/"))
+        let page = UIViewController()
+        page.view = player
+        page.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak page] _ in
+            page?.dismiss(animated: true)
+        })
+        let nav = UINavigationController(rootViewController: page)
+        nav.overrideUserInterfaceStyle = .dark
+        present(nav, animated: true)
     }
 
     private func logout(_ site: String, _ reply: @escaping Reply) {

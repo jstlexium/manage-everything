@@ -402,7 +402,7 @@ internal static class GameStrings
         ["RANG PAR ACTE"] = "RANK BY ACT",
         ["MAÎTRISE DES AGENTS"] = "AGENT MASTERY",
         ["Maîtrise {0}"] = "Mastery {0}",
-        ["{0} pts"] = "{0} pts",
+        ["{0} pts"] = "{0} pts", ["{0} MP"] = "{0} MP",
         ["Plateforme : historique et rangs séparés chez Riot"] = "Platform: Riot keeps separate history and ranks",
         ["Lue en lecture seule à travers le Riot Client de ce PC (API non officielle du jeu) ; noms et images : valorant-api.com. Riot ne garde qu'environ 100 parties d'historique. Statistiques calculées sur les parties lues ; le deathmatch n'est compté que si tu le choisis dans le filtre."] =
             "Read-only, through this PC's Riot Client (the game's unofficial API); names and pictures: valorant-api.com. Riot only keeps about 100 matches of history. Stats are computed from the matches read; deathmatch only counts when you pick it in the filter.",

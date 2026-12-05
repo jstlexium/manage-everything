@@ -149,11 +149,13 @@ async function vCatalog() {
     cat.weapons.push(weapon);
     cat.weapon[w.uuid] = weapon;
     for (const s of w.skins || []) {
-      const levels = s.levels || [], chromas = s.chromas || [];
+      // Skin standard : valorant-api donne une image « X » générique (skin et niveau) → icône de l'arme.
+      const standard = s.uuid === w.defaultSkinUuid;
+      const levels = (s.levels || []).map((l) => (standard ? { ...l, displayIcon: null } : l)), chromas = s.chromas || [];
       const skin = {
         id: s.uuid, name: s.displayName, weaponId: w.uuid, tierId: s.contentTierUuid, levels, chromas,
         random: /Random/i.test(s.assetPath || ''), // « Skin favori aléatoire » : pas un vrai skin
-        image: s.displayIcon || (levels.find((l) => l.displayIcon) || {}).displayIcon || (chromas.find((c) => c.fullRender) || {}).fullRender,
+        image: (standard && w.displayIcon) || s.displayIcon || (levels.find((l) => l.displayIcon) || {}).displayIcon || (chromas.find((c) => c.fullRender) || {}).fullRender,
       };
       cat.skin[s.uuid] = skin;
       for (const l of levels) cat.level[l.uuid.toLowerCase()] = skin;
@@ -604,7 +606,8 @@ async function careerCatalog() {
   }
   for (const m of maps) if (m.mapUrl) c.map[m.mapUrl] = { name: m.displayName, image: m.listViewIcon || m.splash };
   for (const a of agents) {
-    c.agent[a.uuid.toLowerCase()] = { name: a.displayName, icon: a.displayIconSmall || a.displayIcon };
+    c.agent[a.uuid.toLowerCase()] = { name: a.displayName, icon: a.displayIconSmall || a.displayIcon, portrait: a.fullPortrait,
+      background: a.background, colors: (a.backgroundGradientColors || []).map((x) => '#' + x.slice(0, 6)) };
     for (const ab of a.abilities || []) if (ab.slot && ab.displayName) c.ability[`${a.uuid.toLowerCase()}/${ab.slot}`] = { name: ab.displayName, icon: ab.displayIcon };
   }
   for (const x of queues) if (x.queueId) c.queue[x.queueId] = cap(x.dropdownText || x.displayName);
@@ -766,15 +769,48 @@ async function renderCareer(ctx) {
           h('div.stat', h('div.k', 'Victoires (acte)'), h('div.v', rank.info.NumberOfWinsWithPlacements || rank.info.NumberOfWins || 0)),
           h('div.stat', h('div.k', 'Parties (acte)'), h('div.v', rank.info.NumberOfGames || 0)))),
     ];
+    // Stats façon tracker, calculées sur les parties classées de l'acte gardées en cache (100 max).
+    const actStart = (c.season[c.currentAct] || {}).start || 0;
+    const comp = saved.matches.filter((m) => /competitive/.test(m.queue) && m.start >= actStart);
+    if (comp.length) {
+      const sum = (k) => comp.reduce((t, m) => t + (m[k] || 0), 0);
+      const avg = (k) => Math.round(sum(k) / comp.length);
+      const kills = sum('kills'), deaths = sum('deaths');
+      const wins = comp.filter((m) => m.result > 0).length, losses = comp.filter((m) => m.result < 0).length;
+      const stat = (k, v) => h('div.stat', h('div.k', k), h('div.v', v));
+      out.push(h('h2', 'Statistiques (classé, acte)'), h('div.grid',
+        stat('K/D', (kills / Math.max(1, deaths)).toFixed(2)),
+        stat('Headshot %', avg('hs') + ' %'),
+        stat('Dégâts / manche', avg('adr')),
+        stat('ACS', avg('acs')),
+        stat('Victoires %', Math.round(100 * wins / comp.length) + ' %'),
+        stat('V / D', `${wins} / ${losses}`),
+        stat('KDA', `${(kills / comp.length).toFixed(1)} / ${(deaths / comp.length).toFixed(1)} / ${(sum('assists') / comp.length).toFixed(1)}`),
+        stat('Kills', kills)),
+      h('p.small.muted', `Sur ${comp.length} parties classées de l'acte lues par l'app.`));
+    }
     // Rang de chaque acte joué, du plus récent au plus ancien.
-    // Maîtrise des agents, top 3 (bloomline : BonsaiID = id de l'agent, Flourish.LongLevel = niveau de maîtrise).
+    // Maîtrise des agents, façon écran Riot : grande carte pour le 1er, lignes pour les suivants
+    // (bloomline : BonsaiID = id de l'agent, Flourish.LongLevel = niveau, Flourish.Points = MP).
+    // shortcut: le seuil de MP du niveau suivant n'est pas connu → pas de « X / Y MP » ; à ajouter si Riot le donne.
     const masteries = ((mastery && mastery.Bonsais) || [])
       .map((b) => ({ agent: c.agent[(b.BonsaiID || '').toLowerCase()], level: (b.Flourish || {}).LongLevel || 0, points: (b.Flourish || {}).Points || 0 }))
-      .filter((m) => m.agent && m.level > 0).sort((a, b) => b.level - a.level || b.points - a.points).slice(0, 3);
+      .filter((m) => m.agent && m.level > 0).sort((a, b) => b.level - a.level || b.points - a.points).slice(0, 5);
     if (masteries.length) {
-      out.push(h('h2', 'Maîtrise des agents'), h('div.mastery', masteries.map((m) => h('div.stat',
-        img(m.agent.icon), h('div.grow', h('b.ellipsis', { style: { display: 'block' } }, m.agent.name),
-          h('div.k', `Maîtrise ${m.level}`), m.points ? h('div.k', `${fmt(m.points)} pts`) : null)))));
+      const [top, ...rest] = masteries;
+      const [c1 = '#7c5cff', c2 = '#2a1d4f'] = top.agent.colors || [];
+      const pips = (n) => h('div.pips', Array.from({ length: 10 }, (_, i) => h('span' + (i < n ? '.on' : ''))));
+      out.push(h('h2', 'Maîtrise des agents'),
+        h('div.mtop', { style: { background: `linear-gradient(135deg, ${c1}, ${c2})` } },
+          top.agent.background ? h('img.bg', { src: top.agent.background, alt: '' }) : null,
+          top.agent.portrait ? h('img.portrait', { src: top.agent.portrait, alt: '' }) : null,
+          h('div.mtext', h('span.mlvl', String(top.level)), h('div.mname', top.agent.name.toUpperCase()),
+            h('div.msub', `Maîtrise ${top.level}`), top.points ? h('div.small', `${fmt(top.points)} MP`) : null),
+          h('div.mfoot', pips(top.level), h('span.mbadge', String(top.level)))),
+        rest.length ? h('div.card', rest.map((m) => h('div.mrow',
+          h('div.mico', img(m.agent.icon), h('span', String(m.level).padStart(2, '0'))),
+          h('div.grow', h('div.row', h('b.grow', m.agent.name), h('span.muted', `Maîtrise ${m.level}`)),
+            pips(m.level), m.points ? h('div.k', `${fmt(m.points)} MP`) : null)))) : null);
     }
     const seasons = compSeasons(mmr);
     const acts = Object.entries(seasons).map(([k, v]) => ({ id: v.SeasonID || k, ...v }))

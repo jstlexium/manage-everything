@@ -253,13 +253,29 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Border Width="40" Height="40" CornerRadius="8" Background="{ThemeResource AppPanelHeaderBrush}">
-                        <Image Source="{x:Bind Icon}" Stretch="UniformToFill" />
-                    </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                        <TextBlock Text="{x:Bind Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                   Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                        <TextBlock Text="{x:Bind LevelText}" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                    <Grid>
+                        <Border Width="52" Height="52" CornerRadius="8" Background="{ThemeResource AppPanelHeaderBrush}">
+                            <Image Source="{x:Bind Icon}" Stretch="UniformToFill" />
+                        </Border>
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-4" Padding="5,0,5,1" CornerRadius="5"
+                                Background="#FFFF4655">
+                            <TextBlock Text="{x:Bind LevelBadge}" FontSize="11" FontWeight="Bold" Foreground="White" />
+                        </Border>
+                    </Grid>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <Grid>
+                            <TextBlock Text="{x:Bind Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                       Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                            <TextBlock Text="{x:Bind LevelText}" FontSize="13" HorizontalAlignment="Right" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                        </Grid>
+                        <ItemsRepeater ItemsSource="{x:Bind RowPips}">
+                            <ItemsRepeater.Layout>
+                                <UniformGridLayout MaximumRowsOrColumns="10" MinItemWidth="10" MinItemHeight="5" MinColumnSpacing="5" ItemsStretch="Fill" />
+                            </ItemsRepeater.Layout>
+                            <DataTemplate x:DataType="Brush">
+                                <Border Height="5" CornerRadius="3" Background="{x:Bind}" />
+                            </DataTemplate>
+                        </ItemsRepeater>
                         <TextBlock Text="{x:Bind PointsText}" FontSize="11" Foreground="{ThemeResource AppTextTertiaryBrush}" />
                     </StackPanel>
                 </Grid>
@@ -403,12 +419,43 @@
                     </ItemsRepeater>
                 </StackPanel>
 
-                <!-- Maîtrise des agents : top 3. -->
+                <!-- Maîtrise des agents, façon écran du jeu : grande carte du 1er, lignes pour les suivants (top 5). -->
                 <StackPanel Spacing="10" Visibility="{x:Bind Career.HasMasteries, Mode=OneWay}">
                     <TextBlock l:Tr.Text="MAÎTRISE DES AGENTS" Style="{StaticResource CareerSectionStyle}" />
-                    <ItemsRepeater ItemsSource="{x:Bind Career.Masteries}" ItemTemplate="{StaticResource MasteryTemplate}">
+                    <Grid Height="200" CornerRadius="12" Background="{x:Bind Career.TopMastery.CardBrush, Mode=OneWay}">
+                        <Image Source="{x:Bind Career.TopMastery.Background, Mode=OneWay}" Opacity="0.25" Stretch="Uniform"
+                               HorizontalAlignment="Right" />
+                        <Image Source="{x:Bind Career.TopMastery.Portrait, Mode=OneWay}" Stretch="UniformToFill" Width="360"
+                               HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-30,-60,0" />
+                        <StackPanel Padding="20,16" Spacing="2">
+                            <Border Padding="10,3" CornerRadius="12" Background="#4D000000" HorizontalAlignment="Left">
+                                <TextBlock Text="{x:Bind Career.TopMastery.LevelNumber, Mode=OneWay}" FontWeight="Bold" Foreground="White" />
+                            </Border>
+                            <TextBlock Text="{x:Bind Career.TopMastery.NameUpper, Mode=OneWay}" FontSize="40" FontWeight="Black" Foreground="White" Margin="0,6,0,0" />
+                            <TextBlock Text="{x:Bind Career.TopMastery.LevelText, Mode=OneWay}" FontSize="16" FontWeight="Bold" Foreground="White" />
+                            <TextBlock Text="{x:Bind Career.TopMastery.PointsText, Mode=OneWay}" FontSize="12" Foreground="#E6FFFFFF" />
+                        </StackPanel>
+                        <Grid VerticalAlignment="Bottom" Background="#59000000" Padding="20,10,0,10" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ItemsRepeater ItemsSource="{x:Bind Career.TopMastery.Pips, Mode=OneWay}" VerticalAlignment="Center">
+                                <ItemsRepeater.Layout>
+                                    <UniformGridLayout MaximumRowsOrColumns="10" MinItemWidth="10" MinItemHeight="6" MinColumnSpacing="5" ItemsStretch="Fill" />
+                                </ItemsRepeater.Layout>
+                                <DataTemplate x:DataType="Brush">
+                                    <Border Height="6" CornerRadius="3" Background="{x:Bind}" />
+                                </DataTemplate>
+                            </ItemsRepeater>
+                            <Border Grid.Column="1" Background="White" Padding="14,0,14,2">
+                                <TextBlock Text="{x:Bind Career.TopMastery.LevelNumber, Mode=OneWay}" FontSize="20" FontWeight="Black" Foreground="#FF111111" />
+                            </Border>
+                        </Grid>
+                    </Grid>
+                    <ItemsRepeater ItemsSource="{x:Bind Career.OtherMasteries, Mode=OneWay}" ItemTemplate="{StaticResource MasteryTemplate}">
                         <ItemsRepeater.Layout>
-                            <UniformGridLayout MinItemWidth="180" MinColumnSpacing="8" MinRowSpacing="8" ItemsStretch="Fill" MaximumRowsOrColumns="3" />
+                            <StackLayout Spacing="8" />
                         </ItemsRepeater.Layout>
                     </ItemsRepeater>
                 </StackPanel>

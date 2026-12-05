@@ -208,7 +208,17 @@ async function youtubeFirst(query, preferChannel, match) {
     || videos[0];
   return (ytCache[key] = found ? found.id : null);
 }
-const openYouTube = (id) => call('open', { url: 'https://www.youtube.com/watch?v=' + id });
+// Vidéo lue dans l'app. YouTube refuse un lecteur intégré sans page d'origine https (erreur 153) : l'app native
+// charge cette page dans une vue à part sous https://app.manage-everything.local/ (comme l'app PC).
+// Ancienne app sans l'action « video » : ouverture dans YouTube.
+function openYouTube(id) {
+  const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&playsinline=1&rel=0&loop=1&playlist=${encodeURIComponent(id)}`;
+  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<style>html,body{margin:0;height:100%;background:#000;display:flex;align-items:center}iframe{border:0;width:100%;aspect-ratio:16/9}</style>'
+    + `</head><body><iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen `
+    + 'referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>';
+  return call('video', { html }).catch(() => call('open', { url: 'https://www.youtube.com/watch?v=' + id }));
+}
 
 /** Bouton « Présentation YouTube » : cherche au clic puis ouvre l'app YouTube.
  * `query` : texte, ou fonction async → [texte, mots exigés dans le titre]. Sans vidéo sûre : page de recherche YouTube. */

@@ -74,20 +74,29 @@ async function renderFnShop(ctx) {
   return out;
 }
 
+// Comme la fiche d'un skin Valorant : une scène + une barre (l'offre, puis chaque objet du pack) ; ▶ = vidéo lue dans l'app.
 function offerSheet(o, vbuck) {
+  const bg = o.color1 ? { background: `radial-gradient(circle at 50% 40%, ${o.color1}, ${o.color2 || '#111'})` } : null;
+  const views = [{ name: 'Présentation', image: o.image, video: o.video },
+    ...(o.items.length > 1 ? o.items.map((i) => ({ name: i.name, image: i.icon, video: i.video, swatch: i.icon })) : [])];
+  const stage = h('div');
+  const show = (v, btn) => {
+    stage.replaceChildren(h('div.card.stage', { style: bg }, img(v.image),
+      v.video ? h('button.play', { onclick: () => openYouTube(v.video), 'aria-label': 'Lire la vidéo' }, '▶') : null));
+    for (const b of bar.children) b.classList.toggle('on', b === btn);
+  };
+  const bar = h('div.variants', views.map((v) => {
+    const b = h('button', { onclick: () => { show(v, b); if (v.video) openYouTube(v.video); } }, img(v.swatch), v.name, v.video ? ' ▶' : '');
+    return b;
+  }));
   openSheet(
-    h('div.card', { style: o.color1 ? { background: `radial-gradient(circle at 50% 40%, ${o.color1}, ${o.color2 || '#111'})` } : null }, img(o.image)),
-    h('h3', { style: { marginTop: '12px' } }, o.name),
-    h('div.row', h('span.price', img(vbuck), fmt(o.price)), h('span.muted.small', [o.type, o.rarity].filter(Boolean).join(' · '))),
+    h('h3', o.name), stage, views.length > 1 ? bar : null,
+    h('div.row', { style: { marginTop: '10px' } }, h('span.price', img(vbuck), fmt(o.price)), h('span.muted.small', [o.type, o.rarity].filter(Boolean).join(' · '))),
     o.description ? h('p', o.description) : null,
     o.set ? h('p.small.muted', o.set) : null,
     o.intro ? h('p.small.muted', o.intro) : null,
-    o.video ? h('button.btn', { onclick: () => openYouTube(o.video) }, '▶ Présentation vidéo')
-      : youtubeButton(`${o.name} Fortnite`, null),
-    o.items.length > 1 ? [h('h2', 'Contenu'), h('div.grid3', o.items.map((i) =>
-      h('button.tile', { onclick: () => i.video && openYouTube(i.video) },
-        h('div.pic', img(i.icon)), h('div.meta', h('div.name.ellipsis', { style: { fontSize: '12px' } }, i.name),
-          h('div.sub.ellipsis', i.type + (i.video ? ' ▶' : ''))))))] : null);
+    o.video ? null : youtubeButton(`${o.name} Fortnite`, null));
+  show(views[0], bar.children[0]);
 }
 
 // ======================= Compte Epic =======================

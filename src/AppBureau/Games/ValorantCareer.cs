@@ -68,11 +68,12 @@ public sealed record ValorantCareer(
     IReadOnlyList<ValorantMatch> Matches,
     // Parties disponibles chez Riot (l'historique remonte à environ 100 parties).
     int TotalMatches,
-    // Top 3 de la maîtrise des agents (null dans les carrières gardées avant son ajout).
+    // Top 5 de la maîtrise des agents (null dans les carrières gardées avant son ajout).
     IReadOnlyList<ValorantMastery>? Masteries = null);
 
-/// <summary>Maîtrise d'un agent (bloomline) : niveau et points.</summary>
-public sealed record ValorantMastery(string AgentName, string? AgentIcon, int Level, int Points);
+/// <summary>Maîtrise d'un agent (bloomline) : niveau et points ; portrait, fond et couleurs pour la grande carte (façon écran Riot).</summary>
+public sealed record ValorantMastery(string AgentName, string? AgentIcon, int Level, int Points,
+    string? Portrait = null, string? Background = null, string? Color1 = null, string? Color2 = null);
 
 /// <summary>
 /// Carrière Valorant (type tracker) : rang et RR, pic de rang, rang de chaque acte, historique détaillé des parties
@@ -179,16 +180,21 @@ public static class ValorantCareerService
         catch (ValorantException)
         {
         }
-        // Maîtrise des agents, top 3 (bloomline : BonsaiID = id de l'agent, Flourish.LongLevel = niveau). Facultative.
+        // Maîtrise des agents, top 5 (bloomline : BonsaiID = id de l'agent, Flourish.LongLevel = niveau). Facultative.
         List<ValorantMastery>? masteries = null;
         try
         {
             using var bloom = await api.GetAsync($"{api.Pd}/bloomline/v0/players/{api.Puuid}", ct);
             masteries = bloom.RootElement.Arr("Bonsais")
-                .Select(b => (Agent: catalog.Agent(b.Str("BonsaiID") ?? ""), Level: b.Obj("Flourish").Int("LongLevel"), Points: b.Obj("Flourish").Int("Points")))
+                .Select(b => (Id: b.Str("BonsaiID") ?? "", Level: b.Obj("Flourish").Int("LongLevel"), Points: b.Obj("Flourish").Int("Points")))
+                .Select(m => (m.Id, Agent: catalog.Agent(m.Id), m.Level, m.Points))
                 .Where(m => m.Level > 0 && m.Agent.Icon is not null) // sans icône = agent inconnu du catalogue
-                .OrderByDescending(m => m.Level).ThenByDescending(m => m.Points).Take(3)
-                .Select(m => new ValorantMastery(m.Agent.Name, m.Agent.Icon, m.Level, m.Points)).ToList();
+                .OrderByDescending(m => m.Level).ThenByDescending(m => m.Points).Take(5)
+                .Select(m =>
+                {
+                    var art = catalog.AgentArt(m.Id);
+                    return new ValorantMastery(m.Agent.Name, m.Agent.Icon, m.Level, m.Points, art.Portrait, art.Background, art.Color1, art.Color2);
+                }).ToList();
         }
         catch (Exception ex) when (ex is ValorantException or JsonException)
         {
@@ -432,6 +438,7 @@ internal sealed class CareerCatalog
     private readonly Dictionary<string, (string Name, DateTimeOffset Start, DateTimeOffset End, string? Parent, string Type)> _seasons = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string Name, string? Image)> _maps = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string Name, string? Icon)> _agents = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string? Portrait, string? Background, string? Color1, string? Color2)> _agentArt = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string Name, string? Icon)> _abilities = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _queues = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string Name, string? Icon)> _weapons = new(StringComparer.OrdinalIgnoreCase);
@@ -513,6 +520,9 @@ internal sealed class CareerCatalog
             if (a.Str("uuid") is { } id)
             {
                 _agents[id] = (a.Str("displayName") ?? "", a.Str("displayIconSmall") ?? a.Str("displayIcon"));
+                var colors = a.Arr("backgroundGradientColors").Select(c => c.GetString()).OfType<string>()
+                    .ToList(); // « RRGGBBAA », lu par GameFormat.Hex
+                _agentArt[id] = (a.Str("fullPortrait"), a.Str("background"), colors.ElementAtOrDefault(0), colors.ElementAtOrDefault(1));
                 foreach (var ab in a.Arr("abilities"))
                     if (ab.Str("slot") is { } slot && ab.Str("displayName") is { Length: > 0 } name)
                         _abilities[$"{id}/{slot}"] = (name, ab.Str("displayIcon"));
@@ -625,6 +635,9 @@ internal sealed class CareerCatalog
 
     public (string Name, string? Icon) Agent(string id) =>
         _agents.TryGetValue(id, out var a) ? a : (Loc.T("Agent"), null);
+
+    public (string? Portrait, string? Background, string? Color1, string? Color2) AgentArt(string id) =>
+        _agentArt.TryGetValue(id, out var a) ? a : default;
 
     public string Queue(string id)
     {
