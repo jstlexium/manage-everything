@@ -22,14 +22,14 @@
             <RowDefinition Height="28" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="232" />
+            <ColumnDefinition Width="260" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- ===================== Barre de titre ===================== -->
         <Grid x:Name="AppTitleBar" Grid.ColumnSpan="2" Background="{ThemeResource AppTitleBarBrush}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="232" />
+                <ColumnDefinition Width="260" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition x:Name="CaptionColumn" Width="140" />
@@ -104,6 +104,7 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="2">
                 <TextBlock l:Tr.Text="RÉGLAGES" Style="{StaticResource AppSidebarGroupStyle}" Margin="14,6,0,6" />
                 <RadioButton x:Name="ProfilesNav" l:Tr.Name="Profils" GroupName="Nav" Tag="&#xE77B;"
@@ -155,11 +156,38 @@
                 </RadioButton>
 
                 <TextBlock l:Tr.Text="DIVERS" Style="{StaticResource AppSidebarGroupStyle}" />
-                <RadioButton x:Name="GamesNav" l:Tr.Name="Jeux" GroupName="Nav" Tag="&#xE7FC;"
+                <!-- Un jeu par entrée : toutes ouvrent GamesPage sur ce jeu. Icône du jeu installé à la place du glyphe
+                     (LoadGameIconsAsync vide le Tag ; la marge -12 reprend l'écart de la colonne du glyphe). -->
+                <RadioButton x:Name="FortniteNav" l:Tr.Name="Fortnite" GroupName="Nav" Tag="&#xE7FC;"
                              Style="{StaticResource AppNavButtonStyle}" Checked="Nav_Checked">
-                    <TextBlock l:Tr.Text="Jeux" />
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="FortniteIcon" Width="20" Height="20" Margin="-12,0,10,0" Visibility="Collapsed" />
+                        <TextBlock Text="Fortnite" />
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="ValorantNav" l:Tr.Name="Valorant" GroupName="Nav" Tag="&#xE7FC;"
+                             Style="{StaticResource AppNavButtonStyle}" Checked="Nav_Checked">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="ValorantIcon" Width="20" Height="20" Margin="-12,0,10,0" Visibility="Collapsed" />
+                        <TextBlock Text="Valorant" />
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="WuwaNav" l:Tr.Name="Wuthering Waves" GroupName="Nav" Tag="&#xE7FC;"
+                             Style="{StaticResource AppNavButtonStyle}" Checked="Nav_Checked">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="WuwaIcon" Width="20" Height="20" Margin="-12,0,10,0" Visibility="Collapsed" />
+                        <TextBlock Text="Wuthering Waves" />
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="ZzzNav" l:Tr.Name="Zenless Zone Zero" GroupName="Nav" Tag="&#xE7FC;"
+                             Style="{StaticResource AppNavButtonStyle}" Checked="Nav_Checked">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="ZzzIcon" Width="20" Height="20" Margin="-12,0,10,0" Visibility="Collapsed" />
+                        <TextBlock Text="Zenless Zone Zero" />
+                    </StackPanel>
                 </RadioButton>
             </StackPanel>
+            </ScrollViewer>
 
             <!-- Pied du menu : raccourci vers Windows + rappel du comportement de la fenêtre. -->
             <StackPanel Grid.Row="1" Spacing="10">

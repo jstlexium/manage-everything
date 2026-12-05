@@ -16,7 +16,6 @@ public sealed partial class MainWindow : Window
     // Ordre des pages = ordre du menu. Sert à choisir le sens du glissement.
     private static readonly Dictionary<string, (Type Page, int Index)> Routes = new()
     {
-        ["Games"] = (typeof(GamesPage), 0),
         ["Profiles"] = (typeof(ProfilesPage), 2),
         ["Sound"] = (typeof(SoundPage), 3),
         ["Display"] = (typeof(DisplayPage), 4),
@@ -24,6 +23,11 @@ public sealed partial class MainWindow : Window
         ["Wallpaper"] = (typeof(WallpaperPage), 6),
         ["Apps"] = (typeof(AppsPage), 7),
         ["Optimization"] = (typeof(OptimizationPage), 8),
+        // Jeux (menu Divers) : même page, la clé en minuscules choisit le jeu.
+        ["Fortnite"] = (typeof(GamesPage), 9),
+        ["Valorant"] = (typeof(GamesPage), 10),
+        ["Wuwa"] = (typeof(GamesPage), 11),
+        ["Zzz"] = (typeof(GamesPage), 12),
     };
 
     private static readonly string IconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
@@ -84,10 +88,11 @@ public sealed partial class MainWindow : Window
         Select(startPage ?? "Profiles");
 
         _ = CheckForUpdateAsync();
+        _ = LoadGameIconsAsync();
 
         // Au lancement, le focus va au menu plutôt qu'à la recherche (sinon le curseur y clignote).
         Root.Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-            new[] { ProfilesNav, SoundNav, DisplayNav, NetworkNav, WallpaperNav, AppsNav, OptimizationNav, GamesNav }
+            new[] { ProfilesNav, SoundNav, DisplayNav, NetworkNav, WallpaperNav, AppsNav, OptimizationNav, FortniteNav, ValorantNav, WuwaNav, ZzzNav }
                 .FirstOrDefault(n => n.IsChecked == true)?.Focus(FocusState.Programmatic));
     }
 
@@ -100,17 +105,30 @@ public sealed partial class MainWindow : Window
 
     private void NavigateToSelection()
     {
-        var route = ProfilesNav.IsChecked == true ? Routes["Profiles"]
-            : GamesNav.IsChecked == true ? Routes["Games"]
-            : OptimizationNav.IsChecked == true ? Routes["Optimization"]
-            : AppsNav.IsChecked == true ? Routes["Apps"]
-            : WallpaperNav.IsChecked == true ? Routes["Wallpaper"]
-            : NetworkNav.IsChecked == true ? Routes["Network"]
-            : DisplayNav.IsChecked == true ? Routes["Display"]
-            : Routes["Sound"];
+        var key = ProfilesNav.IsChecked == true ? "Profiles"
+            : FortniteNav.IsChecked == true ? "Fortnite"
+            : ValorantNav.IsChecked == true ? "Valorant"
+            : WuwaNav.IsChecked == true ? "Wuwa"
+            : ZzzNav.IsChecked == true ? "Zzz"
+            : OptimizationNav.IsChecked == true ? "Optimization"
+            : AppsNav.IsChecked == true ? "Apps"
+            : WallpaperNav.IsChecked == true ? "Wallpaper"
+            : NetworkNav.IsChecked == true ? "Network"
+            : DisplayNav.IsChecked == true ? "Display"
+            : "Sound";
+        var route = Routes[key];
 
         if (route.Index == _currentIndex)
             return;
+
+        var game = route.Page == typeof(GamesPage) ? key.ToLowerInvariant() : null;
+        // D'un jeu à l'autre : la page reste, seul le jeu change (pas de rechargement des boutiques).
+        if (game is not null && ContentFrame.Content is GamesPage games)
+        {
+            _currentIndex = route.Index;
+            games.ShowGame(game);
+            return;
+        }
 
         // Premier affichage : fondu montant. Ensuite : glissement dans le sens de la navigation.
         NavigationTransitionInfo transition = _currentIndex < 0
@@ -123,7 +141,26 @@ public sealed partial class MainWindow : Window
             };
 
         _currentIndex = route.Index;
-        ContentFrame.Navigate(route.Page, null, transition);
+        ContentFrame.Navigate(route.Page, game, transition);
+    }
+
+    /// <summary>Menu Divers : icône de chaque jeu installé à la place du glyphe manette.</summary>
+    private async Task LoadGameIconsAsync()
+    {
+        foreach (var (nav, icon, exe) in new[]
+        {
+            (FortniteNav, FortniteIcon, Games.GameInstalls.FortniteExe()),
+            (ValorantNav, ValorantIcon, Games.GameInstalls.ValorantExe()),
+            (WuwaNav, WuwaIcon, Games.GameInstalls.WuwaExe()),
+            (ZzzNav, ZzzIcon, Games.GameInstalls.ZzzExe()),
+        })
+        {
+            if (exe is null || await Apps.IconLoader.LoadAsync(exe) is not { } source)
+                continue; // jeu pas installé : le glyphe reste
+            icon.Source = source;
+            icon.Visibility = Visibility.Visible;
+            nav.Tag = null;
+        }
     }
 
     private void UpdateProfileBadge() => ProfileBadge.Text = ProfileStore.Current.Active?.DisplayName ?? "";
@@ -156,7 +193,10 @@ public sealed partial class MainWindow : Window
             "Wallpaper" => WallpaperNav,
             "Apps" => AppsNav,
             "Optimization" => OptimizationNav,
-            "Games" => GamesNav,
+            "Games" or "Fortnite" => FortniteNav,
+            "Valorant" => ValorantNav,
+            "Wuwa" => WuwaNav,
+            "Zzz" => ZzzNav,
             _ => SoundNav,
         };
         nav.IsChecked = true;

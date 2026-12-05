@@ -101,6 +101,18 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     public ObservableCollection<GameEntry> Games { get; }
 
+    // Le menu latéral (Divers) passe la clé du jeu ; null (changement de langue) garde le dernier.
+    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        if (e.Parameter is string game)
+            _lastGame = game;
+        base.OnNavigatedTo(e);
+    }
+
+    /// <summary>Affiche un autre jeu sans recharger la page (clic dans le menu latéral).</summary>
+    public void ShowGame(string key) =>
+        GameList.SelectedItem = Games.FirstOrDefault(g => g.Key == key) ?? Games[0];
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         GameList.SelectedItem = Games.FirstOrDefault(g => g.Key == _lastGame) ?? Games[0];
@@ -134,6 +146,7 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         }
 
         _lastGame = game.Key;
+        GameTitle.Text = game.Name;
         // Le tracker live ne suit la partie que tant que son onglet est affiché.
         LiveView.Live.SetActive(game == _valorantEntry && _valorantTab == "live");
         FortnitePanel.Visibility = game == _fortniteEntry ? Visibility.Visible : Visibility.Collapsed;

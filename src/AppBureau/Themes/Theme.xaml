@@ -195,7 +195,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <Grid x:Name="Root"
-                          Height="38"
+                          Height="44"
                           CornerRadius="4"
                           Background="{ThemeResource AppNavItemBrush}">
                         <Grid.BackgroundTransition>
@@ -225,7 +225,7 @@
                             </Grid.ColumnDefinitions>
                             <FontIcon x:Name="Icon"
                                       Glyph="{TemplateBinding Tag}"
-                                      FontSize="15"
+                                      FontSize="18"
                                       VerticalAlignment="Center"
                                       Foreground="{ThemeResource AppTextSecondaryBrush}" />
                             <ContentPresenter x:Name="Label"
@@ -234,7 +234,7 @@
                                               HorizontalAlignment="Stretch"
                                               HorizontalContentAlignment="Stretch"
                                               VerticalAlignment="Center"
-                                              FontSize="13"
+                                              FontSize="15"
                                               Foreground="{ThemeResource AppTextSecondaryBrush}" />
                         </Grid>
 
@@ -294,7 +294,7 @@
 
     <!-- Badge d'état à droite d'une entrée du menu (« 42 % », « 2 »…). -->
     <Style x:Key="AppNavBadgeStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="HorizontalAlignment" Value="Right" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -304,7 +304,7 @@
 
     <Style x:Key="AppSidebarGroupStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource AppDisplayFont}" />
-        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="CharacterSpacing" Value="60" />
         <Setter Property="Margin" Value="14,14,0,6" />

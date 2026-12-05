@@ -72,12 +72,11 @@ public sealed record SearchEntry(
         new("Optimisation", "Profils performance et réseau, avec sauvegarde", "Page", "", "Optimization", Keywords: "optimiser fps latence animations nvidia boost"),
         new("Applications de démarrage de Windows", "Ouvre les Paramètres Windows", "Windows", "", SettingsUri: "ms-settings:startupapps", Keywords: "startup démarrage"),
 
-        new("Jeux", "Boutiques Fortnite et Valorant, bannières Wuthering Waves et Zenless Zone Zero", "Page", "", "Games", Keywords: "jeux games boutique shop"),
-        new("Boutique Fortnite", "Toute la boutique du jour, mise à jour à minuit UTC", "Jeux", "", "Games", Keywords: "fortnite shop skins vbucks v-bucks"),
-        new("Boutique Valorant", "Tes 4 skins du jour, packs et marché nocturne", "Jeux", "", "Games", Keywords: "valorant riot shop skins vp marché nocturne night market"),
-        new("Sauver le monde", "Missions V-Bucks de Fortnite", "Jeux", "", "Games", Keywords: "fortnite stw save the world vbucks missions"),
-        new("Wuthering Waves", "Bannières en cours, à venir et version du jeu", "Jeux", "", "Games", Keywords: "wuwa gacha bannière banner convene invocation"),
-        new("Zenless Zone Zero", "Bannières en cours, à venir et version du jeu", "Jeux", "", "Games", Keywords: "zzz gacha bannière banner signal search recherche agent w-engine"),
+        new("Boutique Fortnite", "Toute la boutique du jour, mise à jour à minuit UTC", "Jeux", "", "Fortnite", Keywords: "fortnite shop skins vbucks v-bucks"),
+        new("Boutique Valorant", "Tes 4 skins du jour, packs et marché nocturne", "Jeux", "", "Valorant", Keywords: "valorant riot shop skins vp marché nocturne night market"),
+        new("Sauver le monde", "Missions V-Bucks de Fortnite", "Jeux", "", "Fortnite", Keywords: "fortnite stw save the world vbucks missions"),
+        new("Wuthering Waves", "Bannières en cours, à venir et version du jeu", "Jeux", "", "Wuwa", Keywords: "wuwa gacha bannière banner convene invocation"),
+        new("Zenless Zone Zero", "Bannières en cours, à venir et version du jeu", "Jeux", "", "Zzz", Keywords: "zzz gacha bannière banner signal search recherche agent w-engine"),
 
         new("Paramètres son de Windows", "Ouvre les Paramètres Windows", "Windows", "", SettingsUri: "ms-settings:sound", Keywords: "audio"),
         new("Mélangeur de volume de Windows", "Ouvre les Paramètres Windows", "Windows", "", SettingsUri: "ms-settings:apps-volume", Keywords: "audio"),

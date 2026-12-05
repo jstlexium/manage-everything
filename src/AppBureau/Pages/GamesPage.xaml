@@ -269,7 +269,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center" Spacing="1">
-                <TextBlock l:Tr.Text="Jeux" Style="{StaticResource AppHeaderTitleStyle}" />
+                <TextBlock x:Name="GameTitle" Style="{StaticResource AppHeaderTitleStyle}" />
                 <TextBlock l:Tr.Text="Boutiques et infos du jour de tes jeux, mises à jour toutes seules" Style="{StaticResource AppHeaderSubtitleStyle}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
@@ -305,14 +305,15 @@
             </StackPanel>
         </Grid>
 
-        <Grid Grid.Row="1" Padding="{StaticResource AppWorkspacePadding}" ColumnSpacing="16">
+        <Grid Grid.Row="1" Padding="{StaticResource AppWorkspacePadding}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="232" />
+                <ColumnDefinition Width="0" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
             <!-- ===================== Liste des jeux ===================== -->
-            <Border Style="{StaticResource AppPanelStyle}">
+            <!-- Cachée : le jeu se choisit dans le menu latéral (Divers). Gardée pour la sélection en code. -->
+            <Border Style="{StaticResource AppPanelStyle}" Visibility="Collapsed">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
