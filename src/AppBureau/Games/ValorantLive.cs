@@ -218,8 +218,8 @@ public static class ValorantLiveService
 
     /// <summary>
     /// K/D, ACS, HS % et résultats des 5 dernières parties d'un joueur avec <paramref name="agentId"/> (toutes ses parties
-    /// si l'agent n'est pas encore choisi), cherchées dans ses 20 dernières parties (détails gardés sur disque comme ceux de la carrière).
-    /// Null si Riot limite le débit : redemandé à la prochaine actualisation.
+    /// si l'agent n'est pas encore choisi), cherchées dans ses 10 dernières parties (détails gardés sur disque comme ceux de la carrière).
+    /// Si Riot limite le débit : parties déjà trouvées, non gardées en mémoire, donc complétées à la prochaine actualisation.
     /// </summary>
     public static async Task<ValorantLiveStats?> StatsAsync(string puuid, string agentId, bool console, string language, CancellationToken ct)
     {
@@ -232,8 +232,9 @@ public static class ValorantLiveService
         {
             var api = (await ValorantStoreService.ConnectAsync(ct)) with { Console = console };
             var catalog = await CareerCatalog.GetAsync(language, ct);
-            using var history = await api.GetAsync($"{api.Pd}/match-history/v1/history/{puuid}?startIndex=0&endIndex=20", ct);
+            using var history = await api.GetAsync($"{api.Pd}/match-history/v1/history/{puuid}?startIndex=0&endIndex=10", ct); // 20 : ~200 détails pour 10 joueurs, Riot bloque (429)
             var games = new List<ValorantMatch>();
+            var limited = false;
             foreach (var id in history.RootElement.Arr("History").Select(h => h.Str("MatchID")).OfType<string>())
             {
                 if (games.Count == 5)
@@ -244,7 +245,10 @@ public static class ValorantLiveService
                     using var request = api.Request(HttpMethod.Get, $"{api.Pd}/match-details/v1/matches/{id}");
                     using var response = await GameHttp.Client.SendAsync(request, ct);
                     if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                        return null;
+                    {
+                        limited = true;
+                        break;
+                    }
                     if (!response.IsSuccessStatusCode)
                         continue;
                     json = await response.Content.ReadAsStringAsync(ct);
@@ -261,8 +265,9 @@ public static class ValorantLiveService
                 games.Count > 0 ? (int)Math.Round(games.Average(g => (double)g.Score / Math.Max(1, g.Rounds))) : 0,
                 shots > 0 ? (int)Math.Round(100.0 * games.Sum(g => g.Headshots) / shots) : 0,
                 games.Select(g => g.Result).ToList());
-            lock (Stats)
-                Stats[key] = stats;
+            if (!limited)
+                lock (Stats)
+                    Stats[key] = stats;
             return stats;
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or ValorantException)
