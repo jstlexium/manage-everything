@@ -32,4 +32,7 @@ $gh = (Get-Command gh -ErrorAction SilentlyContinue).Source
 if (-not $gh) { $gh = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\GitHub.cli_Microsoft.Winget.Source_8wekyb3d8bbwe\bin\gh.exe" }
 & $gh release create "v$version" $setup --title "Manage Everything PC $version" --notes ($Message -split "`n")[0] --target (git rev-parse HEAD)
 if ($LASTEXITCODE -ne 0) { throw 'La release GitHub a échoué.' }
+# Une seule release PC sur GitHub : supprime les anciennes (et leur tag).
+& $gh release list -L 200 --json tagName -q '.[].tagName' | Where-Object { $_ -match '^v\d' -and $_ -ne "v$version" } |
+    ForEach-Object { & $gh release delete $_ --yes --cleanup-tag }
 Write-Host "Mis à jour : setup $version, code poussé, release v$version publiée."

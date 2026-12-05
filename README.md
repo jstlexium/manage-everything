@@ -17,6 +17,11 @@
 
 <img src="docs/apercu.png" alt="Aperçu de Manage Everything" width="860">
 
+| 🖥️ Windows | 🤖 Android | 📱 iPhone |
+|:---:|:---:|:---:|
+| [**ManageEverything-Setup.exe**](https://github.com/jstlexium/manage-everything/releases/latest/download/ManageEverything-Setup.exe) | [**ManageEverything.apk**](https://github.com/jstlexium/manage-everything/releases?q=Android&expanded=true) | [**ManageEverything.ipa**](https://github.com/jstlexium/manage-everything/releases?q=iPhone&expanded=true) |
+| App complète | Page Jeux | Page Jeux |
+
 </div>
 
 ## Fonctions
@@ -35,7 +40,7 @@ Et partout : recherche de réglages avec <kbd>Ctrl</kbd>+<kbd>K</kbd>, thème cl
 
 ## Installation
 
-1. Télécharge `ManageEverything-Setup.exe` depuis la [dernière release](https://github.com/jstlexium/manage-everything/releases/latest).
+1. Télécharge [`ManageEverything-Setup.exe`](https://github.com/jstlexium/manage-everything/releases/latest/download/ManageEverything-Setup.exe) (ou va sur la [dernière release](https://github.com/jstlexium/manage-everything/releases/latest)).
 2. Lance-le. Pas besoin de droits administrateur : l'app s'installe pour ton compte dans `%LOCALAPPDATA%\Programs\Manage Everything`.
 
 > [!NOTE]
@@ -51,7 +56,7 @@ Et partout : recherche de réglages avec <kbd>Ctrl</kbd>+<kbd>K</kbd>, thème cl
 
 Version iPhone avec seulement la page **Jeux** (Valorant, Fortnite, Wuthering Waves, Zenless Zone Zero).
 
-1. Ouvrir les [releases iPhone](https://github.com/jstlexium/manage-everything/releases?q=iPhone&expanded=true) et télécharger `ManageEverything.ipa` dans la plus récente.
+1. Ouvrir les [releases iPhone](https://github.com/jstlexium/manage-everything/releases?q=iPhone&expanded=true) et télécharger `ManageEverything.ipa` dans la release.
 2. L'ouvrir sur l'iPhone avec ton app d'installation d'IPA. Pas besoin de PC.
 
 Étapes détaillées : [ios/README.md](ios/README.md).
@@ -60,7 +65,7 @@ Version iPhone avec seulement la page **Jeux** (Valorant, Fortnite, Wuthering Wa
 
 Même version que l'iPhone (page **Jeux** seulement).
 
-1. Ouvrir les [releases Android](https://github.com/jstlexium/manage-everything/releases?q=Android&expanded=true) et télécharger `ManageEverything.apk` dans la plus récente.
+1. Ouvrir les [releases Android](https://github.com/jstlexium/manage-everything/releases?q=Android&expanded=true) et télécharger `ManageEverything.apk` dans la release.
 2. L'ouvrir sur le téléphone (autoriser « Installer des apps inconnues » la première fois). Pas besoin de PC.
 
 Étapes détaillées : [android/README.md](android/README.md).

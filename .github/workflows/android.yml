@@ -40,6 +40,7 @@ jobs:
           name: ManageEverything-apk
           path: ManageEverything.apk
       # Une release par build (tag android-v<date-heure>), sans prendre la place de « Latest » (setup Windows).
+      # Puis supprime les anciennes releases Android (et leur tag) : il n'en reste qu'une.
       - name: Publier l'APK
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,3 +48,5 @@ jobs:
           gh release create "android-v$APP_VERSION" ManageEverything.apk --latest=false --target "$GITHUB_SHA" \
             --title "Manage Everything Android $APP_VERSION" \
             --notes "APK de la version Android (jeux seulement). Télécharger ManageEverything.apk ci-dessous sur le téléphone et l'ouvrir pour l'installer. $(git log -1 --pretty=%s)"
+          gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^android-v' | grep -vx "android-v$APP_VERSION" \
+            | xargs -r -n1 gh release delete --yes --cleanup-tag
