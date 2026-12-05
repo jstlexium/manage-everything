@@ -366,6 +366,9 @@ public sealed partial class MainWindow : Window
 
         if (ContentFrame.Content is null)
             NavigateToSelection();
+
+        // La croix ne fait que cacher l'app : sans ça, une release publiée depuis le lancement ne serait jamais proposée.
+        _ = CheckForUpdateAsync();
     }
 
     // ======================= Mise à jour =======================
@@ -374,6 +377,8 @@ public sealed partial class MainWindow : Window
 
     private async Task CheckForUpdateAsync()
     {
+        if (UpdateBar.IsOpen) // déjà proposée, ou téléchargement en cours
+            return;
         if (await Updater.CheckAsync() is not { } update)
             return;
         _updateUrl = update.Url;
