@@ -745,28 +745,34 @@ function parseMatch(root, me, c) {
 }
 
 async function renderCareer(ctx) {
-  return withRiot(ctx, async (s) => {
+  return withRiot(ctx, (s) => careerBody(s, s.puuid));
+}
+
+/** Carrière de `me` (le compte connecté, ou un autre joueur pour l'onglet Tracker) : mêmes jetons, son puuid dans les adresses. */
+async function careerBody(s, me) {
+  {
     const c = await careerCatalog();
     // PC ou console : même compte, historique et rangs séparés chez Riot (choisis par l'en-tête de plateforme).
     const onConsole = localStorage.getItem('val-platform') === 'console';
     const ph = onConsole ? { headers: { 'X-Riot-ClientPlatform': V.console } } : {};
     V.careerHeaders = ph.headers || {};
-    const file = `val-career-${s.puuid}${onConsole ? '-console' : ''}.json`;
+    const file = `val-career-${me}${onConsole ? '-console' : ''}.json`;
     const saved = (await readJson(file)) || { matches: [] };
     const known = Object.fromEntries(saved.matches.map((m) => [m.id, m]));
 
-    const mmr = await Riot.get(`${s.pd}/mmr/v1/players/${s.puuid}`, ph);
+    const mmr = await Riot.get(`${s.pd}/mmr/v1/players/${me}`, ph);
     const rank = rankInfo(mmr, c);
     const [xp, mastery] = await Promise.all([
-      Riot.get(`${s.pd}/account-xp/v1/players/${s.puuid}`).catch(() => null),
-      Riot.get(`${s.pd}/bloomline/v0/players/${s.puuid}`).catch(() => null),
+      Riot.get(`${s.pd}/account-xp/v1/players/${me}`).catch(() => null),
+      Riot.get(`${s.pd}/bloomline/v0/players/${me}`).catch(() => null),
     ]);
-    const level = xp && xp.Progress ? xp.Progress.Level : 0;
+    // Autre joueur : account-xp répond 403 → niveau lu dans ses parties (accountLevel), gardé dans le cache.
+    if (xp && xp.Progress) saved.level = xp.Progress.Level;
 
     const loadMatches = async (startIndex) => {
-      const hist = await Riot.get(`${s.pd}/match-history/v1/history/${s.puuid}?startIndex=${startIndex}&endIndex=${startIndex + 20}`, ph);
+      const hist = await Riot.get(`${s.pd}/match-history/v1/history/${me}?startIndex=${startIndex}&endIndex=${startIndex + 20}`, ph);
       const compStart = saved.matches.filter((m) => /competitive/.test(m.queue)).length * (startIndex ? 1 : 0);
-      const updates = await Riot.get(`${s.pd}/mmr/v1/players/${s.puuid}/competitiveupdates?startIndex=${compStart}&endIndex=${compStart + 20}${onConsole ? '' : '&queue=competitive'}`, ph).catch(() => null);
+      const updates = await Riot.get(`${s.pd}/mmr/v1/players/${me}/competitiveupdates?startIndex=${compStart}&endIndex=${compStart + 20}${onConsole ? '' : '&queue=competitive'}`, ph).catch(() => null);
       const rr = {};
       for (const u of (updates && updates.Matches) || []) if (u.TierAfterUpdate > 0) rr[u.MatchID] = u.RankedRatingEarned;
       const todo = (hist.History || []).map((x) => x.MatchID).filter((id) => !known[id]);
@@ -780,8 +786,11 @@ async function renderCareer(ctx) {
           if (r.status === 429) { limited = true; break; }
           if (r.status !== 200) continue;
           writeFile(`val-match-${id}.json`, r.text); // détail manche par manche, sans redemander à Riot
-          const m = parseMatch(JSON.parse(r.text), s.puuid, c);
+          const root = JSON.parse(r.text);
+          const m = parseMatch(root, me, c);
           if (m) known[id] = m;
+          const self = (root.players || []).find((p) => p.subject === me);
+          if (!(xp && xp.Progress) && self && self.accountLevel > (saved.level || 0)) saved.level = self.accountLevel;
         }
       };
       await Promise.all([worker(), worker(), worker(), worker()]);
@@ -808,7 +817,7 @@ async function renderCareer(ctx) {
             h('div.small.muted', c.currentAct ? c.act(c.currentAct) : ''))),
         h('div.grid', { style: { marginTop: '12px' } },
           h('div.stat', h('div.k', 'Pic'), h('div.row', img(peak.icon, 'mini'), h('div.v', { style: { fontSize: '15px' } }, rank.peak.tier ? peak.name : '—'))),
-          h('div.stat', h('div.k', 'Niveau'), h('div.v', level || '—')),
+          h('div.stat', h('div.k', 'Niveau'), h('div.v', saved.level || '—')),
           h('div.stat', h('div.k', 'Victoires (acte)'), h('div.v', rank.info.NumberOfWinsWithPlacements || rank.info.NumberOfWins || 0)),
           h('div.stat', h('div.k', 'Parties (acte)'), h('div.v', rank.info.NumberOfGames || 0)))),
     ];
@@ -875,7 +884,7 @@ async function renderCareer(ctx) {
     const fill = () => {
       const want = (localStorage.getItem('val-career-queue') || 'ranked') === 'ranked';
       const shown = saved.matches.filter((m) => ranked(m) === want);
-      list.replaceChildren(...(shown.length ? shown.map((m) => matchRow(m, c, s.puuid)) : [h('p.muted', 'Aucune partie de ce type dans l\'historique chargé.')]));
+      list.replaceChildren(...(shown.length ? shown.map((m) => matchRow(m, c, me)) : [h('p.muted', 'Aucune partie de ce type dans l\'historique chargé.')]));
       count.textContent = `${shown.length}`;
     };
     const kind = (value, label) => {
@@ -900,7 +909,7 @@ async function renderCareer(ctx) {
       out.push(more);
     }
     return out;
-  });
+  }
 }
 
 function matchRow(m, c, puuid) {
@@ -1148,12 +1157,41 @@ async function liveContent(s) {
   };
 }
 
+// ---- Tracker : carrière d'un autre joueur, cherché par son Riot ID (Pseudo#TAG) ----
+// Riot ID → puuid : api.account.riotgames.com/aliases/v1/aliases (jeton du compte connecté, sans Riot Client).
+// Son casier est refusé par Riot (entitlements / playerloadout des autres = 403).
+async function renderTracker(ctx) {
+  return withRiot(ctx, async (s) => {
+    let target = null;
+    try { target = JSON.parse(localStorage.getItem('val-tracker')); } catch { /* rien */ }
+    const msg = h('p.small.muted', 'Joueurs de ta région seulement. Le casier d\'un autre joueur n\'est pas lisible : Riot le refuse (ses skins équipés se voient dans Tracker Live, en partie avec lui).');
+    const input = h('input.search', { type: 'search', placeholder: 'Pseudo#TAG', value: target ? target.player : '' });
+    const search = async () => {
+      const [name, tag] = input.value.trim().split('#');
+      if (!name || !tag) { msg.textContent = tr('Joueur introuvable. Écris son Riot ID complet : Pseudo#TAG.'); return; }
+      msg.textContent = tr('Recherche…');
+      try {
+        const hits = await Riot.get(`https://api.account.riotgames.com/aliases/v1/aliases?gameName=${encodeURIComponent(name.trim())}&tagLine=${encodeURIComponent(tag.trim())}`);
+        const hit = Array.isArray(hits) && hits[0];
+        if (!hit || !hit.puuid) { msg.textContent = tr('Joueur introuvable. Écris son Riot ID complet : Pseudo#TAG.'); return; }
+        localStorage.setItem('val-tracker', JSON.stringify({ puuid: hit.puuid, player: `${hit.alias.game_name}#${hit.alias.tag_line}` }));
+        refresh();
+      } catch (e) { msg.textContent = errorText(e); }
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
+    const bar = [h('div.row', { style: { gap: '8px', marginBottom: '6px' } }, input, h('button.btn', { onclick: search }, 'Chercher')), msg];
+    if (!target) return bar;
+    return [bar, h('h2', target.player), await careerBody(s, target.puuid)];
+  });
+}
+
 GAMES.push({
   id: 'valorant', name: 'Valorant', label: 'Valorant', zoom: 0.75,
   tabs: [
     { id: 'store', label: 'Boutique', render: renderStore },
     { id: 'locker', label: 'Casier', render: renderLocker },
     { id: 'career', label: 'Carrière', render: renderCareer },
-    { id: 'live', label: 'En partie', render: renderLive },
+    { id: 'tracker', label: 'Tracker', render: renderTracker },
+    { id: 'live', label: 'Tracker Live', render: renderLive },
   ],
 });

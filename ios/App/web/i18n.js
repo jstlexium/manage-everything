@@ -6,6 +6,9 @@
 const EN = {
   // Navigation, commun
   'Boutique': 'Shop', 'Casier': 'Locker', 'Carrière': 'Career', 'En partie': 'Live match', 'Mon compte': 'My account',
+  'Chercher': 'Search', 'Joueur introuvable. Écris son Riot ID complet : Pseudo#TAG.': 'Player not found. Type their full Riot ID: Name#TAG.',
+  'Joueurs de ta région seulement. Le casier d\'un autre joueur n\'est pas lisible : Riot le refuse (ses skins équipés se voient dans Tracker Live, en partie avec lui).':
+    'Players from your region only. Another player\'s collection can\'t be read: Riot refuses it (their equipped skins show in Tracker Live, in a match with them).',
   'Bannières': 'Banners', 'Réglages': 'Settings', 'Compte': 'Account', 'Rétrécir': 'Smaller', 'Agrandir': 'Larger',
   'Réessayer': 'Retry', 'Actualiser': 'Refresh', 'Chargement…': 'Loading…', 'Charger plus': 'Load more',
   'Se déconnecter': 'Sign out', 'Recherche…': 'Searching…', 'Aucune vidéo trouvée': 'No video found',
