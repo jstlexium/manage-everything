@@ -63,6 +63,8 @@ public sealed class FortniteRankItem(EpicRank r)
         var zeroBuild = type.Contains("zb") || type.Contains("nobuild");
         if (type.Contains("blastberry") || type.Contains("blast") || type.Contains("reload"))
             return Loc.T(zeroBuild ? "Reload zéro construction classé" : "Reload classé");
+        if (type.Contains("squareclub")) // nom de code du classé Arène Boxfights
+            return Loc.T("Boxfights classé (Arène 1v1 / 2v2)");
         if (type.Contains("figment"))
             return Loc.T(zeroBuild ? "OG zéro construction classé" : "OG classé");
         if (type.StartsWith("ranked-zb") || type.StartsWith("ranked_zb"))

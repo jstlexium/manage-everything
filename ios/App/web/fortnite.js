@@ -219,6 +219,8 @@ function fnQueueName(type) {
   type = type.toLowerCase();
   const zb = type.includes('zb') || type.includes('nobuild');
   if (type.includes('blast') || type.includes('reload')) return zb ? 'Reload zéro construction' : 'Reload';
+  // « squareclub » = nom de code Epic du classé Arène Boxfights (1v1 / 2v2 en boîtes, avec construction).
+  if (type.includes('squareclub')) return 'Boxfights (Arène 1v1 / 2v2)';
   if (type.includes('figment')) return zb ? 'OG zéro construction' : 'OG';
   if (/^ranked[-_]zb/.test(type)) return 'Zéro construction';
   if (/^ranked[-_]br/.test(type)) return 'Battle Royale';

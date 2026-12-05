@@ -246,7 +246,7 @@ async function refresh(force = false) {
   const live = () => token === state.token;
   try {
     const nodes = await state.tab.render({ force, live, extra });
-    if (live()) main.replaceChildren(...[nodes].flat().filter(Boolean));
+    if (live()) main.replaceChildren(...[nodes].flat(Infinity).filter(Boolean));
   } catch (e) {
     if (live()) main.replaceChildren(errorBox(e), h('div.center', h('button.btn.ghost', { onclick: () => refresh(true) }, 'Réessayer')));
   }

@@ -133,6 +133,7 @@ internal static class GameStrings
         ["{0} h"] = "{0} h",
         ["Aucune stat Battle Royale pour {0} (stats privées ou aucune partie)."] = "No Battle Royale stats for {0} (private stats or no matches).",
         ["Battle Royale classé"] = "Ranked Battle Royale",
+        ["Boxfights classé (Arène 1v1 / 2v2)"] = "Ranked Boxfights (Arena 1v1 / 2v2)",
         ["Zéro construction classé"] = "Ranked Zero Build",
         ["Reload classé"] = "Ranked Reload",
         ["Reload zéro construction classé"] = "Ranked Reload Zero Build",
