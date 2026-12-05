@@ -321,6 +321,9 @@ public sealed class ValorantCareerViewModel : ObservableObject
 
     // ---- Stats des parties filtrées ----
 
+    private const string RankedFilter = "@ranked", UnratedFilter = "@unrated";
+    private static bool IsRankedQueue(string queue) => queue.Contains("competitive", StringComparison.OrdinalIgnoreCase);
+
     public int FilterIndex
     {
         get => _filterIndex;
@@ -504,13 +507,16 @@ public sealed class ValorantCareerViewModel : ObservableObject
         foreach (var act in career?.Acts ?? [])
             Acts.Add(new CareerActItem(act));
 
-        // Filtres : les modes présents dans l'historique, les plus joués d'abord.
-        var keep = _filterIndex > 0 && _filterIndex < Filters.Count ? Filters[_filterIndex].Id : null;
+        // Filtres : Classé (par défaut), Non classé (toutes les autres files : non classé, swiftplay, deathmatch…),
+        // puis chaque mode présent dans l'historique (les plus joués d'abord), puis tous.
+        var keep = _filterIndex >= 0 && _filterIndex < Filters.Count ? Filters[_filterIndex].Id : RankedFilter;
         Filters.Clear();
-        Filters.Add(new CareerQueueFilter(null, Loc.T("Tous les modes")));
+        Filters.Add(new CareerQueueFilter(RankedFilter, Loc.T("Classé")));
+        Filters.Add(new CareerQueueFilter(UnratedFilter, Loc.T("Non classé (tous les autres modes)")));
         foreach (var queue in (career?.Matches ?? []).GroupBy(m => m.QueueId).OrderByDescending(g => g.Count()))
             Filters.Add(new CareerQueueFilter(queue.Key, queue.First().QueueName));
-        var index = Math.Max(0, Filters.ToList().FindIndex(f => f.Id == keep && keep is not null));
+        Filters.Add(new CareerQueueFilter(null, Loc.T("Tous les modes")));
+        var index = Math.Max(0, Filters.ToList().FindIndex(f => f.Id == keep));
         _filterIndex = -1;
         FilterIndex = index;
         OnPropertyChanged(nameof(FilterIndex));
@@ -527,8 +533,14 @@ public sealed class ValorantCareerViewModel : ObservableObject
 
     private void ApplyFilter()
     {
-        var queue = _filterIndex > 0 && _filterIndex < Filters.Count ? Filters[_filterIndex].Id : null;
-        var matches = (_career?.Matches ?? []).Where(m => queue is null || m.QueueId == queue).ToList();
+        var queue = _filterIndex >= 0 && _filterIndex < Filters.Count ? Filters[_filterIndex].Id : null;
+        var matches = (_career?.Matches ?? []).Where(m => queue switch
+        {
+            null => true,
+            RankedFilter => IsRankedQueue(m.QueueId),
+            UnratedFilter => !IsRankedQueue(m.QueueId),
+            _ => m.QueueId == queue,
+        }).ToList();
 
         // Historique groupé par jour (les parties arrivent déjà de la plus récente à la plus ancienne).
         Days.Clear();

@@ -307,6 +307,7 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         ContentPanel.Visibility = contents.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ContentColumn.Width = new GridLength(contents.Count > 0 ? 260 : 0);
 
+        SetLockerActions(item);
         ItemOverlay.Visibility = Visibility.Visible;
         LayoutItemCard();
         ShowMedia(offer.VideoId, item.Image);
@@ -352,7 +353,7 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
     private void LockerSkin_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is ValorantOwnedSkinItem item)
-            OpenValorant(item, item.Name, string.Join(" · ", new[] { item.WeaponName, item.IsEquipped ? Loc.T("Équipé") : Loc.T("Possédé") }),
+            OpenValorant(item, item.Name, string.Join(" · ", new[] { item.WeaponName, item.IsEquipped ? Loc.T("Équipé") : item.IsOwned ? Loc.T("Possédé") : Loc.T("Non possédé") }),
                 "", null, item.Image, item.Glow);
     }
 
@@ -391,6 +392,7 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         ContentTitle.Text = Loc.T("EN VEDETTE");
         VariantLoading.IsActive = true;
 
+        SetLockerActions(item);
         ItemOverlay.Visibility = Visibility.Visible;
         LayoutItemCard();
         ShowClip(null, item.Image);
@@ -429,6 +431,106 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         }
     }
 
+    // ---- Casier : équiper un skin, favoris, cosmétiques ----
+
+    private void SetLockerActions(object item)
+    {
+        if (item is not ValorantOwnedSkinItem skin)
+        {
+            LockerActions.Visibility = Visibility.Collapsed;
+            return;
+        }
+        LockerActions.Visibility = Visibility.Visible;
+        EquipButton.Visibility = skin.IsOwned ? Visibility.Visible : Visibility.Collapsed;
+        EquipButton.IsEnabled = !skin.IsEquipped;
+        EquipText.Text = skin.IsEquipped ? Loc.T("Équipé") : Loc.T("Équiper");
+        EquipButton.Flyout = null;
+        EquipStatus.Text = "";
+        SetFavorite(skin.IsFavorite);
+        // Plusieurs variantes possédées : choix de la variante à équiper.
+        var chromas = Locker.OwnedChromas(skin);
+        if (chromas.Count > 1)
+        {
+            var menu = new MenuFlyout();
+            foreach (var (id, name) in chromas)
+            {
+                var entry = new MenuFlyoutItem { Text = name };
+                entry.Click += (_, _) => Equip(skin, id);
+                menu.Items.Add(entry);
+            }
+            EquipButton.Flyout = menu;
+        }
+    }
+
+    private void SetFavorite(bool on)
+    {
+        FavoriteIcon.Glyph = on ? "\uE735" : "\uE734";
+        FavoriteText.Text = on ? Loc.T("Favori") : Loc.T("Ajouter aux favoris");
+    }
+
+    private void EquipButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_detail is ValorantOwnedSkinItem skin && EquipButton.Flyout is null && Locker.OwnedChromas(skin) is { Count: > 0 } chromas)
+            Equip(skin, chromas[0].Id);
+    }
+
+    private async void Equip(ValorantOwnedSkinItem skin, string chromaId)
+    {
+        EquipButton.IsEnabled = false;
+        EquipStatus.Text = Loc.T("Enregistrement…");
+        var error = await Locker.EquipAsync(skin, chromaId);
+        EquipStatus.Text = error ?? Loc.T("Équipé : visible en jeu à la prochaine partie.");
+        EquipText.Text = error is null ? Loc.T("Équipé") : Loc.T("Équiper");
+        EquipButton.IsEnabled = error is not null;
+    }
+
+    private void FavoriteButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_detail is not ValorantOwnedSkinItem skin)
+            return;
+        Locker.ToggleFavorite(skin);
+        SetFavorite(skin.IsFavorite);
+    }
+
+    private void LockerCosmetic_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is ValorantCosmeticGroup group)
+            Locker.OpenCosmetic(group);
+    }
+
+    /// <summary>Clic sur un cosmétique : carte ou titre équipé tout de suite ; tag ou flex : menu des emplacements de la roue.</summary>
+    private async void CosmeticItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not ValorantCosmetic item || Locker.OpenGroup is not { } group)
+            return;
+        if (group.Slots.Count > 0)
+        {
+            var menu = new MenuFlyout();
+            for (var i = 0; i < group.Slots.Count; i++)
+            {
+                var slot = i;
+                var entry = new MenuFlyoutItem { Text = group.Slots[i] };
+                entry.Click += async (_, _) => ShowCosmeticError(await Locker.EquipCosmeticAsync(item, slot));
+                menu.Items.Add(entry);
+            }
+            menu.ShowAt(button);
+            return;
+        }
+        if (group.Kind is "spray" or "flex")
+        {
+            ShowCosmeticError(Loc.T("Roue des expressions introuvable dans le casier renvoyé par Riot."));
+            return;
+        }
+        if (!item.IsEquipped)
+            ShowCosmeticError(await Locker.EquipCosmeticAsync(item, 0));
+    }
+
+    private void ShowCosmeticError(string? error)
+    {
+        if (error is not null)
+            Locker.ShowMessage(error);
+    }
+
     /// <summary>Clic sur une arme du casier : tous ses skins possédés.</summary>
     private void LockerWeapon_Click(object sender, RoutedEventArgs e)
     {
@@ -448,6 +550,7 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         _detail = item;
         _previewCts?.Cancel();
         var cts = _previewCts = new CancellationTokenSource();
+        SetLockerActions(item);
 
         DetailName.Text = name;
         DetailType.Text = type;
@@ -493,9 +596,17 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
                 var entries = bundle.Items is { Count: > 0 } items
                     ? await ValorantPreviewService.BundleAsync(items, language, cts.Token)
                     : [];
-                rows = entries.Select(en => new ValorantVariantItem(en.Name,
-                    en.Price > 0 ? $"{en.Kind} · {GameFormat.Price(en.Price)} VP" : en.Kind, en.Image, null, null,
-                    en.IsSkin ? en.Id : null)).ToList();
+                // Objets déjà possédés (compte affiché connecté dans le Riot Client) : grisés, « Possédé » à la place du prix.
+                var ownedIds = Valorant.SelectedAccount is { } account && bundle.Items is { Count: > 0 }
+                    ? await ValorantLockerService.OwnedAsync(account.Puuid, bundle.Items.Select(i => i.Type), cts.Token)
+                    : null;
+                rows = entries.Select(en =>
+                {
+                    var has = ownedIds?.Contains(en.Id) == true;
+                    return new ValorantVariantItem(en.Name,
+                        has ? $"{en.Kind} · {Loc.T("Possédé")}" : en.Price > 0 ? $"{en.Kind} · {GameFormat.Price(en.Price)} VP" : en.Kind,
+                        en.Image, null, null, en.IsSkin ? en.Id : null, null, has);
+                }).ToList();
                 if (rows.Count == 0)
                     SetText(DetailIntro, Loc.T("Contenu du pack indisponible : actualise la boutique Valorant."));
             }

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace AppBureau.Games;
 
@@ -23,11 +24,21 @@ public sealed record ValorantLivePlayer(
     string? PeakIcon,
     string? PeakColor,
     int ActWins,
-    int ActGames);
+    int ActGames,
+    // Sélection d'agents : false tant que l'agent n'est que survolé (il peut encore changer).
+    bool Locked = true,
+    // Nom caché par le joueur : on affiche son agent à la place.
+    bool Hidden = false);
+
+/// <summary>Forme récente d'un joueur : moyenne de ses 5 dernières parties ; Last = résultats (1 victoire, 0 nul, -1 défaite).</summary>
+public sealed record ValorantLiveStats(int Games, double Kd, int Acs, int Hs, IReadOnlyList<int> Last);
+
+/// <summary>Un skin équipé par un joueur de la partie.</summary>
+public sealed record ValorantLiveSkin(string Name, string WeaponName, string? Image, string? TierColor);
 
 /// <summary>Partie en cours : sélection d'agents (seule ton équipe est connue) ou partie lancée (les deux équipes).</summary>
 public sealed record ValorantLiveMatch(string MatchId, bool InAgentSelect, string MapName, string? MapImage, string QueueName,
-    IReadOnlyList<ValorantLivePlayer> Players);
+    IReadOnlyList<ValorantLivePlayer> Players, bool OnConsole = false);
 
 /// <summary>
 /// Tracker live : joueurs de la partie en cours (rang, RR, pic, victoires de l'acte), lus en lecture seule à travers le
@@ -61,21 +72,28 @@ public static class ValorantLiveService
         var queue = inGame ? root.Obj("MatchmakingData").Str("QueueID") ?? "" : root.Str("QueueID") ?? "";
 
         // Joueurs : en partie, tout le monde ; en sélection d'agents, seulement ton équipe.
-        var raw = new List<(string Puuid, bool Ally, string Agent, JsonElement Identity)>();
+        var raw = new List<(string Puuid, bool Ally, string Agent, JsonElement Identity, bool Locked)>();
         if (inGame)
         {
             var players = root.Arr("Players").ToList();
             var myTeam = players.FirstOrDefault(p => p.Str("Subject") == api.Puuid).Str("TeamID");
             foreach (var p in players)
                 if (p.Str("Subject") is { } id)
-                    raw.Add((id, p.Str("TeamID") == myTeam, p.Str("CharacterID") ?? "", p.Obj("PlayerIdentity")));
+                    raw.Add((id, p.Str("TeamID") == myTeam, p.Str("CharacterID") ?? "", p.Obj("PlayerIdentity"), true));
         }
         else
         {
             foreach (var p in root.Obj("AllyTeam").Arr("Players"))
                 if (p.Str("Subject") is { } id)
-                    raw.Add((id, true, p.Str("CharacterID") ?? "", p.Obj("PlayerIdentity")));
+                    raw.Add((id, true, p.Str("CharacterID") ?? "", p.Obj("PlayerIdentity"), p.Str("CharacterSelectionState") == "locked"));
         }
+
+        // Partie console : file « console_… » ou joueurs Xbox / PlayStation. Les rangs console se lisent avec l'en-tête console
+        // (avec celui du PC, tout le monde paraît non classé).
+        var everyone = inGame ? root.Arr("Players").ToList() : root.Obj("AllyTeam").Arr("Players").ToList();
+        var onConsole = queue.Contains("console", StringComparison.OrdinalIgnoreCase)
+                        || everyone.Any(p => p.Str("PlatformType") is { } t && Regex.IsMatch(t, "xbox|playstation|ps[45]|console", RegexOptions.IgnoreCase));
+        api = api with { Console = onConsole };
 
         var names = await NamesAsync(api, raw.Select(r => r.Puuid).ToList(), ct);
 
@@ -86,10 +104,13 @@ public static class ValorantLiveService
             var me = r.Puuid == api.Puuid;
             var agent = catalog.Agent(r.Agent);
             var rank = await RankAsync(api, catalog, r.Puuid, gate, ct);
+            var hidden = r.Identity.Obj("Incognito").ValueKind == JsonValueKind.True && !me;
             return rank with
             {
                 // Nom caché par le joueur : on ne le révèle pas (comme en jeu).
-                Name = r.Identity.Obj("Incognito").ValueKind == JsonValueKind.True && !me ? null : names.GetValueOrDefault(r.Puuid),
+                Name = hidden ? null : names.GetValueOrDefault(r.Puuid),
+                Hidden = hidden,
+                Locked = r.Locked,
                 IsMe = me,
                 IsAlly = r.Ally,
                 AgentName = agent.Name,
@@ -99,7 +120,7 @@ public static class ValorantLiveService
         }));
 
         var map = catalog.Map(mapId);
-        return new ValorantLiveMatch(matchId, !inGame, map.Name, map.Image, catalog.Queue(queue), players2);
+        return new ValorantLiveMatch(matchId, !inGame, map.Name, map.Image, catalog.Queue(queue), players2, onConsole);
     }
 
     private static async Task<string?> MatchIdAsync(ValorantStoreService.RiotApi api, string url, CancellationToken ct)
@@ -147,8 +168,9 @@ public static class ValorantLiveService
     private static async Task<ValorantLivePlayer> RankAsync(ValorantStoreService.RiotApi api, CareerCatalog catalog, string puuid,
         SemaphoreSlim gate, CancellationToken ct)
     {
+        var key = (api.Console ? "console:" : "pc:") + puuid;
         lock (Ranks)
-            if (Ranks.TryGetValue(puuid, out var known) && DateTimeOffset.UtcNow - known.At < TimeSpan.FromMinutes(10))
+            if (Ranks.TryGetValue(key, out var known) && DateTimeOffset.UtcNow - known.At < TimeSpan.FromMinutes(10))
                 return known.Rank;
 
         var unranked = catalog.Tier(catalog.CurrentActId ?? "", 0);
@@ -174,7 +196,7 @@ public static class ValorantLiveService
                 ActGames = info.Int("NumberOfGames"),
             };
             lock (Ranks)
-                Ranks[puuid] = (DateTimeOffset.UtcNow, player);
+                Ranks[key] = (DateTimeOffset.UtcNow, player);
             return player;
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException)
@@ -185,5 +207,99 @@ public static class ValorantLiveService
         {
             gate.Release();
         }
+    }
+
+    // Forme récente (puuid → stats), gardée le temps de la session ; 2 joueurs à la fois pour ménager le débit de Riot.
+    private static readonly Dictionary<string, ValorantLiveStats> Stats = [];
+    private static readonly SemaphoreSlim StatsGate = new(2);
+
+    /// <summary>
+    /// K/D, ACS, HS % et résultats des 5 dernières parties d'un joueur (détails gardés sur disque comme ceux de la carrière).
+    /// Null si Riot limite le débit : redemandé à la prochaine actualisation.
+    /// </summary>
+    public static async Task<ValorantLiveStats?> StatsAsync(string puuid, bool console, string language, CancellationToken ct)
+    {
+        lock (Stats)
+            if (Stats.TryGetValue(puuid, out var known))
+                return known;
+        await StatsGate.WaitAsync(ct);
+        try
+        {
+            var api = (await ValorantStoreService.ConnectAsync(ct)) with { Console = console };
+            var catalog = await CareerCatalog.GetAsync(language, ct);
+            using var history = await api.GetAsync($"{api.Pd}/match-history/v1/history/{puuid}?startIndex=0&endIndex=5", ct);
+            var games = new List<ValorantMatch>();
+            foreach (var id in history.RootElement.Arr("History").Select(h => h.Str("MatchID")).OfType<string>())
+            {
+                var json = ValorantMatchService.Read(id);
+                if (json is null)
+                {
+                    using var request = api.Request(HttpMethod.Get, $"{api.Pd}/match-details/v1/matches/{id}");
+                    using var response = await GameHttp.Client.SendAsync(request, ct);
+                    if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                        return null;
+                    if (!response.IsSuccessStatusCode)
+                        continue;
+                    json = await response.Content.ReadAsStringAsync(ct);
+                    ValorantMatchService.Save(id, json);
+                }
+                using var doc = JsonDocument.Parse(json);
+                if (ValorantCareerService.ParseMatch(doc.RootElement, puuid, catalog) is { } m)
+                    games.Add(m);
+            }
+            int kills = games.Sum(g => g.Kills), deaths = games.Sum(g => g.Deaths);
+            var shots = games.Sum(g => g.Headshots + g.Bodyshots + g.Legshots);
+            var stats = new ValorantLiveStats(games.Count, deaths > 0 ? (double)kills / deaths : kills,
+                games.Count > 0 ? (int)Math.Round(games.Average(g => (double)g.Score / Math.Max(1, g.Rounds))) : 0,
+                shots > 0 ? (int)Math.Round(100.0 * games.Sum(g => g.Headshots) / shots) : 0,
+                games.Select(g => g.Result).ToList());
+            lock (Stats)
+                Stats[puuid] = stats;
+            return stats;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or ValorantException)
+        {
+            return null;
+        }
+        finally
+        {
+            StatsGate.Release();
+        }
+    }
+
+    // Emplacements (sockets) d'une arme dans un loadout de partie : skin et variante.
+    private const string SkinSocket = "bcef87d6-209b-46c6-8b19-fbe40bd95abc";
+    private const string ChromaSocket = "3ad1b2b2-acdb-4524-852f-954a76ddae0a";
+
+    /// <summary>Skins équipés (hors standard) par un joueur de la partie en cours (core-game, ou pregame pour ton équipe).</summary>
+    public static async Task<IReadOnlyList<ValorantLiveSkin>> SkinsAsync(string matchId, bool inAgentSelect, string puuid, string language,
+        CancellationToken ct)
+    {
+        var api = await ValorantStoreService.ConnectAsync(ct);
+        var catalog = await ValorantWeaponCatalog.GetAsync(language, ct);
+        using var doc = await api.GetAsync($"{api.Glz}/{(inAgentSelect ? "pregame" : "core-game")}/v1/matches/{matchId}/loadouts", ct);
+        var skins = new List<ValorantLiveSkin>();
+        foreach (var entry in doc.RootElement.Arr("Loadouts"))
+        {
+            // core-game : { CharacterID, Loadout } ; pregame : le loadout directement.
+            var loadout = entry.Obj("Loadout").ValueKind == JsonValueKind.Object ? entry.Obj("Loadout") : entry;
+            if (loadout.Str("Subject") != puuid)
+                continue;
+            var items = loadout.Obj("Items");
+            foreach (var weapon in catalog.Weapons)
+            {
+                var item = items.ValueKind == JsonValueKind.Object
+                    ? items.EnumerateObject().FirstOrDefault(p => string.Equals(p.Name, weapon.Id, StringComparison.OrdinalIgnoreCase)).Value
+                    : default;
+                var sockets = item.Obj("Sockets");
+                if (sockets.Obj(SkinSocket).Obj("Item").Str("ID") is not { } skinId || catalog.Skin(skinId) is not { } skin
+                    || string.Equals(skinId, weapon.DefaultSkinId, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var chroma = sockets.Obj(ChromaSocket).Obj("Item").Str("ID");
+                skins.Add(new ValorantLiveSkin(skin.Name, weapon.Name, (chroma is null ? null : catalog.ChromaImage(chroma)) ?? skin.Image,
+                    catalog.Tier(skin.TierId).Color));
+            }
+        }
+        return skins;
     }
 }

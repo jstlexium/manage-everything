@@ -68,6 +68,9 @@ public static class ValorantStoreService
     private static readonly string ClientPlatform = Convert.ToBase64String(Encoding.UTF8.GetBytes(
         """{"platformType":"PC","platformOS":"Windows","platformOSVersion":"10.0.19042.1.256.64bit","platformChipset":"Unknown"}"""));
 
+    private static readonly string ConsolePlatform = Convert.ToBase64String(Encoding.UTF8.GetBytes(
+        """{"platformType":"xbox","platformOS":"xbox","platformOSVersion":"10.0","platformChipset":"Unknown"}"""));
+
     // L'API locale du Riot Client a un certificat auto-signé : accepté pour 127.0.0.1 uniquement.
     private static readonly HttpClient Local = new(new HttpClientHandler
     {
@@ -134,12 +137,15 @@ public static class ValorantStoreService
     /// <summary>Session du compte connecté dans le Riot Client : de quoi interroger les serveurs de Riot (jetons en mémoire seulement).</summary>
     internal sealed record RiotApi(string Puuid, string Player, string Pd, string AccessToken, string Entitlement, string Version, string Glz)
     {
+        /// <summary>Vrai : en-tête de plateforme console → Riot renvoie l'historique et les rangs console (Xbox / PlayStation).</summary>
+        public bool Console { get; init; }
+
         public HttpRequestMessage Request(HttpMethod method, string url)
         {
             var request = new HttpRequestMessage(method, url);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
             request.Headers.Add("X-Riot-Entitlements-JWT", Entitlement);
-            request.Headers.Add("X-Riot-ClientPlatform", ClientPlatform);
+            request.Headers.Add("X-Riot-ClientPlatform", Console ? ConsolePlatform : ClientPlatform);
             request.Headers.Add("X-Riot-ClientVersion", Version);
             return request;
         }
@@ -309,6 +315,37 @@ public static class ValorantStoreService
         {
             return null;
         }
+    }
+
+    /// <summary>API locale du Riot Client (chat, amis) : GET, ou POST avec un corps JSON. Erreur lisible si le client est fermé.</summary>
+    internal static async Task<JsonDocument> LocalAsync(HttpMethod method, string path, string? json, CancellationToken ct)
+    {
+        var (port, password) = ReadLockfile()
+            ?? throw new ValorantException(ValorantError.NotRunning, Loc.T("Le Riot Client n'est pas ouvert."));
+        using var request = new HttpRequestMessage(method, $"https://127.0.0.1:{port}{path}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes("riot:" + password)));
+        if (json is not null)
+            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        try
+        {
+            using var response = await Local.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode)
+                throw new ValorantException(ValorantError.NotLoggedIn, Loc.T("Chat Riot indisponible : connecte-toi dans le Riot Client."));
+            return JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        }
+        catch (HttpRequestException)
+        {
+            throw new ValorantException(ValorantError.NotRunning, Loc.T("Le Riot Client ne répond pas. Ouvre-le puis réessaie."));
+        }
+    }
+
+    /// <summary>PUT ou POST JSON sur un serveur de Riot ; erreur lisible si la réponse n'est pas 2xx.</summary>
+    internal static async Task<JsonDocument> SendJsonAsync(RiotApi api, HttpMethod method, string url, string json, CancellationToken ct)
+    {
+        var request = api.Request(method, url);
+        request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var response = await SendAsync(request, ct);
+        return await ReadStoreAsync(response, ct);
     }
 
     private static async Task<JsonDocument> LocalGetAsync(string url, string basic, CancellationToken ct)

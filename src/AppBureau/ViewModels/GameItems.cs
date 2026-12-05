@@ -236,8 +236,10 @@ public sealed class GameEntry(string key, string name, string glyph) : Observabl
 
 /// <summary>Une ligne de la fiche Valorant : niveau, variante de couleur ou objet d'un pack.</summary>
 public sealed class ValorantVariantItem(string name, string type, string? image, string? icon, string? video, string? skinLevelId = null,
-    string? youTubeId = null)
+    string? youTubeId = null, bool owned = false)
 {
+    /// <summary>Objet d'un pack déjà possédé : grisé dans la liste.</summary>
+    public double Opacity => owned ? 0.45 : 1;
     private ImageSource? _icon;
     private ImageSource? _image;
 

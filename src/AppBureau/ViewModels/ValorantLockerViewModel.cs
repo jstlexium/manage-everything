@@ -5,9 +5,21 @@ using Windows.UI;
 
 namespace AppBureau.ViewModels;
 
-/// <summary>Un skin possédé (vignette du casier).</summary>
-public sealed class ValorantOwnedSkinItem(ValorantOwnedSkin skin)
+/// <summary>Un skin du catalogue (vignette du casier) : possédé ou non, favori ou non.</summary>
+public sealed class ValorantOwnedSkinItem(ValorantOwnedSkin skin, bool favorite = false) : ObservableObject
 {
+    private bool _favorite = favorite;
+
+    public bool IsOwned => Skin.LevelsOwned > 0;
+    public double PictureOpacity => IsOwned ? 1 : 0.5;
+    public bool IsNotOwned => !IsOwned;
+
+    public bool IsFavorite
+    {
+        get => _favorite;
+        set => SetProperty(ref _favorite, value);
+    }
+
     private ImageSource? _image;
     private ImageSource? _tierIcon;
 
@@ -25,6 +37,8 @@ public sealed class ValorantOwnedSkinItem(ValorantOwnedSkin skin)
         get
         {
             var parts = new List<string>();
+            if (!IsOwned)
+                return Loc.T("Non possédé");
             if (Skin.LevelsTotal > 1)
                 parts.Add(Loc.F("Niv. {0}/{1}", Skin.LevelsOwned, Skin.LevelsTotal));
             if (Skin.ChromasTotal > 1)
@@ -89,6 +103,13 @@ public sealed class ValorantLockerViewModel : ObservableObject
     private string _countText = "";
     private string _fetchedText = "";
     private ImageSource? _cardImage;
+    // Catalogue ouvert : une arme (id) ou tous les skins (null) ; recherche et filtre Tous / Possédés / Favoris.
+    private string? _browseTitle;
+    private string? _browseWeapon;
+    private string _search = "";
+    private int _browseFilter;
+    private ValorantCosmeticGroup? _cosmetic;
+    private string? _cosmeticsPuuid;
 
     /// <summary>Les 4 colonnes du casier du jeu : armes de poing | PM et fusils à pompe | fusils et mêlée | précision et mitrailleuses.</summary>
     public ObservableCollection<ValorantLoadoutGroup> Column0 { get; } = [];
@@ -97,8 +118,39 @@ public sealed class ValorantLockerViewModel : ObservableObject
     public ObservableCollection<ValorantLoadoutGroup> Column3 { get; } = [];
     private ObservableCollection<ValorantLoadoutGroup>[] Columns => [Column0, Column1, Column2, Column3];
 
-    /// <summary>Skins possédés de l'arme ouverte (standard compris).</summary>
+    /// <summary>Skins du catalogue ouvert (filtrés, 150 au plus).</summary>
     public ObservableCollection<ValorantOwnedSkinItem> Skins { get; } = [];
+
+    /// <summary>Cartes, titres, tags, flex possédés (Riot Client connecté sur ce compte).</summary>
+    public ObservableCollection<ValorantCosmeticGroup> Cosmetics { get; } = [];
+    public ObservableCollection<ValorantCosmetic> CosmeticItems { get; } = [];
+    public bool HasCosmetics => Cosmetics.Count > 0;
+    public bool IsCosmeticOpen => _cosmetic is not null;
+    public string CosmeticTitle => _cosmetic?.Title ?? "";
+    public ValorantCosmeticGroup? OpenGroup => _cosmetic;
+
+    public string SearchText
+    {
+        get => _search;
+        set
+        {
+            if (SetProperty(ref _search, value ?? ""))
+                ApplyBrowse();
+        }
+    }
+
+    /// <summary>0 Tous, 1 Possédés, 2 Favoris.</summary>
+    public int BrowseFilter
+    {
+        get => _browseFilter;
+        set
+        {
+            if (value >= 0 && SetProperty(ref _browseFilter, value))
+                ApplyBrowse();
+        }
+    }
+
+    public string FavoritesText => Loc.F("Favoris ({0})", ValorantLoadoutService.Wishlist().Count);
 
     /// <summary>Arme dont on regarde les skins (null = vue du casier).</summary>
     public ValorantLoadoutItem? SelectedWeapon
@@ -116,9 +168,9 @@ public sealed class ValorantLockerViewModel : ObservableObject
         }
     }
 
-    public bool IsWeaponOpen => _weapon is not null;
-    public bool IsWeaponClosed => _weapon is null;
-    public string WeaponTitle => _weapon?.WeaponName ?? "";
+    public bool IsWeaponOpen => _browseTitle is not null;
+    public bool IsWeaponClosed => _browseTitle is null && _cosmetic is null;
+    public string WeaponTitle => _browseTitle ?? "";
     public string WeaponCount => Loc.Plural(Skins.Count, "{0} skin", "{0} skins");
 
     public bool HasLocker => _locker is not null;
@@ -191,6 +243,8 @@ public sealed class ValorantLockerViewModel : ObservableObject
 
     public void Refresh() => _ = LoadAsync();
 
+    public void ShowMessage(string text) => Message = text;
+
     private async Task LoadAsync()
     {
         _cts?.Cancel();
@@ -211,6 +265,7 @@ public sealed class ValorantLockerViewModel : ObservableObject
             _fetched.Add(locker.Puuid);
             Message = "";
             await ShowAsync(locker);
+            await LoadCosmeticsAsync(cts.Token);
         }
         catch (OperationCanceledException)
         {
@@ -264,34 +319,202 @@ public sealed class ValorantLockerViewModel : ObservableObject
         foreach (var group in loadout.GroupBy(w => w.Slot.Category))
             Columns[Column(group.Key)].Add(new ValorantLoadoutGroup(CategoryTitle(group.Key), group.ToList()));
 
-        // L'arme ouverte reste ouverte (casier relu, changement de langue).
-        if (loadout.FirstOrDefault(w => w.Slot.WeaponId == weaponId) is { } same)
-            OpenWeapon(same);
+        // Le catalogue ouvert reste ouvert (casier relu après « Équiper », changement de langue).
+        if (_cosmetic is not null && locker is not null)
+            RaiseViews();
+        else if (_browseTitle is not null && locker is not null && (_browseWeapon is null || weaponId is not null))
+        {
+            if (loadout.FirstOrDefault(w => w.Slot.WeaponId == weaponId) is { } same)
+                SelectedWeapon = same;
+            ApplyBrowse();
+            RaiseViews();
+        }
         else
             CloseWeapon();
+        // Cosmétiques d'un autre compte : effacés (relus quand ce compte est connecté).
+        if (_cosmeticsPuuid != locker?.Puuid)
+        {
+            Cosmetics.Clear();
+            _cosmetic = null;
+            OnPropertyChanged(nameof(HasCosmetics));
+        }
         foreach (var name in new[] { nameof(HasLocker), nameof(HasNoLocker), nameof(LevelText) })
             OnPropertyChanged(name);
     }
 
-    /// <summary>Clic sur une arme : ses skins possédés (standard compris), les plus rares d'abord.</summary>
+    /// <summary>Clic sur une arme : tous ses skins du jeu, possédés d'abord.</summary>
     public void OpenWeapon(ValorantLoadoutItem weapon)
     {
-        var skins = _all.Where(s => s.Skin.WeaponId == weapon.Slot.WeaponId).ToList();
-        if (_locker is not null && _catalog is not null
-            && ValorantLockerService.StandardSkin(_locker, _catalog, weapon.Slot.WeaponId) is { } standard
-            && skins.All(s => s.Skin.SkinId != standard.SkinId))
-            skins.Add(new ValorantOwnedSkinItem(standard));
-        Skins.Clear();
-        foreach (var s in skins.OrderByDescending(s => s.IsEquipped).ThenByDescending(s => s.Skin.TierRank).ThenBy(s => s.Name))
-            Skins.Add(s);
         SelectedWeapon = weapon;
+        Browse(weapon.WeaponName, weapon.Slot.WeaponId, 0);
+    }
+
+    /// <summary>Tous les skins du jeu (recherche) ; <paramref name="favorites"/> : seulement les favoris.</summary>
+    public void OpenAll(bool favorites)
+    {
+        SelectedWeapon = null;
+        Browse(Loc.T("Tous les skins"), null, favorites ? 2 : 0);
+    }
+
+    public void OpenAllSkins() => OpenAll(false);
+    public void OpenFavorites() => OpenAll(true);
+
+    private void Browse(string title, string? weaponId, int filter)
+    {
+        _cosmetic = null;
+        _browseTitle = title;
+        _browseWeapon = weaponId;
+        _search = "";
+        _browseFilter = filter;
+        foreach (var name in new[] { nameof(SearchText), nameof(BrowseFilter), nameof(IsCosmeticOpen) })
+            OnPropertyChanged(name);
+        ApplyBrowse();
+        RaiseViews();
+    }
+
+    private void ApplyBrowse()
+    {
+        Skins.Clear();
+        if (_browseTitle is null || _catalog is null || _locker is null)
+            return;
+        var owned = _all.ToDictionary(s => s.Skin.SkinId, StringComparer.OrdinalIgnoreCase);
+        var wish = ValorantLoadoutService.Wishlist();
+        var words = _search.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var list = new List<ValorantOwnedSkinItem>();
+        foreach (var skin in _catalog.Skins)
+        {
+            if (_browseWeapon is not null && !string.Equals(skin.WeaponId, _browseWeapon, StringComparison.OrdinalIgnoreCase)
+                || _catalog.IsRandom(skin.Id) || skin.Image is null
+                || !words.All(w => skin.Name.Contains(w, StringComparison.CurrentCultureIgnoreCase)))
+                continue;
+            ValorantOwnedSkinItem item;
+            if (owned.TryGetValue(skin.Id, out var mine))
+                item = new ValorantOwnedSkinItem(mine.Skin, wish.Contains(skin.Id));
+            else if (string.Equals(_catalog.Weapon(skin.WeaponId).DefaultSkinId, skin.Id, StringComparison.OrdinalIgnoreCase)
+                     && ValorantLockerService.StandardSkin(_locker, _catalog, skin.WeaponId) is { } standard)
+                item = new ValorantOwnedSkinItem(standard, wish.Contains(skin.Id));
+            else
+            {
+                var weapon = _catalog.Weapon(skin.WeaponId);
+                var tier = _catalog.Tier(skin.TierId);
+                item = new ValorantOwnedSkinItem(new ValorantOwnedSkin(skin.Id, skin.Name, skin.WeaponId, weapon.Name, weapon.Order, skin.Image,
+                    tier.Icon, tier.Color, tier.Rank, 0, skin.Levels.Count, 0, Math.Max(1, skin.Chromas.Count), false,
+                    skin.Levels.FirstOrDefault()), wish.Contains(skin.Id));
+            }
+            if (_browseFilter == 1 && !item.IsOwned || _browseFilter == 2 && !item.IsFavorite)
+                continue;
+            list.Add(item);
+        }
+        // 150 vignettes au plus : la recherche affine (tous les skins = plus de 2 000).
+        foreach (var s in list.OrderByDescending(s => s.IsEquipped).ThenByDescending(s => s.IsOwned).ThenBy(s => s.Skin.WeaponOrder)
+                     .ThenByDescending(s => s.Skin.TierRank).ThenBy(s => s.Name).Take(150))
+            Skins.Add(s);
         OnPropertyChanged(nameof(WeaponCount));
     }
 
     public void CloseWeapon()
     {
         SelectedWeapon = null;
+        _browseTitle = null;
+        _cosmetic = null;
         Skins.Clear();
+        CosmeticItems.Clear();
+        RaiseViews();
+    }
+
+    private void RaiseViews()
+    {
+        foreach (var name in new[] { nameof(IsWeaponOpen), nameof(IsWeaponClosed), nameof(WeaponTitle), nameof(WeaponCount),
+                     nameof(IsCosmeticOpen), nameof(CosmeticTitle), nameof(FavoritesText) })
+            OnPropertyChanged(name);
+    }
+
+    /// <summary>Ajoute ou retire un skin des favoris (liste de souhaits).</summary>
+    public void ToggleFavorite(ValorantOwnedSkinItem item)
+    {
+        item.IsFavorite = ValorantLoadoutService.ToggleWish(item.Skin.SkinId);
+        OnPropertyChanged(nameof(FavoritesText));
+        if (_browseFilter == 2)
+            ApplyBrowse();
+    }
+
+    /// <summary>Variantes possédées d'un skin possédé : (id, nom) ; la 1re est la version de base.</summary>
+    public List<(string Id, string Name)> OwnedChromas(ValorantOwnedSkinItem item)
+    {
+        if (_catalog?.Skin(item.Skin.SkinId) is not { } skin || _locker is null || !item.IsOwned)
+            return [];
+        var chromas = _locker.OwnedChromas.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return skin.Chromas.Where((c, i) => i == 0 || chromas.Contains(c)).Select(c => (c, _catalog.ChromaName(c))).ToList();
+    }
+
+    /// <summary>Équipe un skin possédé (niveau le plus haut possédé, variante donnée) puis relit le casier.</summary>
+    public async Task<string?> EquipAsync(ValorantOwnedSkinItem item, string chromaId)
+    {
+        if (_catalog?.Skin(item.Skin.SkinId) is not { } skin || _locker is null)
+            return Loc.T("Skin inconnu");
+        var levels = _locker.OwnedLevels.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var level = skin.Levels.LastOrDefault(levels.Contains) ?? skin.Levels.FirstOrDefault() ?? "";
+        try
+        {
+            await ValorantLoadoutService.EquipSkinAsync(skin.WeaponId, skin.Id, level, chromaId, CancellationToken.None);
+            Refresh();
+            return null;
+        }
+        catch (ValorantException ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    // ---- Cosmétiques : cartes, titres, tags, flex ----
+
+    public void OpenCosmetic(ValorantCosmeticGroup group)
+    {
+        SelectedWeapon = null;
+        _browseTitle = null;
+        _cosmetic = group;
+        CosmeticItems.Clear();
+        foreach (var item in group.Items)
+            CosmeticItems.Add(item);
+        RaiseViews();
+    }
+
+    /// <summary>Équipe une carte, un titre, ou un tag / flex à l'emplacement donné ; puis relit les cosmétiques.</summary>
+    public async Task<string?> EquipCosmeticAsync(ValorantCosmetic item, int slot)
+    {
+        if (_cosmetic is not { } group)
+            return null;
+        try
+        {
+            await ValorantLoadoutService.EquipCosmeticAsync(group, item.Id, slot, CancellationToken.None);
+            Refresh();
+            return null;
+        }
+        catch (ValorantException ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    private async Task LoadCosmeticsAsync(CancellationToken ct)
+    {
+        try
+        {
+            var (puuid, groups) = await ValorantLoadoutService.CosmeticsAsync(Loc.IsEnglish ? "en-US" : "fr-FR", ct);
+            if (ct.IsCancellationRequested || puuid != _puuid)
+                return;
+            _cosmeticsPuuid = puuid;
+            Cosmetics.Clear();
+            foreach (var g in groups)
+                Cosmetics.Add(g);
+            // Liste ouverte : relue avec le nouvel objet équipé.
+            if (_cosmetic is not null && groups.FirstOrDefault(g => g.Kind == _cosmetic.Kind) is { } same)
+                OpenCosmetic(same);
+            OnPropertyChanged(nameof(HasCosmetics));
+        }
+        catch (Exception ex) when (ex is ValorantException or System.Text.Json.JsonException or HttpRequestException)
+        {
+        }
     }
 
     // Colonne du casier du jeu pour chaque catégorie.

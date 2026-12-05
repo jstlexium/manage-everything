@@ -152,7 +152,7 @@ main, .sheet-body { zoom: var(--z, 1); }
 .zoom button:disabled { opacity: .3; }
 /* Packs et bannières suivent le zoom comme les vignettes (sinon ils restent pleine largeur). */
 .packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-#main > .hero { max-width: 360px; }
+#main > .hero, #main > div > .hero { max-width: 360px; }
 .packs .hero { width: 100%; max-width: 360px; }
 /* Carrière : rang par acte */
 .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
@@ -228,3 +228,36 @@ img.vic.killer { outline: 1.5px solid var(--bad); }
 .mastery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .mastery .stat { display: flex; align-items: center; gap: 10px; }
 .mastery img { width: 40px; height: 40px; border-radius: 8px; background: var(--panel2); object-fit: cover; flex: none; }
+
+/* Boutique : objets d'un pack déjà possédés */
+.tile.owned { opacity: .45; }
+.tile.owned .badge { background: var(--good); color: #062; }
+/* Casier : catalogue de skins, favoris, actions */
+.tile.notowned .pic img { opacity: .55; filter: grayscale(.5); }
+.tile .star { position: absolute; top: 6px; right: 8px; color: var(--gold); font-size: 15px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+input.search { width: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--text); font: inherit; -webkit-user-select: text; user-select: text; }
+.sheet-body .seg { margin-bottom: 10px; }
+.chips button { border-radius: 999px; background: var(--panel2); }
+/* Partie en cours : carte joueur façon tracker (K/D, ACS, HS %, pic, 5 dernières) */
+.pcard { background: var(--panel); border-radius: 14px; padding: 10px 12px; border-left: 4px solid var(--good); }
+.pcard.enemy { border-left-color: var(--bad); }
+.pcard.me { border-left-color: var(--gold); }
+.pcard img.agent { width: 44px; height: 44px; border-radius: 10px; flex: none; background: var(--panel2); }
+.pcard img.agent.hover { opacity: .45; outline: 2px dashed var(--dim); outline-offset: -2px; }
+.pname { font-weight: 700; font-size: 15px; display: block; max-width: 100%; text-align: left; padding: 0; }
+.pname.link { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.prank { display: flex; flex-direction: column; align-items: center; max-width: 92px; text-align: center; }
+.prank img.tier { width: 34px; height: 34px; }
+.prank .small { font-size: 11px; font-weight: 650; }
+.chev { color: var(--dim); transition: transform .2s; }
+.pcard.open .chev { transform: rotate(180deg); }
+.pstats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 8px; text-align: center; }
+.pstats .v { font-size: 16px; font-weight: 750; min-height: 20px; display: flex; justify-content: center; align-items: center; gap: 3px; }
+.pstats .k { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+.pstats .cell:nth-child(4) .v { font-size: 12px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); display: inline-block; }
+.dot.w { background: var(--good); }
+.dot.l { background: var(--bad); }
+.pskins:not(:empty) { margin-top: 10px; }

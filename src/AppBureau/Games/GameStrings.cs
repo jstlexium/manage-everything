@@ -519,5 +519,62 @@ internal static class GameStrings
         ["Chiffre : tes kills · survole une manche pour le détail"] = "Number: your kills · hover a round for details",
         ["TA MANCHE"] = "YOUR ROUND",
         ["Voir le détail (variantes, animations)"] = "See details (variants, animations)",
+
+        // ---- Live : console, agent non verrouillé, forme récente, skins des joueurs ----
+        ["CONSOLE"] = "CONSOLE",
+        ["Choix en cours"] = "Picking",
+        ["{0} (pas verrouillé)"] = "{0} (not locked)",
+        ["Pas verrouillé"] = "Not locked",
+        ["5 DERNIÈRES"] = "LAST 5",
+        ["Moyenne des 5 dernières parties (toutes files)"] = "Average of the last 5 matches (all queues)",
+        ["Skins"] = "Skins",
+        ["Voir ses skins équipés"] = "See their equipped skins",
+        ["Que des skins standard."] = "Only default skins.",
+        ["Skins visibles au lancement de la partie."] = "Skins show once the match starts.",
+        ["Lu en lecture seule à travers le Riot Client de ce PC (API non officielle du jeu), actualisé toutes les 20 s (4 s en sélection des agents). Les joueurs qui cachent leur nom restent anonymes : leur agent s'affiche à la place. Clique sur un nom pour ouvrir son profil tracker.gg, sur Skins pour voir ses skins équipés."]
+            = "Read-only through this PC's Riot Client (unofficial game API), refreshed every 20 s (4 s in agent select). Players who hide their name stay anonymous: their agent shows instead. Click a name to open their tracker.gg profile, Skins to see their equipped skins.",
+
+        // ---- Carrière : classé / non classé ----
+        ["Classé"] = "Ranked",
+        ["Non classé (tous les autres modes)"] = "Unranked (all other modes)",
+
+        // ---- Casier : catalogue, favoris, équiper, cosmétiques ----
+        ["Tous les skins"] = "All skins",
+        ["Favoris ({0})"] = "Favorites ({0})",
+        ["Favoris"] = "Favorites",
+        ["Possédés"] = "Owned",
+        ["Non possédé"] = "Not owned",
+        ["Rechercher un skin"] = "Search a skin",
+        ["Équiper"] = "Equip",
+        ["Ajouter aux favoris"] = "Add to favorites",
+        ["Enregistrement…"] = "Saving…",
+        ["Équipé : visible en jeu à la prochaine partie."] = "Equipped: visible in game from the next match.",
+        ["COSMÉTIQUES"] = "COSMETICS",
+        ["Clic sur un objet pour l'équiper."] = "Click an item to equip it.",
+        ["Cartes de joueur"] = "Player cards",
+        ["Titres"] = "Titles",
+        ["Tags"] = "Sprays",
+        ["Flex"] = "Flex",
+        ["{0} possédé"] = "{0} owned",
+        ["{0} possédés"] = "{0} owned",
+        ["Emplacement {0} : {1}"] = "Slot {0}: {1}",
+        ["Vide"] = "Empty",
+        ["Arme absente du casier renvoyé par Riot."] = "Weapon missing from the loadout Riot returned.",
+        ["Emplacement introuvable dans le casier renvoyé par Riot."] = "Slot not found in the loadout Riot returned.",
+        ["Roue des expressions introuvable dans le casier renvoyé par Riot."] = "Expression wheel not found in the loadout Riot returned.",
+
+        // ---- Amis Riot et chat ----
+        ["Amis Riot en ligne et chat"] = "Online Riot friends and chat",
+        ["AMIS"] = "FRIENDS",
+        ["Choisis un ami pour discuter."] = "Pick a friend to chat.",
+        ["Écris un message…"] = "Write a message…",
+        ["Envoyer"] = "Send",
+        ["En ligne"] = "Online",
+        ["En ligne ({0})"] = "Online ({0})",
+        ["absent"] = "away",
+        ["en partie"] = "in match",
+        ["sélection des agents"] = "agent select",
+        ["dans les menus"] = "in menus",
+        ["Chat Riot indisponible : connecte-toi dans le Riot Client."] = "Riot chat unavailable: sign in to the Riot Client.",
     };
 }

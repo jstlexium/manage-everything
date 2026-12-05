@@ -68,7 +68,7 @@ public static class ValorantMatchService
         }
     }
 
-    private static string? Read(string id)
+    internal static string? Read(string id)
     {
         try
         {

@@ -77,6 +77,15 @@ const Riot = {
   },
 };
 
+/** Objets possédés d'un type (ids en minuscules), gardés le temps de la session. */
+const ownedCache = {};
+function ownedSet(s, type) {
+  const key = s.puuid + type;
+  return ownedCache[key] || (ownedCache[key] = Riot.get(`${s.pd}/store/v1/entitlements/${s.puuid}/${type}`)
+    .then((r) => new Set((r.Entitlements || []).map((e) => (e.ItemID || '').toLowerCase())))
+    .catch((e) => { delete ownedCache[key]; throw e; }));
+}
+
 const needsLogin = (e) => e && (e.message === 'login' || e.message === 'cancel');
 
 /** Page « connecte-toi » ; sinon la page demandée. */
@@ -143,6 +152,7 @@ async function vCatalog() {
       const levels = s.levels || [], chromas = s.chromas || [];
       const skin = {
         id: s.uuid, name: s.displayName, weaponId: w.uuid, tierId: s.contentTierUuid, levels, chromas,
+        random: /Random/i.test(s.assetPath || ''), // « Skin favori aléatoire » : pas un vrai skin
         image: s.displayIcon || (levels.find((l) => l.displayIcon) || {}).displayIcon || (chromas.find((c) => c.fullRender) || {}).fullRender,
       };
       cat.skin[s.uuid] = skin;
@@ -159,10 +169,11 @@ function priceTag(price, base) {
   return h('span.price', img(currencyIcon(V.vp)), fmt(price), base && base > price ? h('s', fmt(base)) : null);
 }
 
-function skinTile(cat, levelId, price, base, badge) {
+function skinTile(cat, levelId, price, base, badge, owned) {
   const skin = cat.level[(levelId || '').toLowerCase()];
   const tier = tierOf(cat, skin);
-  return h('button.tile', {
+  if (owned) badge = 'Possédé';
+  return h('button.tile' + (owned ? '.owned' : ''), {
     style: tier.color ? { boxShadow: `inset 0 -3px 0 ${tier.color}` } : null,
     onclick: () => skin && skinSheet(skin),
   },
@@ -173,8 +184,14 @@ function skinTile(cat, levelId, price, base, badge) {
     price ? priceTag(price, base) : null));
 }
 
-// ---- Fiche d'un skin : niveaux, variantes, vidéos ----
-function skinSheet(skin) {
+const chromaName = (c) => {
+  const n = c.displayName || '';
+  const open = n.lastIndexOf('(');
+  return open >= 0 && n.endsWith(')') ? n.slice(open + 1, -1).trim() : 'Base';
+};
+
+// ---- Fiche d'un skin : niveaux, variantes, vidéos ; `actions` (équiper, favori) et `back` (retour au catalogue) facultatifs ----
+function skinSheet(skin, actions, back) {
   const levelName = (l, i) => {
     const effect = {
       VFX: 'effets visuels', Animation: 'animation', Finisher: 'finisher', SoundEffects: 'sons',
@@ -182,11 +199,6 @@ function skinSheet(skin) {
       TopFrag: 'top frag', AttackerDefenderSwap: 'selon le camp',
     }[(l.levelItem || '').split('::').pop()];
     return `Niveau ${i + 1}` + (effect ? ' · ' + effect : '');
-  };
-  const chromaName = (c) => {
-    const n = c.displayName || '';
-    const open = n.lastIndexOf('(');
-    return open >= 0 && n.endsWith(')') ? n.slice(open + 1, -1).trim() : 'Base';
   };
   const variants = [
     ...skin.levels.map((l, i) => ({ name: levelName(l, i), image: l.displayIcon || skin.image, video: l.streamedVideo })),
@@ -208,7 +220,8 @@ function skinSheet(skin) {
     const en = V.lang === 'en-US' ? skin.name : ((await vapi(`/v1/weapons/skins/${skin.id}`).catch(() => null)) || {}).displayName || skin.name;
     return [`${en} Valorant skin showcase`, en];
   };
-  openSheet(h('h3', skin.name), stage, bar, h('div', { style: { marginTop: '10px' } }, youtubeButton(yt)));
+  openSheet(back ? h('button.btn.ghost.small', { onclick: back }, '← Retour') : null, h('h3', skin.name), stage, bar,
+    actions && actions.length ? h('div.actions', actions) : null, h('div', { style: { marginTop: '10px' } }, youtubeButton(yt)));
   const first = variants.findIndex((v) => v.video);
   show(variants[Math.max(0, first)] || { image: skin.image }, bar.children[Math.max(0, first)]);
 }
@@ -220,6 +233,7 @@ async function renderStore(ctx) {
     let r = await Riot.req(`${s.pd}/store/v3/storefront/${s.puuid}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     if (r.status === 404 || r.status === 405) r = await Riot.req(`${s.pd}/store/v2/storefront/${s.puuid}`);
     const store = parseOk(r);
+    for (const k of Object.keys(ownedCache)) delete ownedCache[k]; // un achat fait en jeu doit se voir
     const wallet = await Riot.get(`${s.pd}/store/v1/wallet/${s.puuid}`).catch(() => null);
     const now = Date.now();
     const cost = (c) => (c && c[V.vp]) || 0;
@@ -250,7 +264,7 @@ async function renderStore(ctx) {
       if (!info.displayIcon) info.displayIcon = `https://media.valorant-api.com/bundles/${b.DataAssetID}/displayicon.png`;
       const seconds = b.DurationRemainingInSeconds > 0 ? b.DurationRemainingInSeconds : featured.BundleRemainingDurationInSeconds;
       const price = cost(b.TotalDiscountedCost) || cost(b.TotalBaseCost);
-      packs.append(h('button.hero', { style: { textAlign: 'left' }, onclick: () => bundleSheet(cat, info, b.Items || []) },
+      packs.append(h('button.hero', { style: { textAlign: 'left' }, onclick: () => bundleSheet(cat, info, b.Items || [], s) },
         img(info.displayIcon || info.displayIcon2),
         h('div.over',
           h('div.name', info.displayName || 'Pack'),
@@ -267,13 +281,17 @@ async function renderStore(ctx) {
   });
 }
 
-async function bundleSheet(cat, info, items) {
+async function bundleSheet(cat, info, items, s) {
   const body = openSheet(h('h3', info.displayName || 'Pack'), img(info.displayIcon), spinner());
   const kinds = V_KINDS;
+  // Objets du pack déjà possédés : grisés avec « Possédé ».
+  const has = async (item) => (await ownedSet(s, (item.ItemTypeID || '').toLowerCase()).catch(() => new Set()))
+    .has((item.ItemID || '').toLowerCase());
   const tiles = await Promise.all(items.map(async (i) => {
     const item = i.Item || {};
     const price = i.DiscountedPrice || i.BasePrice || 0;
-    if ((item.ItemTypeID || '').toLowerCase() === V.skinLevelType) return [1, price, skinTile(cat, item.ItemID, price)];
+    const owned = await has(item);
+    if ((item.ItemTypeID || '').toLowerCase() === V.skinLevelType) return [1, price, skinTile(cat, item.ItemID, price, 0, null, owned)];
     const [kind, path, field] = kinds[(item.ItemTypeID || '').toLowerCase()] || ['Objet', '', ''];
     let name = kind, pic = null;
     if (path) {
@@ -283,73 +301,195 @@ async function bundleSheet(cat, info, items) {
         pic = field ? d[field] || d.displayIcon : null;
       } catch { /* nom générique */ }
     }
-    return [0, price, h('div.tile', h('div.pic', img(pic)), h('div.meta', h('div.name', name), h('div.sub', kind)))];
+    return [0, price, h('div.tile' + (owned ? '.owned' : ''), h('div.pic', img(pic)), owned ? h('span.badge', 'Possédé') : null,
+      h('div.meta', h('div.name', name), h('div.sub', kind)))];
   }));
   tiles.sort((a, b) => b[0] - a[0] || b[1] - a[1]);
   body.lastChild.replaceWith(h('div.grid', { style: { marginTop: '12px' } }, tiles.map((t) => t[2])));
 }
 
 // ======================= Casier =======================
+// Équiper = relire playerloadout puis le renvoyer modifié (PUT, même version), comme le salon du jeu : le jeu n'a pas besoin d'être lancé.
+const WISH = 'val-wish';
+const wishlist = () => { try { return new Set(JSON.parse(localStorage.getItem(WISH)) || []); } catch { return new Set(); } };
+function toggleWish(id) {
+  const w = wishlist();
+  if (w.has(id)) w.delete(id); else w.add(id);
+  try { localStorage.setItem(WISH, JSON.stringify([...w])); } catch { /* sans stockage */ }
+  return w.has(id);
+}
+
+async function loadLocker(s) {
+  const [levels, chromas] = await Promise.all([ownedSet(s, V.skinLevelType), ownedSet(s, V.chromaType)]);
+  for (const version of ['v3', 'v2']) {
+    const loadout = await Riot.get(`${s.pd}/personalization/${version}/players/${s.puuid}/playerloadout`).catch(() => null);
+    if (loadout) return { s, version, loadout, levels, chromas };
+  }
+  throw new Error('Riot ne renvoie pas ton équipement : réessaie dans un instant.');
+}
+
+/** Applique `change` au casier et l'enregistre chez Riot ; en cas d'échec, remet l'ancien et l'affiche. */
+async function equip(st, change) {
+  const before = JSON.stringify(st.loadout);
+  change(st.loadout);
+  try {
+    const r = await Riot.req(`${st.s.pd}/personalization/${st.version}/players/${st.s.puuid}/playerloadout`,
+      { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(st.loadout) });
+    st.loadout = parseOk(r);
+    return true;
+  } catch (e) {
+    st.loadout = JSON.parse(before);
+    alert(tr('Impossible d\'équiper : ') + errorText(e));
+    return false;
+  }
+}
+
+const gunOf = (st, weaponId) => (st.loadout.Guns || []).find((g) => (g.ID || '').toLowerCase() === weaponId.toLowerCase());
+const isOwned = (cat, st, sk) => sk.id === (cat.weapon[sk.weaponId] || {}).defaultSkin || sk.levels.some((l) => st.levels.has(l.uuid.toLowerCase()));
+
+/** Boutons d'une fiche de skin : favori (même non possédé) et « Équiper » par variante possédée. */
+function skinActions(cat, st, sk, changed) {
+  const star = h('button.btn.ghost.small', {
+    onclick: () => { star.textContent = tr(toggleWish(sk.id) ? '★ Favori' : '☆ Ajouter aux favoris'); changed(); },
+  }, wishlist().has(sk.id) ? '★ Favori' : '☆ Ajouter aux favoris');
+  const out = [star];
+  if (!isOwned(cat, st, sk)) return out;
+  const chromas = sk.chromas.filter((c, i) => i === 0 || st.chromas.has(c.uuid.toLowerCase()));
+  for (const c of chromas.length ? chromas : [null]) {
+    const g = gunOf(st, sk.weaponId) || {};
+    const on = g.SkinID === sk.id && (!c || (g.ChromaID || '').toLowerCase() === c.uuid.toLowerCase());
+    const label = chromas.length > 1 ? `Équiper · ${tr(chromaName(c))}` : 'Équiper';
+    const b = h('button.btn.small', {
+      disabled: on,
+      onclick: async () => {
+        b.disabled = true;
+        b.textContent = tr('Enregistrement…');
+        // Niveau le plus haut possédé (effets, animations) ; le standard n'a qu'un niveau.
+        const level = [...sk.levels].reverse().find((l) => st.levels.has(l.uuid.toLowerCase())) || sk.levels[0];
+        const ok = await equip(st, () => Object.assign(gunOf(st, sk.weaponId), {
+          SkinID: sk.id, SkinLevelID: level && level.uuid, ChromaID: c ? c.uuid : (sk.chromas[0] || {}).uuid,
+        }));
+        b.textContent = tr(ok ? 'Équipé' : label);
+        b.disabled = ok;
+        if (ok) changed();
+      },
+    }, on ? 'Équipé' : label);
+    out.push(b);
+  }
+  return out;
+}
+
+function lockerSkinTile(cat, st, sk, changed, back) {
+  const tier = tierOf(cat, sk);
+  const owned = isOwned(cat, st, sk);
+  const on = (gunOf(st, sk.weaponId) || {}).SkinID === sk.id;
+  const chromaCount = 1 + sk.chromas.slice(1).filter((c) => st.chromas.has(c.uuid.toLowerCase())).length;
+  return h('button.tile' + (owned ? '' : '.notowned'), {
+    style: tier.color ? { boxShadow: `inset 0 -3px 0 ${tier.color}` } : null,
+    onclick: () => skinSheet(sk, skinActions(cat, st, sk, changed), back),
+  },
+  h('div.pic', img(sk.image)), on ? h('span.badge', 'Équipé') : null, wishlist().has(sk.id) ? h('span.star', '★') : null,
+  h('div.meta', h('div.name.ellipsis', sk.name),
+    h('div.sub', !owned ? 'Non possédé' : sk.chromas.length > 1 ? `${chromaCount}/${sk.chromas.length} variantes` : 'Possédé')));
+}
+
+/** Catalogue de skins (une arme ou toutes) : recherche, filtre Tous / Possédés / Favoris, fiche avec aperçu vidéo. */
+function skinBrowser(cat, st, title, skins, draw, mode = 'all') {
+  let q = '';
+  const grid = h('div.grid');
+  const fill = () => {
+    const wish = wishlist();
+    const need = words(q);
+    const list = skins
+      .filter((sk) => (mode !== 'owned' || isOwned(cat, st, sk)) && (mode !== 'wish' || wish.has(sk.id))
+        && need.every((w) => words(sk.name).some((x) => x.startsWith(w))))
+      .sort((a, b) => isOwned(cat, st, b) - isOwned(cat, st, a) || (tierOf(cat, b).rank || 0) - (tierOf(cat, a).rank || 0)
+        || a.name.localeCompare(b.name));
+    // 120 vignettes au plus : la recherche affine (toutes armes = plus de 2 000 skins).
+    grid.replaceChildren(...(list.length ? list.slice(0, 120).map((sk) => lockerSkinTile(cat, st, sk, changed, reopen))
+      : [h('p.muted', 'Aucun skin trouvé.')]));
+  };
+  const changed = () => { fill(); draw(); };
+  const seg = h('div.seg', [['all', 'Tous'], ['owned', 'Possédés'], ['wish', 'Favoris']].map(([v, l]) => {
+    const b = h('button' + (v === mode ? '.on' : ''), { onclick: () => { mode = v; for (const x of seg.children) x.classList.toggle('on', x === b); fill(); } }, l);
+    return b;
+  }));
+  const search = h('input.search', { type: 'search', placeholder: tr('Rechercher un skin'), oninput: (e) => { q = e.target.value; fill(); } });
+  const nodes = [h('h3', title), search, seg, grid];
+  const reopen = () => { openSheet(nodes); fill(); };
+  reopen();
+}
+
 async function renderLocker(ctx) {
   return withRiot(ctx, async (s) => {
     const cat = await vCatalog();
-    const owned = async (type) => new Set(((await Riot.get(`${s.pd}/store/v1/entitlements/${s.puuid}/${type}`)).Entitlements || [])
-      .map((e) => (e.ItemID || '').toLowerCase()));
-    const [levels, chromas] = await Promise.all([owned(V.skinLevelType), owned(V.chromaType)]);
-    let loadout = null;
-    for (const v of ['v3', 'v2']) {
-      loadout = await Riot.get(`${s.pd}/personalization/${v}/players/${s.puuid}/playerloadout`).catch(() => null);
-      if (loadout) break;
-    }
-    const equipped = {};
-    for (const g of (loadout && loadout.Guns) || []) equipped[(g.ID || '').toLowerCase()] = g;
-    const card = loadout && loadout.Identity && loadout.Identity.PlayerCardID;
-    const cardInfo = card ? await vapi(`/v1/playercards/${card}`).catch(() => null) : null;
-
-    const ownedSkins = Object.values(cat.skin).filter((sk) => sk.levels.some((l) => levels.has(l.uuid.toLowerCase())));
-    const out = [];
-    if (cardInfo) out.push(h('div.hero', img(cardInfo.wideArt), h('div.over', h('div.name', s.player))));
-    out.push(h('h2', 'Équipement', h('span.muted', `${ownedSkins.length} skins possédés`)));
-    out.push(h('div.grid', cat.weapons.map((w) => {
-      const e = equipped[w.id.toLowerCase()];
-      const skin = e && cat.skin[e.SkinID];
-      const pic = (e && cat.chroma[(e.ChromaID || '').toLowerCase()]) || (skin && skin.tierId ? skin.image : w.image);
-      const color = skin && tierOf(cat, skin).color;
-      return h('button.tile', { style: color ? { boxShadow: `inset 0 -3px 0 ${color}` } : null, onclick: () => weaponSheet(cat, w, ownedSkins, chromas, e) },
-        h('div.pic', img(pic)),
-        h('div.meta', h('div.name.ellipsis', skin && skin.tierId ? skin.name : w.name), h('div.sub', w.name)));
-    })));
-    const cosmetics = await lockerCosmetics(s, loadout, owned).catch(() => []);
-    if (cosmetics.length) {
-      out.push(h('h2', 'Cosmétiques'), h('div.grid', cosmetics.map((c) => {
-        const first = c.items[0];
-        return h('button.tile', { onclick: () => cosmeticSheet(c) },
-          h('div.pic', first.image ? img(first.image) : h('b', { style: { padding: '0 10px', textAlign: 'center' } }, first.name)),
-          first.on ? h('span.badge', 'Équipé') : null,
-          h('div.meta', h('div.name.ellipsis', c.label), h('div.sub', `${c.items.length} possédés`)));
-      })));
-    }
-    return out;
+    const st = await loadLocker(s);
+    const cosmetics = await lockerCosmetics(st).catch(() => []);
+    const root = h('div');
+    const draw = () => root.replaceChildren(...lockerPage(cat, st, cosmetics, draw).flat().filter(Boolean));
+    draw();
+    return root;
   });
 }
 
-// Cartes, tags, titres, porte-bonheurs, flex possédés ; les objets équipés d'abord.
-const COSMETICS = [
-  ['3f296c07-64c3-494c-923b-fe692a4fa1bd', 'Cartes de joueur', 'playercards', (d) => d.largeArt || d.displayIcon],
-  ['d5f120f8-ff8c-4aac-92ea-f2b5acbe9475', 'Tags', 'sprays', (d) => d.fullTransparentIcon || d.displayIcon],
-  ['de7caa6b-adf7-4588-bbd1-143831e786c6', 'Titres', 'playertitles', null],
-  ['dd3bf334-87f3-40bd-b043-682a57a8dc3a', 'Porte-bonheurs', 'buddies', (d) => d.displayIcon],
-  ['03a572de-4234-31ed-d344-ababa488f981', 'Flex', 'flex', (d) => d.displayIcon],
-];
-async function lockerCosmetics(s, loadout, owned) {
-  const lo = loadout || {};
+function lockerPage(cat, st, cosmetics, draw) {
+  const lo = st.loadout;
   const ident = lo.Identity || {};
-  const equipped = new Set([ident.PlayerCardID, ident.PlayerTitleID,
+  const equipped = equippedIds(lo);
+  const allSkins = Object.values(cat.skin).filter((sk) => !sk.random && sk.image);
+  const owned = allSkins.filter((sk) => sk.levels.some((l) => st.levels.has(l.uuid.toLowerCase())));
+  const card = ((cosmetics.find((g) => g.kind === 'card') || { items: [] }).items.find((i) => i.id === (ident.PlayerCardID || '').toLowerCase()) || {});
+  const title = ((cosmetics.find((g) => g.kind === 'title') || { items: [] }).items.find((i) => i.id === (ident.PlayerTitleID || '').toLowerCase()) || {});
+  const wish = wishlist();
+  return [
+    card.wide ? h('div.hero', img(card.wide), h('div.over', h('div.name', st.s.player), title.name ? h('div.small', title.name) : null)) : null,
+    h('div.actions', { style: { marginTop: '10px' } },
+      h('button.btn.ghost.small', { onclick: () => skinBrowser(cat, st, 'Tous les skins', allSkins, draw) }, '🔍 Tous les skins'),
+      h('button.btn.ghost.small', { onclick: () => skinBrowser(cat, st, 'Favoris', allSkins, draw, 'wish') }, `★ Favoris (${wish.size})`)),
+    h('h2', 'Équipement', h('span.muted', `${owned.length} skins possédés`)),
+    h('div.grid', cat.weapons.map((w) => {
+      const e = gunOf(st, w.id);
+      const skin = e && cat.skin[e.SkinID];
+      const pic = (e && cat.chroma[(e.ChromaID || '').toLowerCase()]) || (skin && skin.tierId ? skin.image : w.image);
+      const color = skin && tierOf(cat, skin).color;
+      return h('button.tile', {
+        style: color ? { boxShadow: `inset 0 -3px 0 ${color}` } : null,
+        onclick: () => skinBrowser(cat, st, w.name, allSkins.filter((sk) => sk.weaponId === w.id), draw),
+      },
+      h('div.pic', img(pic)),
+      h('div.meta', h('div.name.ellipsis', skin && skin.tierId ? skin.name : w.name), h('div.sub', w.name)));
+    })),
+    cosmetics.length ? [h('h2', 'Cosmétiques'), h('div.grid', cosmetics.map((g) => {
+      const first = g.items.find((i) => equipped.has(i.id)) || g.items[0];
+      return h('button.tile', { onclick: () => cosmeticSheet(st, g, cosmetics, draw) },
+        h('div.pic', first.image ? img(first.image) : h('b', { style: { padding: '0 10px', textAlign: 'center' } }, first.name)),
+        equipped.has(first.id) ? h('span.badge', 'Équipé') : null,
+        h('div.meta', h('div.name.ellipsis', g.label), h('div.sub', `${g.items.length} possédés`)));
+    }))] : null,
+  ];
+}
+
+function equippedIds(lo) {
+  const ident = lo.Identity || {};
+  return new Set([ident.PlayerCardID, ident.PlayerTitleID,
     ...(lo.ActiveExpressions || []).map((x) => x.AssetID),
     ...((lo.Sprays && lo.Sprays.SpraySelections) || []).map((x) => x.SprayID),
+    ...(Array.isArray(lo.Sprays) ? lo.Sprays.map((x) => x.SprayID) : []),
     ...(lo.Guns || []).flatMap((g) => [g.CharmID, g.CharmLevelID])].filter(Boolean).map((x) => x.toLowerCase()));
-  const groups = await Promise.all(COSMETICS.map(async ([type, label, path, pic]) => {
-    const [mine, list] = await Promise.all([owned(type).catch(() => new Set()), vapiCached(`val-${path}.json`, `/v1/${path}?language=${V.lang}`).catch(() => [])]);
+}
+
+// Cartes, tags, titres, porte-bonheurs, flex possédés : [type Riot, genre, nom, chemin valorant-api, image].
+const COSMETICS = [
+  ['3f296c07-64c3-494c-923b-fe692a4fa1bd', 'card', 'Cartes de joueur', 'playercards', (d) => d.largeArt || d.displayIcon],
+  ['d5f120f8-ff8c-4aac-92ea-f2b5acbe9475', 'spray', 'Tags', 'sprays', (d) => d.fullTransparentIcon || d.displayIcon],
+  ['de7caa6b-adf7-4588-bbd1-143831e786c6', 'title', 'Titres', 'playertitles', null],
+  ['dd3bf334-87f3-40bd-b043-682a57a8dc3a', 'buddy', 'Porte-bonheurs', 'buddies', (d) => d.displayIcon],
+  ['03a572de-4234-31ed-d344-ababa488f981', 'flex', 'Flex', 'flex', (d) => d.displayIcon],
+];
+async function lockerCosmetics(st) {
+  const groups = await Promise.all(COSMETICS.map(async ([type, kind, label, path, pic]) => {
+    const [mine, list] = await Promise.all([ownedSet(st.s, type).catch(() => new Set()),
+      vapiCached(`val-${path}.json`, `/v1/${path}?language=${V.lang}`).catch(() => [])]);
     if (!mine.size) return null;
     const items = [];
     for (const d of list) {
@@ -357,35 +497,57 @@ async function lockerCosmetics(s, loadout, owned) {
       const ids = [d.uuid, ...(d.levels || []).map((l) => l.uuid)].map((x) => x.toLowerCase());
       if (!ids.some((x) => mine.has(x))) continue;
       const name = d.titleText || d.displayName;
-      if (!name) continue;
-      items.push({ name, image: pic ? pic(d) : null, on: ids.some((x) => equipped.has(x)) });
+      if (name) items.push({ id: d.uuid.toLowerCase(), ids, name, image: pic ? pic(d) : null, wide: d.wideArt });
     }
-    items.sort((a, b) => b.on - a.on || a.name.localeCompare(b.name));
-    return items.length ? { label, items, text: !pic } : null;
+    items.sort((a, b) => a.name.localeCompare(b.name));
+    return items.length ? { type, kind, label, items, text: !pic } : null;
   }));
   return groups.filter(Boolean);
 }
 
-function cosmeticSheet(c) {
-  openSheet(h('h3', c.label), c.text
-    ? h('div.chips', { style: { gap: '6px' } }, c.items.map((i) => h('span', { style: { fontSize: '13px', padding: '4px 10px', outline: i.on ? '2px solid var(--accent)' : null } }, i.name)))
-    : h('div.grid3', c.items.map((i) => h('div.tile', h('div.pic', img(i.image)), i.on ? h('span.badge', 'Équipé') : null,
-      h('div.meta', h('div.name.ellipsis', { style: { fontSize: '12px' } }, i.name))))));
+/** Emplacements de la roue (tags, flex) : ActiveExpressions (v3), sinon les tags de v2. */
+function expressionSlots(lo, kind) {
+  if (Array.isArray(lo.ActiveExpressions) && lo.ActiveExpressions.length) {
+    return { list: lo.ActiveExpressions, id: (x) => x.AssetID, set: (x, type, id) => Object.assign(x, { TypeID: type, AssetID: id }) };
+  }
+  if (kind !== 'spray') return null;
+  const sprays = lo.Sprays && Array.isArray(lo.Sprays.SpraySelections) ? lo.Sprays.SpraySelections : Array.isArray(lo.Sprays) ? lo.Sprays : null;
+  return sprays && sprays.length ? { list: sprays, id: (x) => x.SprayID, set: (x, type, id) => Object.assign(x, { SprayID: id, SprayLevelID: null }) } : null;
 }
 
-function weaponSheet(cat, weapon, ownedSkins, chromas, equipped) {
-  const mine = ownedSkins.filter((s) => s.weaponId === weapon.id)
-    .sort((a, b) => (tierOf(cat, b).rank || 0) - (tierOf(cat, a).rank || 0) || a.name.localeCompare(b.name));
-  const tiles = mine.map((sk) => {
-    const tier = tierOf(cat, sk);
-    const chromaCount = 1 + sk.chromas.slice(1).filter((c) => chromas.has(c.uuid.toLowerCase())).length;
-    const on = equipped && equipped.SkinID === sk.id;
-    return h('button.tile', { style: tier.color ? { boxShadow: `inset 0 -3px 0 ${tier.color}` } : null, onclick: () => skinSheet(sk) },
-      h('div.pic', img(sk.image)), on ? h('span.badge', 'Équipé') : null,
-      h('div.meta', h('div.name.ellipsis', sk.name),
-        h('div.sub', sk.chromas.length > 1 ? `${chromaCount}/${sk.chromas.length} variantes` : '')));
-  });
-  openSheet(h('h3', weapon.name), tiles.length ? h('div.grid', tiles) : h('p.muted', 'Seulement le skin standard.'));
+function cosmeticSheet(st, g, cosmetics, draw) {
+  const names = Object.fromEntries(cosmetics.flatMap((c) => c.items.map((i) => [i.id, i.name])));
+  const canEquip = g.kind === 'card' || g.kind === 'title' || ((g.kind === 'spray' || g.kind === 'flex') && expressionSlots(st.loadout, g.kind));
+  const done = async (change, b) => {
+    if (b) { b.disabled = true; b.textContent = tr('Enregistrement…'); }
+    if (await equip(st, change)) { draw(); show(); }
+    else if (b) b.disabled = false;
+  };
+  const pick = (i) => {
+    if (g.kind === 'card') return done((lo) => { lo.Identity.PlayerCardID = i.id; });
+    if (g.kind === 'title') return done((lo) => { lo.Identity.PlayerTitleID = i.id; });
+    // Tag ou flex : choisir l'emplacement de la roue à remplacer.
+    const slots = expressionSlots(st.loadout, g.kind);
+    openSheet(h('button.btn.ghost.small', { onclick: show }, '← Retour'), h('h3', i.name), i.image ? h('div.card.pad', img(i.image)) : null,
+      h('p.muted.small', 'Choisis l\'emplacement à remplacer :'),
+      h('div.list', slots.list.map((x, n) => {
+        const b = h('button.btn.ghost', { style: { width: '100%', justifyContent: 'flex-start' }, onclick: () => done(() => slots.set(slots.list[n], g.type, i.id), b) },
+          `${n + 1}. ${names[(slots.id(x) || '').toLowerCase()] || tr(slots.id(x) ? 'Autre' : 'Vide')}`);
+        return b;
+      })));
+  };
+  const show = () => {
+    const eq = equippedIds(st.loadout);
+    const tap = canEquip ? (i) => () => (eq.has(i.id) && g.kind !== 'spray' && g.kind !== 'flex' ? null : pick(i)) : () => null;
+    openSheet(h('h3', g.label), canEquip ? h('p.muted.small', 'Touche un objet pour l\'équiper.') : null, g.text
+      ? h('div.chips', { style: { gap: '6px' } }, g.items.map((i) => h('button', {
+        style: { fontSize: '13px', padding: '6px 10px', outline: eq.has(i.id) ? '2px solid var(--accent)' : null }, onclick: tap(i),
+      }, i.name)))
+      : h('div.grid3', g.items.map((i) => h('button.tile', { onclick: tap(i) }, h('div.pic', img(i.image)),
+        i.ids.some((x) => eq.has(x)) ? h('span.badge', 'Équipé') : null,
+        h('div.meta', h('div.name.ellipsis', { style: { fontSize: '12px' } }, i.name))))));
+  };
+  show();
 }
 
 // ======================= Carrière =======================
@@ -604,10 +766,24 @@ async function renderCareer(ctx) {
     }
     if (limited) out.push(h('div.error', 'Riot limite le nombre de demandes : le reste de l\'historique sera lu au prochain ↻.'));
 
+    // Classé (compétition seulement, par défaut) ou Non classé (toutes les autres files : non classé, swiftplay, deathmatch…).
     const list = h('div.list');
-    const fill = () => list.replaceChildren(...saved.matches.map((m) => matchRow(m, c, s.puuid)));
+    const count = h('span.muted');
+    const ranked = (m) => /competitive/.test(m.queue);
+    const fill = () => {
+      const want = (localStorage.getItem('val-career-queue') || 'ranked') === 'ranked';
+      const shown = saved.matches.filter((m) => ranked(m) === want);
+      list.replaceChildren(...(shown.length ? shown.map((m) => matchRow(m, c, s.puuid)) : [h('p.muted', 'Aucune partie de ce type dans l\'historique chargé.')]));
+      count.textContent = `${shown.length}`;
+    };
+    const kind = (value, label) => {
+      const b = h('button' + ((localStorage.getItem('val-career-queue') || 'ranked') === value ? '.on' : ''), {
+        onclick: () => { localStorage.setItem('val-career-queue', value); for (const x of b.parentNode.children) x.classList.toggle('on', x === b); fill(); },
+      }, label);
+      return b;
+    };
     fill();
-    out.push(h('h2', 'Dernières parties', h('span.muted', `${saved.matches.length}/${saved.total || saved.matches.length}`)), list);
+    out.push(h('h2', 'Dernières parties', count), h('div.seg', { style: { marginBottom: '10px' } }, kind('ranked', 'Classé'), kind('unrated', 'Non classé')), list);
     if (onConsole && !saved.matches.length) out.push(h('p.muted', 'Aucune partie sur console pour ce compte.'));
     if ((saved.total || 0) > saved.matches.length && saved.matches.length < 100) {
       const more = h('button.btn.ghost', {
@@ -641,76 +817,230 @@ function matchRow(m, c, puuid) {
 }
 
 // ======================= Partie en cours =======================
+// Rangs (clé plateforme:puuid, 10 min) et stats des 5 dernières parties (puuid), gardés le temps de la session.
 const liveRanks = {};
-async function renderLive(ctx) {
-  return withRiot(ctx, async (s) => {
-    const c = await careerCatalog();
-    const matchId = async (kind) => {
-      const r = await Riot.req(`${s.glz}/${kind}/v1/players/${s.puuid}`);
-      if (r.status === 404) return null;
-      return parseOk(r).MatchID;
-    };
-    let inGame = true;
-    let id = await matchId('core-game');
-    if (!id) { inGame = false; id = await matchId('pregame'); }
-    if (!id) {
-      return h('div.empty', h('div', { style: { fontSize: '40px' } }, '🎮'),
-        h('p', 'Tu n\'es ni en sélection d\'agents ni en partie.'),
-        h('button.btn.ghost', { onclick: () => refresh(true) }, 'Actualiser'));
-    }
-    const match = await Riot.get(`${s.glz}/${inGame ? 'core-game' : 'pregame'}/v1/matches/${id}`);
-    const raw = inGame
-      ? (() => {
-        const ps = match.Players || [];
-        const myTeam = (ps.find((p) => p.Subject === s.puuid) || {}).TeamID;
-        return ps.map((p) => ({ p, ally: p.TeamID === myTeam }));
-      })()
-      : ((match.AllyTeam || {}).Players || []).map((p) => ({ p, ally: true }));
-    const ids = raw.map((x) => x.p.Subject);
-    const names = {};
-    try {
-      for (const n of await Riot.get(`${s.pd}/name-service/v2/players`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ids) })) {
-        if (n.GameName) names[n.Subject] = n.TagLine ? `${n.GameName}#${n.TagLine}` : n.GameName;
-      }
-    } catch { /* noms facultatifs */ }
-    // Rangs : 3 demandes à la fois, gardés 10 min.
-    const queue = [...ids];
-    const rankWorker = async () => {
-      while (queue.length) {
-        const p = queue.shift();
-        if (liveRanks[p] && Date.now() - liveRanks[p].at < 600e3) continue;
-        const mmr = await Riot.get(`${s.pd}/mmr/v1/players/${p}`).catch(() => null);
-        if (mmr) liveRanks[p] = { at: Date.now(), ...rankInfo(mmr, c) };
-      }
-    };
-    await Promise.all([rankWorker(), rankWorker(), rankWorker()]);
+const liveStats = {};
+const liveOpen = new Set(); // joueurs dont on a déplié les skins
+let liveLoadoutCache = { id: null, at: 0, map: null };
+let liveTimer = 0;
 
-    const map = c.map[match.MapID] || {};
-    const queueId = inGame ? (match.MatchmakingData || {}).QueueID : match.QueueID;
-    const row = ({ p }) => {
-      const me = p.Subject === s.puuid;
-      const ident = p.PlayerIdentity || {};
-      const rk = liveRanks[p.Subject];
-      const t = c.tier(c.currentAct, rk ? rk.tier : 0);
-      const agent = c.agent[(p.CharacterID || '').toLowerCase()] || {};
-      const name = ident.Incognito && !me ? 'Joueur caché' : names[p.Subject] || '…';
-      return h('div.player' + (me ? '.me' : ''),
-        img(agent.icon, 'agent'),
-        h('div.grow',
-          h('div.ellipsis', { style: { fontWeight: 650 } }, name),
-          h('div.small.muted', [agent.name || 'Agent', ident.HideAccountLevel && !me ? null : `niv. ${ident.AccountLevel || 0}`].filter(Boolean).join(' · '))),
-        h('div', { style: { textAlign: 'right' } },
-          h('div.row', { style: { justifyContent: 'flex-end' } }, img(t.icon, 'tier')),
-          h('div.small', { style: { color: t.color || 'inherit' } }, t.name + (rk && rk.tier >= 24 ? ` · ${rk.rr} RR` : ''))));
+// Sockets d'un objet de loadout (core-game) : skin et variante.
+const SOCKET_SKIN = 'bcef87d6-209b-46c6-8b19-fbe40bd95abc';
+const SOCKET_CHROMA = '3ad1b2b2-acdb-4524-852f-954a76ddae0a';
+
+/** Partie console ? File « console_… » ou joueurs marqués Xbox / PlayStation. Les rangs console se lisent avec l'en-tête console. */
+function isConsoleMatch(match, queueId, players) {
+  return /console/i.test(queueId || '') || /console/i.test(match.ProvisioningFlow || match.ProvisioningFlowID || '')
+    || players.some((p) => /xbox|playstation|ps[45]|console/i.test(p.PlatformType || ''));
+}
+
+// Stats : 2 joueurs à la fois ; un 429 (débit limité) laisse le joueur pour la prochaine actualisation.
+const statsJobs = {};
+const statsQueue = [];
+let statsRunning = 0;
+function pumpStats() {
+  while (statsRunning < 2 && statsQueue.length) {
+    const [job, done, fail] = statsQueue.shift();
+    statsRunning++;
+    job().then(done, fail).finally(() => { statsRunning--; pumpStats(); });
+  }
+}
+function statsFor(s, c, puuid, ph) {
+  if (liveStats[puuid]) return Promise.resolve(liveStats[puuid]);
+  if (!statsJobs[puuid]) {
+    statsJobs[puuid] = new Promise((done, fail) => statsQueue.push([() => playerStats(s, c, puuid, ph), done, fail]))
+      .then((x) => (liveStats[puuid] = x))
+      .finally(() => { delete statsJobs[puuid]; });
+    pumpStats();
+  }
+  return statsJobs[puuid];
+}
+
+/** K/D, ACS, HS % et résultats des 5 dernières parties (détails gardés en fichier, comme la carrière). */
+async function playerStats(s, c, puuid, ph) {
+  const hist = await Riot.get(`${s.pd}/match-history/v1/history/${puuid}?startIndex=0&endIndex=5`, ph);
+  const games = [];
+  for (const x of hist.History || []) {
+    let root = await readJson(`val-match-${x.MatchID}.json`);
+    if (!root) {
+      const r = await Riot.req(`${s.pd}/match-details/v1/matches/${x.MatchID}`, ph);
+      if (r.status === 429) throw new HttpError(429, '');
+      if (r.status !== 200) continue;
+      writeFile(`val-match-${x.MatchID}.json`, r.text);
+      root = JSON.parse(r.text);
+    }
+    const m = parseMatch(root, puuid, c);
+    if (m) games.push(m);
+  }
+  const sum = (k) => games.reduce((a, m) => a + m[k], 0);
+  const n = games.length || 1;
+  return {
+    games: games.length,
+    kd: sum('deaths') ? sum('kills') / sum('deaths') : sum('kills'),
+    acs: Math.round(sum('acs') / n), hs: Math.round(sum('hs') / n),
+    last: games.map((m) => m.result),
+  };
+}
+
+async function liveLoadouts(s, inGame, id) {
+  if (liveLoadoutCache.id === id && Date.now() - liveLoadoutCache.at < 60e3) return liveLoadoutCache.map;
+  const r = await Riot.get(`${s.glz}/${inGame ? 'core-game' : 'pregame'}/v1/matches/${id}/loadouts`);
+  const map = {};
+  for (const l of r.Loadouts || []) {
+    const lo = l.Loadout || l; // core-game : { CharacterID, Loadout } ; pregame : le loadout directement
+    const items = {};
+    for (const [k, v] of Object.entries(lo.Items || {})) items[k.toLowerCase()] = v;
+    if (lo.Subject) map[lo.Subject] = items;
+  }
+  liveLoadoutCache = { id, at: Date.now(), map };
+  return map;
+}
+
+/** Skins équipés d'un joueur (hors skins standard). */
+function playerSkins(cat, items) {
+  const out = [];
+  for (const w of cat.weapons) {
+    const sockets = (items[w.id.toLowerCase()] || {}).Sockets || {};
+    const skinId = ((sockets[SOCKET_SKIN] || {}).Item || {}).ID;
+    const skin = skinId && cat.skin[skinId];
+    if (!skin || skin.id === w.defaultSkin) continue;
+    const chroma = ((sockets[SOCKET_CHROMA] || {}).Item || {}).ID;
+    out.push(h('button.tile', { style: tierOf(cat, skin).color ? { boxShadow: `inset 0 -3px 0 ${tierOf(cat, skin).color}` } : null, onclick: (e) => { e.stopPropagation(); skinSheet(skin); } },
+      h('div.pic', img(cat.chroma[(chroma || '').toLowerCase()] || skin.image)),
+      h('div.meta', h('div.name.ellipsis', { style: { fontSize: '12px' } }, skin.name), h('div.sub', w.name))));
+  }
+  return out.length ? h('div.grid3', out) : h('p.muted.small', 'Que des skins standard.');
+}
+
+async function renderLive(ctx) {
+  clearTimeout(liveTimer);
+  let next = 10e3; // pas de partie : on regarde toutes les 10 s
+  try {
+    return await withRiot(ctx, async (s) => {
+      const out = await liveContent(s);
+      next = out.next;
+      return out.nodes;
+    });
+  } finally {
+    // Actualisation sans écran de chargement, tant que l'onglet est affiché : 4 s en sélection d'agents (changement d'agent).
+    if (Riot.s) {
+      liveTimer = setTimeout(async () => {
+        if (!ctx.live()) return;
+        try {
+          const nodes = await renderLive({ ...ctx, extra: h('div') });
+          if (ctx.live()) $('main').replaceChildren(...[nodes].flat(Infinity).filter(Boolean));
+        } catch { /* on garde l'affichage */ }
+      }, next);
+    }
+  }
+}
+
+async function liveContent(s) {
+  const c = await careerCatalog();
+  const matchId = async (kind) => {
+    const r = await Riot.req(`${s.glz}/${kind}/v1/players/${s.puuid}`);
+    if (r.status === 404) return null;
+    return parseOk(r).MatchID;
+  };
+  let inGame = true;
+  let id = await matchId('core-game');
+  if (!id) { inGame = false; id = await matchId('pregame'); }
+  if (!id) {
+    return { next: 10e3, nodes: h('div.empty', h('div', { style: { fontSize: '40px' } }, '🎮'),
+      h('p', 'Tu n\'es ni en sélection d\'agents ni en partie.'),
+      h('button.btn.ghost', { onclick: () => refresh(true) }, 'Actualiser')) };
+  }
+  const match = await Riot.get(`${s.glz}/${inGame ? 'core-game' : 'pregame'}/v1/matches/${id}`);
+  const players = inGame ? match.Players || [] : (match.AllyTeam || {}).Players || [];
+  const myTeam = (players.find((p) => p.Subject === s.puuid) || {}).TeamID;
+  const raw = players.map((p) => ({ p, ally: !inGame || p.TeamID === myTeam }));
+  const queueId = inGame ? (match.MatchmakingData || {}).QueueID : match.QueueID;
+  const onConsole = isConsoleMatch(match, queueId, players);
+  const ph = onConsole ? { headers: { 'X-Riot-ClientPlatform': V.console } } : {};
+  const ids = raw.map((x) => x.p.Subject);
+  const names = {};
+  try {
+    for (const n of await Riot.get(`${s.pd}/name-service/v2/players`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ids) })) {
+      if (n.GameName) names[n.Subject] = n.TagLine ? `${n.GameName}#${n.TagLine}` : n.GameName;
+    }
+  } catch { /* noms facultatifs */ }
+  // Rangs : 3 demandes à la fois, gardés 10 min.
+  const key = (p) => (onConsole ? 'console:' : 'pc:') + p;
+  const queue = [...ids];
+  const rankWorker = async () => {
+    while (queue.length) {
+      const p = queue.shift();
+      if (liveRanks[key(p)] && Date.now() - liveRanks[key(p)].at < 600e3) continue;
+      const mmr = await Riot.get(`${s.pd}/mmr/v1/players/${p}`, ph).catch(() => null);
+      if (mmr) liveRanks[key(p)] = { at: Date.now(), ...rankInfo(mmr, c) };
+    }
+  };
+  await Promise.all([rankWorker(), rankWorker(), rankWorker()]);
+  const cat = await vCatalog();
+
+  const map = c.map[match.MapID] || {};
+  const card = ({ p, ally }) => {
+    const me = p.Subject === s.puuid;
+    const ident = p.PlayerIdentity || {};
+    const rk = liveRanks[key(p.Subject)];
+    const t = c.tier(c.currentAct, rk ? rk.tier : 0);
+    const peak = rk && rk.peak.tier ? c.tier(rk.peak.season, rk.peak.tier) : null;
+    const agent = c.agent[(p.CharacterID || '').toLowerCase()] || {};
+    // Sélection d'agents : tant que l'agent n'est pas verrouillé, c'est un survol qui peut encore changer.
+    const locked = inGame || p.CharacterSelectionState === 'locked';
+    const agentText = !agent.name ? 'Choix en cours' : locked ? agent.name : `${agent.name} (pas verrouillé)`;
+    // Nom caché : on montre l'agent joué, comme en jeu.
+    const hidden = ident.Incognito && !me;
+    const name = hidden ? agent.name || 'Joueur caché' : names[p.Subject] || '…';
+    const stat = (label) => { const v = h('div.v', '…'); return [v, h('div.cell', v, h('div.k', label))]; };
+    const [kd, kdCell] = stat('K/D'), [acs, acsCell] = stat('ACS'), [hs, hsCell] = stat('HS %'), [last, lastCell] = stat('5 dernières');
+    const skins = h('div.pskins');
+    const open = async () => {
+      skins.replaceChildren(spinner());
+      try { skins.replaceChildren(playerSkins(cat, (await liveLoadouts(s, inGame, id))[p.Subject] || {})); } catch (e) { skins.replaceChildren(errorBox(e)); }
     };
-    const allies = raw.filter((x) => x.ally), enemies = raw.filter((x) => !x.ally);
-    return [
+    const el = h('div.pcard' + (me ? '.me' : ally ? '.ally' : '.enemy'), {
+      onclick: () => {
+        if (liveOpen.has(p.Subject)) { liveOpen.delete(p.Subject); skins.replaceChildren(); el.classList.remove('open'); }
+        else { liveOpen.add(p.Subject); el.classList.add('open'); open(); }
+      },
+    },
+    h('div.row',
+      img(agent.icon, 'agent' + (locked ? '' : '.hover')),
+      h('div.grow',
+        hidden || !names[p.Subject]
+          ? h('div.pname.ellipsis', name)
+          : h('button.pname.link.ellipsis', {
+            onclick: (e) => { e.stopPropagation(); call('open', { url: `https://tracker.gg/valorant/profile/riot/${encodeURIComponent(name)}/overview` }); },
+          }, name),
+        h('div.small.muted.ellipsis', [hidden ? null : agentText, !locked && hidden ? 'pas verrouillé' : null,
+          ident.HideAccountLevel && !me ? null : `niv. ${ident.AccountLevel || 0}`].filter(Boolean).join(' · '))),
+      h('div.prank', img(t.icon, 'tier'), h('div.small', { style: { color: t.color || 'inherit' } }, t.name + (rk && rk.tier >= 3 ? ` · ${rk.rr} RR` : ''))),
+      h('span.chev', '⌄')),
+    h('div.pstats', kdCell, acsCell, hsCell,
+      h('div.cell', h('div.v', { style: { color: peak && peak.color || 'inherit' } }, peak ? peak.name : '—'), h('div.k', 'Pic')), lastCell),
+    skins);
+    if (liveOpen.has(p.Subject)) { el.classList.add('open'); open(); }
+    statsFor(s, c, p.Subject, ph).then((x) => {
+      kd.textContent = x.games ? x.kd.toFixed(2) : '—';
+      kd.classList.toggle('win-t', x.games > 0 && x.kd >= 1.2);
+      acs.textContent = x.games ? x.acs : '—';
+      hs.textContent = x.games ? `${x.hs} %` : '—';
+      last.replaceChildren(...(x.games ? x.last.map((r) => h('i.dot' + (r > 0 ? '.w' : r < 0 ? '.l' : ''))) : ['—']));
+    }, () => { for (const v of [kd, acs, hs, last]) if (v.textContent === '…') v.textContent = '—'; });
+    return el;
+  };
+  const allies = raw.filter((x) => x.ally), enemies = raw.filter((x) => !x.ally);
+  return {
+    next: inGame ? 30e3 : 4e3,
+    nodes: [
       h('div.hero', img(map.image), h('div.over', h('div.name', map.name || 'Carte'),
-        h('div.small', `${c.queueName(queueId)} · ${inGame ? 'en partie' : 'sélection d\'agents'}`))),
-      h('h2', 'Ton équipe'), h('div.list', allies.map(row)),
-      enemies.length ? [h('h2', 'Adversaires'), h('div.list', enemies.map(row))] : null,
-    ];
-  });
+        h('div.small', `${c.queueName(queueId)} · ${inGame ? 'en partie' : 'sélection d\'agents'}${onConsole ? ' · console' : ''}`))),
+      h('p.small.muted', 'Touche un joueur pour voir ses skins, son nom pour ouvrir son profil tracker.gg.'),
+      h('h2', 'Ton équipe'), h('div.list', allies.map(card)),
+      enemies.length ? [h('h2', 'Adversaires'), h('div.list', enemies.map(card))] : null,
+    ],
+  };
 }
 
 GAMES.push({

@@ -6,9 +6,22 @@ using Microsoft.UI.Xaml.Media;
 
 namespace AppBureau.ViewModels;
 
-/// <summary>Une ligne du tracker live : un joueur de la partie en cours.</summary>
-public sealed class LivePlayerItem(ValorantLivePlayer p)
+/// <summary>Un skin équipé par un joueur de la partie (vignette sous sa ligne).</summary>
+public sealed class LiveSkinItem(ValorantLiveSkin s)
 {
+    private ImageSource? _image;
+    public string Name => s.Name;
+    public string WeaponName => s.WeaponName;
+    public ImageSource? Image => _image ??= GameFormat.Image(s.Image, 200);
+    public Brush Accent => new SolidColorBrush(GameFormat.Hex(s.TierColor) ?? Microsoft.UI.Colors.Gray);
+}
+
+/// <summary>Une ligne du tracker live : un joueur de la partie en cours.</summary>
+public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match) : ObservableObject
+{
+    private string _kd = "…", _acs = "…", _hs = "…", _skinsText = "";
+    private Brush _kdBrush = CareerFormat.Draw;
+    private bool _isOpen, _skinsLoading;
     private ImageSource? _agent;
     private ImageSource? _tier;
     private ImageSource? _peak;
@@ -19,8 +32,81 @@ public sealed class LivePlayerItem(ValorantLivePlayer p)
     public ImageSource? PeakIcon => _peak ??= GameFormat.Image(p.PeakIcon, 64);
     public string AgentName => p.AgentName;
 
-    public string NameText => p.Name ?? Loc.T("Nom caché");
-    public string SubText => p.AccountLevel > 0 ? Loc.F("{0} · Niveau {1}", p.AgentName, p.AccountLevel) : p.AgentName;
+    public string Puuid => p.Puuid;
+
+    // Nom caché : l'agent joué à la place (comme en jeu).
+    public string NameText => p.Name ?? (p.Hidden && p.AgentName.Length > 0 ? p.AgentName : Loc.T("Nom caché"));
+
+    /// <summary>Agent (« pas verrouillé » tant qu'il n'est que survolé en sélection) et niveau.</summary>
+    public string SubText
+    {
+        get
+        {
+            var agent = p.AgentName.Length == 0 ? Loc.T("Choix en cours") : p.Locked ? p.AgentName : Loc.F("{0} (pas verrouillé)", p.AgentName);
+            if (p.Hidden)
+                agent = p.Locked ? Loc.T("Nom caché") : Loc.T("Pas verrouillé");
+            return p.AccountLevel > 0 ? Loc.F("{0} · Niveau {1}", agent, p.AccountLevel) : agent;
+        }
+    }
+
+    public double AgentOpacity => p.Locked ? 1 : 0.45;
+
+    // ---- Forme récente (5 dernières parties), lue après l'affichage ----
+    public string KdText { get => _kd; private set => SetProperty(ref _kd, value); }
+    public Brush KdBrush { get => _kdBrush; private set => SetProperty(ref _kdBrush, value); }
+    public string AcsText { get => _acs; private set => SetProperty(ref _acs, value); }
+    public string HsText { get => _hs; private set => SetProperty(ref _hs, value); }
+    public ObservableCollection<Brush> LastDots { get; } = [];
+
+    public async void LoadStats()
+    {
+        var stats = await ValorantLiveService.StatsAsync(p.Puuid, match.OnConsole, Loc.IsEnglish ? "en-US" : "fr-FR", CancellationToken.None);
+        if (stats is not { Games: > 0 })
+        {
+            KdText = AcsText = HsText = "—";
+            return;
+        }
+        KdText = stats.Kd.ToString("0.00", Loc.Culture);
+        KdBrush = stats.Kd >= 1.2 ? CareerFormat.Win : stats.Kd < 0.8 ? CareerFormat.Loss : CareerFormat.Draw;
+        AcsText = stats.Acs.ToString(Loc.Culture);
+        HsText = Loc.F("{0} %", stats.Hs);
+        LastDots.Clear();
+        foreach (var r in stats.Last)
+            LastDots.Add(r > 0 ? CareerFormat.Win : r < 0 ? CareerFormat.Loss : CareerFormat.Draw);
+    }
+
+    // ---- Skins équipés, dépliés au clic ----
+    public ObservableCollection<LiveSkinItem> Skins { get; } = [];
+    public bool IsOpen { get => _isOpen; private set => SetProperty(ref _isOpen, value); }
+    public bool SkinsLoading { get => _skinsLoading; private set => SetProperty(ref _skinsLoading, value); }
+    public string SkinsText { get => _skinsText; private set => SetProperty(ref _skinsText, value); }
+
+    public void ToggleSkins() => SetOpen(!IsOpen);
+
+    public async void SetOpen(bool open)
+    {
+        IsOpen = open;
+        if (!open || Skins.Count > 0 || SkinsLoading)
+            return;
+        SkinsLoading = true;
+        SkinsText = "";
+        try
+        {
+            var skins = await ValorantLiveService.SkinsAsync(match.MatchId, match.InAgentSelect, p.Puuid, Loc.IsEnglish ? "en-US" : "fr-FR",
+                CancellationToken.None);
+            foreach (var skin in skins)
+                Skins.Add(new LiveSkinItem(skin));
+            SkinsText = skins.Count == 0 ? Loc.T("Que des skins standard.") : "";
+        }
+        catch (Exception ex) when (ex is ValorantException or HttpRequestException or System.Text.Json.JsonException)
+        {
+            SkinsText = match.InAgentSelect ? Loc.T("Skins visibles au lancement de la partie.") : ex.Message;
+        }
+        finally
+        {
+            SkinsLoading = false;
+        }
+    }
     // Bande de gauche : or pour toi, vert pour ton équipe, rouge pour les ennemis.
     public Brush SideBrush => p.IsMe ? new SolidColorBrush(Microsoft.UI.Colors.Gold) : p.IsAlly ? CareerFormat.Win : CareerFormat.Loss;
 
@@ -57,6 +143,8 @@ public sealed class LivePlayerItem(ValorantLivePlayer p)
 public sealed class ValorantLiveViewModel : ObservableObject
 {
     private readonly DispatcherQueueTimer _timer;
+    // Joueurs dont les skins sont dépliés : gardés quand la liste est redessinée.
+    private readonly HashSet<string> _open = [];
     private CancellationTokenSource? _cts;
     private ValorantLiveMatch? _match;
     private bool _isLoading;
@@ -82,7 +170,8 @@ public sealed class ValorantLiveViewModel : ObservableObject
     public bool InAgentSelect => _match?.InAgentSelect == true;
     public string MapName => _match?.MapName ?? "";
     public ImageSource? MapImage => _mapImage;
-    public string StateText => _match is null ? "" : _match.InAgentSelect ? Loc.T("Sélection des agents") : Loc.T("Partie en cours");
+    public string StateText => _match is null ? "" : (_match.InAgentSelect ? Loc.T("Sélection des agents") : Loc.T("Partie en cours"))
+                                                       + (_match.OnConsole ? " · " + Loc.T("CONSOLE") : "");
     public string QueueName => _match?.QueueName ?? "";
 
     /// <summary>Texte quand aucune partie n'est en cours (ou pas encore lue).</summary>
@@ -174,6 +263,15 @@ public sealed class ValorantLiveViewModel : ObservableObject
         if (match is not null && _match is not null && match.MatchId == _match.MatchId
             && match.Players.SequenceEqual(_match.Players))
             return;
+        // Sélection d'agents : relu toutes les 4 s (un agent survolé peut changer) ; en partie, toutes les 20 s.
+        _timer.Interval = TimeSpan.FromSeconds(match?.InAgentSelect == true ? 4 : 20);
+        if (match?.MatchId != _match?.MatchId)
+            _open.Clear();
+        foreach (var item in Allies.Concat(Enemies))
+            if (item.IsOpen)
+                _open.Add(item.Puuid);
+            else
+                _open.Remove(item.Puuid);
         if (match?.MapImage != _match?.MapImage)
             _mapImage = GameFormat.Image(match?.MapImage, 900);
         _match = match;
@@ -182,7 +280,13 @@ public sealed class ValorantLiveViewModel : ObservableObject
         Enemies.Clear();
         // Rang le plus haut en premier, comme un tableau des scores.
         foreach (var p in (match?.Players ?? []).OrderByDescending(p => p.Tier))
-            (p.IsAlly ? Allies : Enemies).Add(new LivePlayerItem(p));
+        {
+            var item = new LivePlayerItem(p, match!);
+            (p.IsAlly ? Allies : Enemies).Add(item);
+            item.LoadStats();
+            if (_open.Contains(p.Puuid))
+                item.SetOpen(true);
+        }
 
         foreach (var name in new[]
                  {

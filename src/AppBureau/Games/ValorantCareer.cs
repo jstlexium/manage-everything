@@ -275,10 +275,18 @@ public static class ValorantCareerService
         return career;
     }
 
+    /// <summary>File classée d'une réponse mmr/v1/players ; lue avec l'en-tête console, elle peut s'appeler « console_competitive ».</summary>
+    internal static JsonElement Competitive(JsonElement mmr)
+    {
+        var queues = mmr.Obj("QueueSkills");
+        var pc = queues.Obj("competitive");
+        return pc.ValueKind == JsonValueKind.Object ? pc : queues.Obj("console_competitive");
+    }
+
     /// <summary>Pic (réponse mmr/v1/players) : le plus haut rang auquel une partie a été gagnée (WinsByTier), sur tous les actes.</summary>
     internal static (int Tier, string Season) Peak(JsonElement mmr, CareerCatalog catalog)
     {
-        var seasons = mmr.Obj("QueueSkills").Obj("competitive").Obj("SeasonalInfoBySeasonID");
+        var seasons = Competitive(mmr).Obj("SeasonalInfoBySeasonID");
         int peakTier = 0, peakNormalized = 0;
         string peakSeason = "";
         if (seasons.ValueKind == JsonValueKind.Object)
@@ -304,7 +312,7 @@ public static class ValorantCareerService
     /// <summary>Acte en cours (réponse mmr/v1/players) : son rang, ses RR et ses infos brutes (parties, victoires…).</summary>
     internal static (int Tier, int Rr, JsonElement Info) Current(JsonElement mmr, CareerCatalog catalog)
     {
-        var seasons = mmr.Obj("QueueSkills").Obj("competitive").Obj("SeasonalInfoBySeasonID");
+        var seasons = Competitive(mmr).Obj("SeasonalInfoBySeasonID");
         var current = catalog.CurrentActId;
         var latest = mmr.Obj("LatestCompetitiveUpdate");
         var info = current is not null && seasons.ValueKind == JsonValueKind.Object && seasons.TryGetProperty(current, out var ci) ? ci : default;
@@ -316,7 +324,7 @@ public static class ValorantCareerService
     }
 
     /// <summary>Une partie (match-details) vue par <paramref name="me"/> ; null si le joueur n'y figure pas.</summary>
-    private static ValorantMatch? ParseMatch(JsonElement root, string me, CareerCatalog catalog)
+    internal static ValorantMatch? ParseMatch(JsonElement root, string me, CareerCatalog catalog)
     {
         var info = root.Obj("matchInfo");
         var players = root.Arr("players").ToList();

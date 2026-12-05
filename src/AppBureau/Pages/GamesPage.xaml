@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:l="using:AppBureau.Shell"
     xmlns:vm="using:AppBureau.ViewModels"
+    xmlns:g="using:AppBureau.Games"
     xmlns:c="using:AppBureau.Controls"
     Background="Transparent"
     KeyboardAcceleratorPlacementMode="Hidden">
@@ -739,6 +740,7 @@
                             <FontIcon Glyph="&#xE74D;" FontSize="14" />
                         </Button>
                         <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="4,0,0,0" VerticalAlignment="Center">
+                            <c:RiotFriendsButton VerticalAlignment="Center" />
                             <ProgressRing Width="14" Height="14"
                                           IsActive="{x:Bind Valorant.IsBusy, Mode=OneWay}" Visibility="{x:Bind Valorant.IsBusy, Mode=OneWay}" />
                             <TextBlock Text="{x:Bind Valorant.Activity, Mode=OneWay}" FontSize="12" TextWrapping="Wrap" MaxWidth="420"
@@ -985,6 +987,22 @@
                                                   IsActive="{x:Bind Locker.IsLoading, Mode=OneWay}" Visibility="{x:Bind Locker.IsLoading, Mode=OneWay}" />
                                 </Grid>
 
+                                <!-- Catalogue de tous les skins du jeu (recherche) et favoris -->
+                                <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind Locker.IsWeaponClosed, Mode=OneWay}">
+                                    <Button Style="{StaticResource AppToolbarButtonStyle}" Click="{x:Bind Locker.OpenAllSkins}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE721;" FontSize="13" />
+                                            <TextBlock l:Tr.Text="Tous les skins" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource AppToolbarButtonStyle}" Click="{x:Bind Locker.OpenFavorites}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE734;" FontSize="13" />
+                                            <TextBlock Text="{x:Bind Locker.FavoritesText, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+
                                 <!-- Casier comme dans le jeu : 4 colonnes d'armes par catégorie, skin équipé sur chaque arme. -->
                                 <Grid ColumnSpacing="14" Margin="0,4,0,0" Visibility="{x:Bind Locker.IsWeaponClosed, Mode=OneWay}">
                                     <Grid.ColumnDefinitions>
@@ -999,7 +1017,68 @@
                                     <ItemsControl Grid.Column="3" ItemsSource="{x:Bind Locker.Column3}" ItemTemplate="{StaticResource LockerGroupTemplate}" />
                                 </Grid>
 
-                                <!-- Une arme ouverte : tous ses skins possédés (clic = fiche avec vidéo). -->
+                                <!-- Cosmétiques possédés (Riot Client connecté sur ce compte) : clic = la liste, puis clic = équiper. -->
+                                <StackPanel Spacing="8" Visibility="{x:Bind Locker.IsWeaponClosed, Mode=OneWay}">
+                                    <TextBlock l:Tr.Text="COSMÉTIQUES" Style="{StaticResource AppSectionLabelStyle}" Visibility="{x:Bind Locker.HasCosmetics, Mode=OneWay}" />
+                                    <ItemsRepeater ItemsSource="{x:Bind Locker.Cosmetics}">
+                                        <ItemsRepeater.Layout>
+                                            <UniformGridLayout MinItemWidth="180" MinItemHeight="56" MinColumnSpacing="10" MinRowSpacing="10" ItemsStretch="Fill" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="g:ValorantCosmeticGroup">
+                                                <Button Style="{StaticResource AppCardButtonStyle}" Click="LockerCosmetic_Click" Tag="{x:Bind}">
+                                                    <StackPanel Height="56" Padding="14,8" VerticalAlignment="Center" Spacing="2">
+                                                        <TextBlock Text="{x:Bind Title}" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                                        <TextBlock Text="{x:Bind Current}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                </StackPanel>
+
+                                <!-- Un genre de cosmétiques ouvert : clic = équiper (tag / flex : choix de l'emplacement). -->
+                                <StackPanel Spacing="12" Visibility="{x:Bind Locker.IsCosmeticOpen, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <Button Style="{StaticResource AppToolbarButtonStyle}" Click="{x:Bind Locker.CloseWeapon}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <FontIcon Glyph="&#xE72B;" FontSize="13" />
+                                                <TextBlock l:Tr.Text="Casier" />
+                                            </StackPanel>
+                                        </Button>
+                                        <TextBlock Text="{x:Bind Locker.CosmeticTitle, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                   Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                        <TextBlock l:Tr.Text="Clic sur un objet pour l'équiper." Style="{StaticResource AppCaptionStyle}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <ItemsRepeater ItemsSource="{x:Bind Locker.CosmeticItems}">
+                                        <ItemsRepeater.Layout>
+                                            <UniformGridLayout MinItemWidth="150" MinItemHeight="130" MinColumnSpacing="10" MinRowSpacing="10" ItemsStretch="Fill" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="g:ValorantCosmetic">
+                                                <Button Style="{StaticResource AppCardButtonStyle}" Click="CosmeticItem_Click" Tag="{x:Bind}"
+                                                        AutomationProperties.Name="{x:Bind Name}">
+                                                    <Grid Height="130" Padding="10,8" RowSpacing="6">
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="*" />
+                                                            <RowDefinition Height="Auto" />
+                                                        </Grid.RowDefinitions>
+                                                        <Image Source="{x:Bind Image}" Stretch="Uniform" />
+                                                        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Padding="6,1,6,2" CornerRadius="4" Background="#E6FF4655"
+                                                                Visibility="{x:Bind IsEquipped}">
+                                                            <TextBlock l:Tr.Text="Équipé" FontSize="11" FontWeight="SemiBold" Foreground="White" />
+                                                        </Border>
+                                                        <TextBlock Grid.Row="1" Text="{x:Bind Name}" FontSize="12" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                                    </Grid>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                </StackPanel>
+
+                                <!-- Catalogue ouvert (une arme ou tous les skins) : recherche, filtre, clic = fiche (vidéo, Équiper, Favori). -->
                                 <StackPanel Spacing="12" Visibility="{x:Bind Locker.IsWeaponOpen, Mode=OneWay}">
                                     <Grid ColumnSpacing="12">
                                         <Grid.ColumnDefinitions>
@@ -1019,6 +1098,14 @@
                                                        Foreground="{ThemeResource AppTextTertiaryBrush}" />
                                         </StackPanel>
                                     </Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <TextBox Width="260" l:Tr.Placeholder="Rechercher un skin" Text="{x:Bind Locker.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <ComboBox MinWidth="140" SelectedIndex="{x:Bind Locker.BrowseFilter, Mode=TwoWay}">
+                                            <ComboBoxItem l:Tr.Content="Tous" />
+                                            <ComboBoxItem l:Tr.Content="Possédés" />
+                                            <ComboBoxItem l:Tr.Content="Favoris" />
+                                        </ComboBox>
+                                    </StackPanel>
                                     <ItemsRepeater ItemsSource="{x:Bind Locker.Skins}">
                                     <ItemsRepeater.Layout>
                                         <UniformGridLayout MinItemWidth="230" MinItemHeight="176" MinColumnSpacing="12" MinRowSpacing="12" ItemsStretch="Fill" />
@@ -1040,7 +1127,9 @@
                                                         <TextBlock l:Tr.Text="Équipé" FontSize="11" FontWeight="SemiBold" Foreground="White" />
                                                     </Border>
                                                 </Grid>
-                                                <Image Grid.Row="1" Source="{x:Bind Image}" Stretch="Uniform" Margin="6,0" />
+                                                <Image Grid.Row="1" Source="{x:Bind Image}" Stretch="Uniform" Margin="6,0" Opacity="{x:Bind PictureOpacity}" />
+                                                <FontIcon Grid.Row="1" Glyph="&#xE735;" FontSize="14" Foreground="#FFF5D27A" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                                          Visibility="{x:Bind IsFavorite, Mode=OneWay}" l:Tr.ToolTip="Favori" />
                                                 <Border Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="26" Height="26" CornerRadius="13"
                                                         Background="#B3000000" l:Tr.ToolTip="Voir le détail (variantes, animations)">
                                                     <FontIcon Glyph="&#xE71E;" FontSize="11" Foreground="White" />
@@ -1193,6 +1282,22 @@
                                            Foreground="{ThemeResource AppTextSecondaryBrush}" />
                                 <TextBlock x:Name="DetailSet" Style="{StaticResource AppCaptionStyle}" />
                                 <TextBlock x:Name="DetailIntro" Style="{StaticResource AppCaptionStyle}" />
+                                <!-- Skin du casier : équiper (Riot Client connecté) et favori (liste de souhaits) -->
+                                <StackPanel x:Name="LockerActions" Orientation="Horizontal" Spacing="8" Margin="0,4,0,0" Visibility="Collapsed">
+                                    <Button x:Name="EquipButton" Style="{StaticResource AccentButtonStyle}" Click="EquipButton_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE73E;" FontSize="12" />
+                                            <TextBlock x:Name="EquipText" l:Tr.Text="Équiper" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="FavoriteButton" Click="FavoriteButton_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon x:Name="FavoriteIcon" Glyph="&#xE734;" FontSize="12" />
+                                            <TextBlock x:Name="FavoriteText" l:Tr.Text="Favori" />
+                                        </StackPanel>
+                                    </Button>
+                                    <TextBlock x:Name="EquipStatus" Style="{StaticResource AppCaptionStyle}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="320" />
+                                </StackPanel>
                                 <HyperlinkButton x:Name="YouTubeLink" Padding="0" Margin="0,2,0,0" Click="YouTubeLink_Click">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <FontIcon Glyph="&#xE8A7;" FontSize="12" />
@@ -1253,7 +1358,7 @@
                                 </ListView.ItemContainerStyle>
                                 <ListView.ItemTemplate>
                                     <DataTemplate x:DataType="vm:ValorantVariantItem">
-                                        <Grid ColumnSpacing="10" Padding="0,4">
+                                        <Grid ColumnSpacing="10" Padding="0,4" Opacity="{x:Bind Opacity}">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />

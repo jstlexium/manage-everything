@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace AppBureau.Games;
 
@@ -114,6 +115,31 @@ public static class ValorantLockerService
         return locker;
     }
 
+    /// <summary>
+    /// Objets possédés (ids) du compte connecté dans le Riot Client, pour les types donnés (skins, cartes, tags…).
+    /// Null si le Riot Client est fermé ou connecté sur un autre compte que <paramref name="puuid"/>.
+    /// </summary>
+    public static async Task<HashSet<string>?> OwnedAsync(string puuid, IEnumerable<string> types, CancellationToken ct)
+    {
+        try
+        {
+            var api = await ValorantStoreService.ConnectAsync(ct);
+            if (api.Puuid != puuid)
+                return null;
+            var owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var type in types.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                using var doc = await api.GetAsync($"{api.Pd}/store/v1/entitlements/{api.Puuid}/{type}", ct);
+                owned.UnionWith(doc.RootElement.Arr("Entitlements").Select(e => e.Str("ItemID")).OfType<string>());
+            }
+            return owned;
+        }
+        catch (Exception ex) when (ex is ValorantException or JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Skins possédés (un par skin, toutes armes), triés par arme puis par édition.</summary>
     public static List<ValorantOwnedSkin> OwnedSkins(ValorantLocker locker, ValorantWeaponCatalog catalog)
     {
@@ -170,6 +196,235 @@ public static class ValorantLockerService
     }
 }
 
+/// <summary>Un cosmétique possédé (carte, titre, tag, flex) et s'il est équipé.</summary>
+public sealed record ValorantCosmetic(string Id, string Name, string? Image, bool IsEquipped);
+
+/// <summary>Un genre de cosmétiques possédés ; Slots = noms des emplacements de la roue (tags, flex), vide pour carte et titre.</summary>
+public sealed record ValorantCosmeticGroup(string Kind, string TypeId, string Title, IReadOnlyList<ValorantCosmetic> Items,
+    IReadOnlyList<string> Slots)
+{
+    /// <summary>Objet équipé (carte, titre), sinon le nombre possédé.</summary>
+    public string Current => Kind is "card" or "title" && Items.FirstOrDefault(i => i.IsEquipped) is { } on
+        ? on.Name
+        : Loc.Plural(Items.Count, "{0} possédé", "{0} possédés");
+}
+
+/// <summary>
+/// Changer le casier comme dans le salon du jeu (sans lancer le jeu, Riot Client connecté) : on relit playerloadout,
+/// on le modifie et on le renvoie (PUT, même version). Cosmétiques possédés : entitlements + valorant-api.com.
+/// Favoris (liste de souhaits) : skins choisis, possédés ou non, gardés sur ce PC.
+/// </summary>
+public static class ValorantLoadoutService
+{
+    private const string WishlistName = "valorant-wishlist.json";
+
+    // [genre, type Riot, titre, chemin valorant-api] : cartes, titres, tags, flex.
+    private static readonly (string Kind, string Type, string Title, string Path)[] Kinds =
+    [
+        ("card", "3f296c07-64c3-494c-923b-fe692a4fa1bd", "Cartes de joueur", "playercards"),
+        ("title", "de7caa6b-adf7-4588-bbd1-143831e786c6", "Titres", "playertitles"),
+        ("spray", "d5f120f8-ff8c-4aac-92ea-f2b5acbe9475", "Tags", "sprays"),
+        ("flex", "03a572de-4234-31ed-d344-ababa488f981", "Flex", "flex"),
+    ];
+
+    public static HashSet<string> Wishlist()
+    {
+        try
+        {
+            if (GameHttp.ReadCache(WishlistName) is { } text && JsonSerializer.Deserialize<List<string>>(text) is { } list)
+                return new HashSet<string>(list, StringComparer.OrdinalIgnoreCase);
+        }
+        catch
+        {
+        }
+        return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Ajoute ou retire un skin des favoris ; vrai s'il y est maintenant.</summary>
+    public static bool ToggleWish(string skinId)
+    {
+        var wish = Wishlist();
+        var now = wish.Add(skinId) || !wish.Remove(skinId);
+        GameHttp.WriteCache(WishlistName, JsonSerializer.Serialize(wish.ToList()));
+        return now;
+    }
+
+    /// <summary>Équipe un skin (niveau et variante donnés) sur son arme.</summary>
+    public static Task EquipSkinAsync(string weaponId, string skinId, string levelId, string chromaId, CancellationToken ct) =>
+        UpdateAsync(loadout =>
+        {
+            var gun = loadout["Guns"]?.AsArray().OfType<JsonObject>()
+                          .FirstOrDefault(g => string.Equals((string?)g["ID"], weaponId, StringComparison.OrdinalIgnoreCase))
+                      ?? throw new ValorantException(ValorantError.Failed, Loc.T("Arme absente du casier renvoyé par Riot."));
+            gun["SkinID"] = skinId;
+            gun["SkinLevelID"] = levelId;
+            gun["ChromaID"] = chromaId;
+        }, ct);
+
+    /// <summary>Équipe une carte ou un titre ; un tag ou un flex à l'emplacement <paramref name="slot"/> de la roue.</summary>
+    public static Task EquipCosmeticAsync(ValorantCosmeticGroup group, string itemId, int slot, CancellationToken ct) =>
+        UpdateAsync(loadout =>
+        {
+            switch (group.Kind)
+            {
+                case "card":
+                    loadout["Identity"]!["PlayerCardID"] = itemId;
+                    break;
+                case "title":
+                    loadout["Identity"]!["PlayerTitleID"] = itemId;
+                    break;
+                default:
+                    var (list, idKey) = Expressions(loadout, group.Kind);
+                    if (list is null || slot < 0 || slot >= list.Count || list[slot] is not JsonObject entry)
+                        throw new ValorantException(ValorantError.Failed, Loc.T("Emplacement introuvable dans le casier renvoyé par Riot."));
+                    entry[idKey] = itemId;
+                    if (idKey == "AssetID")
+                        entry["TypeID"] = group.TypeId;
+                    else
+                        entry["SprayLevelID"] = null;
+                    break;
+            }
+        }, ct);
+
+    /// <summary>Roue des expressions : ActiveExpressions (v3, tags et flex), sinon les tags de v2.</summary>
+    private static (JsonArray? List, string IdKey) Expressions(JsonObject loadout, string kind)
+    {
+        if (loadout["ActiveExpressions"] is JsonArray { Count: > 0 } active)
+            return (active, "AssetID");
+        if (kind != "spray")
+            return (null, "");
+        if (loadout["Sprays"] is JsonObject sprays && sprays["SpraySelections"] is JsonArray selections)
+            return (selections, "SprayID");
+        return (loadout["Sprays"] as JsonArray, "SprayID");
+    }
+
+    private static async Task UpdateAsync(Action<JsonObject> change, CancellationToken ct)
+    {
+        var api = await ValorantStoreService.ConnectAsync(ct);
+        foreach (var version in new[] { "v3", "v2" })
+        {
+            var url = $"{api.Pd}/personalization/{version}/players/{api.Puuid}/playerloadout";
+            string text;
+            try
+            {
+                using var doc = await api.GetAsync(url, ct);
+                text = doc.RootElement.GetRawText();
+            }
+            catch (ValorantException) when (version == "v3")
+            {
+                continue;
+            }
+            var loadout = JsonNode.Parse(text)!.AsObject();
+            change(loadout);
+            using var _ = await ValorantStoreService.SendJsonAsync(api, HttpMethod.Put, url, loadout.ToJsonString(), ct);
+            return;
+        }
+    }
+
+    /// <summary>Cartes, titres, tags et flex possédés par le compte connecté, avec ceux équipés (Riot Client ouvert).</summary>
+    public static async Task<(string Puuid, List<ValorantCosmeticGroup> Groups)> CosmeticsAsync(string language, CancellationToken ct)
+    {
+        var api = await ValorantStoreService.ConnectAsync(ct);
+        JsonElement loadout = default;
+        JsonDocument? doc = null;
+        foreach (var version in new[] { "v3", "v2" })
+        {
+            try
+            {
+                doc = await api.GetAsync($"{api.Pd}/personalization/{version}/players/{api.Puuid}/playerloadout", ct);
+                loadout = doc.RootElement;
+                break;
+            }
+            catch (ValorantException) when (version == "v3")
+            {
+            }
+        }
+        using var owner = doc;
+        var identity = loadout.Obj("Identity");
+        var equipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in new[] { identity.Str("PlayerCardID"), identity.Str("PlayerTitleID") })
+            if (id is not null)
+                equipped.Add(id);
+        // Roue : noms des emplacements remplis plus tard (id → nom).
+        var wheel = new List<string>();
+        var active = loadout.Arr("ActiveExpressions").ToList();
+        if (active.Count > 0)
+            wheel = active.Select(e => e.Str("AssetID") ?? "").ToList();
+        else
+            wheel = loadout.Obj("Sprays").Arr("SpraySelections").Concat(loadout.Arr("Sprays")).Select(e => e.Str("SprayID") ?? "").ToList();
+        equipped.UnionWith(wheel.Where(w => w.Length > 0));
+
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var groups = new List<ValorantCosmeticGroup>();
+        foreach (var (kind, type, title, path) in Kinds)
+        {
+            HashSet<string> owned;
+            try
+            {
+                using var ent = await api.GetAsync($"{api.Pd}/store/v1/entitlements/{api.Puuid}/{type}", ct);
+                owned = ent.RootElement.Arr("Entitlements").Select(e => e.Str("ItemID")).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+            }
+            catch (ValorantException)
+            {
+                continue;
+            }
+            var list = await CachedListAsync(path, language, ct);
+            if (list is null)
+                continue;
+            using var data = JsonDocument.Parse(list);
+            var items = new List<ValorantCosmetic>();
+            foreach (var d in data.RootElement.Arr("data"))
+            {
+                if (d.Str("uuid") is not { } id)
+                    continue;
+                var name = d.Str("titleText") ?? d.Str("displayName");
+                if (name is not null)
+                    names[id] = name;
+                if (!owned.Contains(id) || string.IsNullOrEmpty(name))
+                    continue;
+                var image = kind switch
+                {
+                    "card" => d.Str("smallArt") ?? d.Str("displayIcon"),
+                    "spray" => d.Str("fullTransparentIcon") ?? d.Str("displayIcon"),
+                    "flex" => d.Str("displayIcon"),
+                    _ => null,
+                };
+                items.Add(new ValorantCosmetic(id, name, image, equipped.Contains(id)));
+            }
+            if (items.Count == 0)
+                continue;
+            var slots = kind is "spray" or "flex" && (active.Count > 0 || kind == "spray")
+                ? wheel.Select((w, i) => Loc.F("Emplacement {0} : {1}", i + 1, names.GetValueOrDefault(w) ?? (w.Length > 0 ? Loc.T("Autre") : Loc.T("Vide")))).ToList()
+                : [];
+            groups.Add(new ValorantCosmeticGroup(kind, type, Loc.T(title),
+                items.OrderByDescending(i => i.IsEquipped).ThenBy(i => i.Name).ToList(), slots));
+        }
+        // Noms de la roue : les listes sont lues après la roue, on refait les libellés avec tous les noms.
+        return (api.Puuid, groups.Select(g => g.Slots.Count == 0 ? g : g with
+        {
+            Slots = wheel.Select((w, i) => Loc.F("Emplacement {0} : {1}", i + 1, names.GetValueOrDefault(w) ?? (w.Length > 0 ? Loc.T("Autre") : Loc.T("Vide")))).ToList(),
+        }).ToList());
+    }
+
+    private static async Task<string?> CachedListAsync(string path, string language, CancellationToken ct)
+    {
+        var name = $"valorant-{path}-{language}.json";
+        var file = GameHttp.CachePath(name);
+        if (File.Exists(file) && File.GetLastWriteTimeUtc(file) > DateTime.UtcNow.AddDays(-3))
+            return GameHttp.ReadCache(name);
+        try
+        {
+            var text = await GameHttp.Client.GetStringAsync($"https://valorant-api.com/v1/{path}?language={language}", ct);
+            GameHttp.WriteCache(name, text);
+            return text;
+        }
+        catch (HttpRequestException)
+        {
+            return GameHttp.ReadCache(name);
+        }
+    }
+}
+
 /// <summary>Armes, skins, chromas et éditions de valorant-api.com (gardés 3 jours sur disque).</summary>
 public sealed class ValorantWeaponCatalog
 {
@@ -190,6 +445,7 @@ public sealed class ValorantWeaponCatalog
     private readonly Dictionary<string, WeaponInfo> _weapons = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SkinInfo> _skins = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string?> _chromaImages = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _chromaNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, TierInfo> _tiers = new(StringComparer.OrdinalIgnoreCase);
     private string? _cardImage;
     private string? _cardId;
@@ -205,6 +461,18 @@ public sealed class ValorantWeaponCatalog
     public SkinInfo? Skin(string id) => _skins.GetValueOrDefault(id);
 
     public string? ChromaImage(string id) => _chromaImages.GetValueOrDefault(id);
+
+    /// <summary>Nom court d'une variante (« Rouge » pour « Vandal Prime (Rouge) ») ; « Base » sans parenthèses.</summary>
+    public string ChromaName(string id)
+    {
+        var n = _chromaNames.GetValueOrDefault(id) ?? "";
+        var open = n.LastIndexOf('(');
+        return open >= 0 && n.EndsWith(')') ? n[(open + 1)..^1].Trim() : Loc.T("Base");
+    }
+
+    /// <summary>« Skin favori aléatoire » de chaque arme : pas un vrai skin.</summary>
+    public bool IsRandom(string skinId) => _random.Contains(skinId);
+    private readonly HashSet<string> _random = new(StringComparer.OrdinalIgnoreCase);
 
     public TierInfo Tier(string? id) => id is not null && _tiers.TryGetValue(id, out var t) ? t : new TierInfo(null, null, 0);
 
@@ -236,7 +504,12 @@ public sealed class ValorantWeaponCatalog
                     var chromas = s.Arr("chromas").ToList();
                     foreach (var ch in chromas)
                         if (ch.Str("uuid") is { } chromaId)
+                        {
                             catalog._chromaImages[chromaId] = ch.Str("fullRender") ?? ch.Str("displayIcon");
+                            catalog._chromaNames[chromaId] = ch.Str("displayName") ?? "";
+                        }
+                    if ((s.Str("assetPath") ?? "").Contains("Random", StringComparison.OrdinalIgnoreCase))
+                        catalog._random.Add(skinId);
                     var levels = s.Arr("levels").ToList();
                     var image = s.Str("displayIcon")
                                 ?? levels.Select(l => l.Str("displayIcon")).FirstOrDefault(i => i is not null)

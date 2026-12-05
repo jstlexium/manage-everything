@@ -71,10 +71,26 @@ const EN = {
   'Fin de la version dans': 'Version ends in', 'commence dans': 'starts in',
   'Pas encore annoncées : elles apparaissent ici dès que Kuro Games les dévoile.': 'Not announced yet: they show up here as soon as Kuro Games reveals them.',
   'Pas encore annoncées : elles apparaissent ici dès que HoYoverse les dévoile.': 'Not announced yet: they show up here as soon as HoYoverse reveals them.',
+  // Casier : équiper, catalogue, favoris ; boutique ; partie en cours ; réglages (connexions)
+  'Possédé': 'Owned', 'Non possédé': 'Not owned', 'Impossible d\'équiper : ': 'Could not equip: ',
+  '★ Favori': '★ Favorite', '☆ Ajouter aux favoris': '☆ Add to favorites', 'Enregistrement…': 'Saving…',
+  'Équiper': 'Equip', 'Tous': 'All', 'Possédés': 'Owned', 'Favoris': 'Favorites',
+  'Rechercher un skin': 'Search a skin', 'Aucun skin trouvé.': 'No skin found.', 'Tous les skins': 'All skins',
+  '🔍 Tous les skins': '🔍 All skins', '← Retour': '← Back', 'Vide': 'Empty',
+  'Choisis l\'emplacement à remplacer :': 'Pick the slot to replace:', 'Touche un objet pour l\'équiper.': 'Tap an item to equip it.',
+  'Riot ne renvoie pas ton équipement : réessaie dans un instant.': 'Riot did not return your loadout: try again in a moment.',
+  'Aucune partie de ce type dans l\'historique chargé.': 'No match of this kind in the loaded history.',
+  'Que des skins standard.': 'Only default skins.', 'Choix en cours': 'Picking', 'pas verrouillé': 'not locked',
+  '5 dernières': 'Last 5', 'Touche un joueur pour voir ses skins, son nom pour ouvrir son profil tracker.gg.': 'Tap a player to see their skins, their name to open their tracker.gg profile.',
+  'Connexions': 'Connections', 'Non connecté': 'Not signed in', 'Se connecter': 'Sign in', 'Connecté': 'Signed in',
+  'Les connexions se font sur les pages officielles : l\'app ne voit jamais tes mots de passe.': 'You sign in on the official pages: the app never sees your passwords.',
 };
 
 // [motif français, remplacement anglais] ; essayés dans l'ordre quand la table n'a pas le texte.
 const RULES = [
+  [/^Équiper · (.*)$/, (m, c) => `Equip · ${tr(c)}`], [/^★ Favoris \((\d+)\)$/, '★ Favorites ($1)'],
+  [/^(.+) \(pas verrouillé\)$/, '$1 (not locked)'], [/^(.+) · niv\. (\d+)$/, (m, r, n) => `${tr(r)} · lvl ${n}`],
+  [/^(.*) · (en partie|sélection d'agents) · console$/, (m, q, st) => `${tr(q)} · ${st === 'en partie' ? 'in match' : 'agent select'} · console`],
   [/^(\d+) j (\d+) h (\d+) min$/, '$1 d $2 h $3 min'],
   [/^Niveau (\d+)( · )?(.*)$/, (m, n, sep, rest) => `Level ${n}${sep ? ' · ' + tr(rest) : ''}`],
   [/^Rang (\d+)$/, 'Rank $1'], [/^niv\. (\d+)$/, 'lvl $1'], [/^Maîtrise (\d+)$/, 'Mastery $1'],
