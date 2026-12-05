@@ -39,6 +39,9 @@ const EN = {
   'Maîtrise des agents': 'Agent mastery', 'PC': 'PC', 'Console': 'Console',
   'Statistiques (classé, acte)': 'Stats (ranked, act)', 'Dégâts / manche': 'Damage / round', 'Victoires %': 'Win %', 'V / D': 'W / L',
   'Présentation': 'Showcase',
+  'Mise à jour disponible': 'Update available', 'Mettre à jour': 'Update', 'Téléchargement…': 'Downloading…',
+  'Confirme l\'installation': 'Confirm the install',
+  'Autorise « Manage Everything » à installer des applications, puis appuie à nouveau sur Mettre à jour.': 'Allow "Manage Everything" to install apps, then tap Update again.',
   'Aucune partie sur console pour ce compte.': 'No console matches on this account.',
   'Riot limite le nombre de demandes : le reste de l\'historique sera lu au prochain ↻.': 'Riot is rate limiting: the rest of the history loads on the next ↻.',
   // Partie en cours
@@ -103,6 +106,7 @@ const RULES = [
   [/^(.*) · en partie$/, (m, q) => `${tr(q)} · in match`], [/^(.*) · sélection d'agents$/, (m, q) => `${tr(q)} · agent select`],
   [/^(\d+) % · meilleur : (.*)$/, (m, p, d) => `${p} % · best: ${tr(d)}`],
   [/^(Bronze|Argent|Or|Platine|Diamant) (\d)$/, (m, t, n) => `${tr(t)} ${n}`],
+  [/^Version (.+) (installée : (.+))$/, 'Version $1 (installed: $2)'],
   [/^Version (.*)$/, 'Version $1'], [/^Source : wiki (.*) \(Fandom\), heures du serveur Europe\.$/, 'Source: $1 wiki (Fandom), Europe server times.'],
   [/^(Personnage|Arme|Agent|W-Engine) ·$/, (m, k) => `${tr(k)} ·`], [/^(5★|4★|S|A) · (.*)$/, (m, r, k) => `${r} · ${tr(k)}`],
   [/^(.*) · (\d+ \w+\.?)$/, (m, q, d) => `${tr(q)} · ${d}`],

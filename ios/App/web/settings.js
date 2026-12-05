@@ -46,3 +46,38 @@ async function renderSettings() {
 }
 
 GAMES.push({ id: 'settings', name: 'Réglages', label: 'Réglages', glyph: '⚙', tabs: [{ id: 'main', label: 'Réglages', render: renderSettings }] });
+
+// ---- Mise à jour Android : la dernière release « android-v<version> » de GitHub, téléchargée et installée dans l'app ----
+// Android demande toujours confirmation ; la 1re fois, il faut autoriser l'app à installer des applications.
+const newer = (a, b) => {
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+};
+async function checkAndroidUpdate() {
+  const current = await call('version').catch(() => null);
+  if (!current || !/^\d/.test(current)) return; // build local « dev » : rien à comparer
+  const releases = parseOk(await http('https://api.github.com/repos/jstlexium/manage-everything/releases?per_page=20',
+    { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ManageEverything-Android' } }));
+  const last = releases.find((r) => (r.tag_name || '').startsWith('android-v'));
+  const apk = last && (last.assets || []).find((a) => a.name.endsWith('.apk'));
+  const latest = last && last.tag_name.slice('android-v'.length);
+  if (!apk || !newer(latest, current)) return;
+  const btn = h('button.btn', {
+    onclick: async () => {
+      btn.disabled = true;
+      btn.textContent = tr('Téléchargement…');
+      try {
+        await call('installApk', { url: apk.browser_download_url });
+        btn.textContent = tr('Confirme l\'installation');
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = tr('Mettre à jour');
+        if (e.message === 'permission') alert(tr('Autorise « Manage Everything » à installer des applications, puis appuie à nouveau sur Mettre à jour.'));
+        else alert(errorText(e));
+      }
+    },
+  }, 'Mettre à jour');
+  openSheet(h('h3', 'Mise à jour disponible'), h('p.muted', `Version ${latest} (installée : ${current})`), btn);
+}
+if (window.android) setTimeout(() => checkAndroidUpdate().catch(() => {}), 2000);

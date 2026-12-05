@@ -2,10 +2,14 @@ package com.jstlexium.manageeverything
 
 import android.app.Activity
 import android.app.Dialog
+import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.os.Handler
 import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
@@ -37,6 +41,7 @@ import javax.crypto.spec.GCMParameterSpec
 typealias Reply = (Any?, String?) -> Unit
 
 private val BG = Color.rgb(13, 13, 20)
+private const val INSTALL_STATUS = "com.jstlexium.manageeverything.INSTALL_STATUS"
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -91,6 +96,8 @@ class MainActivity : Activity() {
                     try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(m.optString("url")))) } catch (_: Exception) { }
                     reply(true, null)
                 }
+                "version" -> reply(packageManager.getPackageInfo(packageName, 0).versionName, null)
+                "installApk" -> pool.execute { installApk(m.optString("url"), reply) }
                 "video" -> main.post {
                     showVideo(m.optString("html"))
                     reply(true, null)
@@ -101,6 +108,43 @@ class MainActivity : Activity() {
                 "logout" -> main.post { CookieManager.getInstance().removeAllCookies { reply(true, null) } }
                 else -> reply(null, "action inconnue : $action")
             }
+        }
+    }
+
+    /** Mise à jour : télécharge l'APK de la release GitHub dans une session d'installation ; Android demande ensuite confirmation
+     *  (status STATUS_PENDING_USER_ACTION reçu dans onNewIntent). Même clé de signature obligatoire, sinon Android refuse. */
+    private fun installApk(url: String, reply: Reply) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            main.post { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
+            return reply(null, "permission")
+        }
+        try {
+            val installer = packageManager.packageInstaller
+            val id = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
+            installer.openSession(id).use { session ->
+                val c = URL(url).openConnection() as HttpURLConnection
+                c.inputStream.use { input ->
+                    session.openWrite("app.apk", 0, -1).use { out ->
+                        input.copyTo(out)
+                        session.fsync(out)
+                    }
+                }
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                val status = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).setAction(INSTALL_STATUS), flags)
+                session.commit(status.intentSender)
+            }
+            reply(true, null)
+        } catch (e: Exception) {
+            reply(null, e.message ?: "téléchargement impossible")
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == INSTALL_STATUS
+            && intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let { startActivity(it) }
         }
     }
 
