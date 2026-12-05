@@ -13,7 +13,7 @@
 ![.NET 9](https://img.shields.io/badge/.NET-9-512BD4?logo=dotnet)
 ![WinUI 3](https://img.shields.io/badge/WinUI-3-6D5BF0)
 
-[Télécharger](#installation) · [Fonctions](#fonctions) · [Compiler](#compiler-depuis-les-sources) · [Signaler un bug](https://github.com/jstlexium/manage-everything/issues/new/choose)
+[Télécharger](#installation) · [iPhone](#iphone) · [Fonctions](#fonctions) · [Compiler](#compiler-depuis-les-sources) · [Signaler un bug](https://github.com/jstlexium/manage-everything/issues/new/choose)
 
 <img src="docs/apercu.png" alt="Aperçu de Manage Everything" width="860">
 
@@ -46,6 +46,15 @@ Et partout : recherche de réglages avec <kbd>Ctrl</kbd>+<kbd>K</kbd>, thème cl
 **Outils facultatifs**, installés par l'app via `winget` quand une page en a besoin :
 - [Speedtest CLI](https://www.speedtest.net/apps/cli) pour le test de débit ;
 - [Wallpaper Engine](https://store.steampowered.com/app/431960/) (Steam) pour les fonds animés.
+
+## iPhone
+
+Version iPhone avec seulement la page **Jeux** (Valorant, Fortnite, Wuthering Waves, Zenless Zone Zero).
+
+1. Ouvrir les [releases iPhone](https://github.com/jstlexium/manage-everything/releases?q=iPhone&expanded=true) et télécharger `ManageEverything.ipa` dans la plus récente.
+2. L'ouvrir sur l'iPhone avec ton app d'installation d'IPA. Pas besoin de PC.
+
+Étapes détaillées : [ios/README.md](ios/README.md).
 
 ## Compiler depuis les sources
 

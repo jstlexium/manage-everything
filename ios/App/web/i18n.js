@@ -1,0 +1,133 @@
+'use strict';
+// Anglais : l'interface est écrite en français ; h() passe chaque texte par tr() (core.js).
+// Textes fixes : table EN ; textes avec des nombres ou des noms : motifs RULES.
+// shortcut: traduction au rendu par correspondance de texte, un texte oublié reste en français ; passer à des clés si l'app grossit.
+
+const EN = {
+  // Navigation, commun
+  'Boutique': 'Shop', 'Casier': 'Locker', 'Carrière': 'Career', 'En partie': 'Live match', 'Mon compte': 'My account',
+  'Bannières': 'Banners', 'Réglages': 'Settings', 'Compte': 'Account', 'Rétrécir': 'Smaller', 'Agrandir': 'Larger',
+  'Réessayer': 'Retry', 'Actualiser': 'Refresh', 'Chargement…': 'Loading…', 'Charger plus': 'Load more',
+  'Se déconnecter': 'Sign out', 'Recherche…': 'Searching…', 'Aucune vidéo trouvée': 'No video found',
+  'YouTube injoignable': 'YouTube unreachable', '▶ Présentation YouTube': '▶ YouTube showcase',
+  '▶ Présentation vidéo': '▶ Video showcase', 'maintenant': 'now', 'Contenu': 'Contents', 'Autres': 'Other', 'Autre': 'Other',
+  'Trop de demandes : réessaie dans une minute.': 'Too many requests: try again in a minute.',
+  'Riot limite le nombre de demandes : réessaie dans une minute.': 'Riot is rate limiting: try again in a minute.',
+  'Ces infos sont privées.': 'This info is private.', 'Connexion Epic refusée.': 'Epic sign-in refused.',
+  // Réglages
+  'Langue': 'Language', 'Thème': 'Theme', 'Sombre': 'Dark', 'Clair': 'Light', 'Français': 'Français', 'English': 'English',
+  'Les noms des skins, cartes et objets suivent aussi la langue choisie.': 'Skin, map and item names follow the chosen language too.',
+  // Riot
+  'Connecte ton compte Riot pour voir ta boutique, ton casier et ta carrière.': 'Sign in to Riot to see your shop, locker and career.',
+  'La connexion se fait sur la page officielle de Riot : l\'app ne voit jamais ton mot de passe.': 'You sign in on Riot\'s official page: the app never sees your password.',
+  'Se connecter à Riot': 'Sign in to Riot', 'Compte Riot': 'Riot account',
+  // Boutique Valorant
+  'Offres du jour': 'Daily offers', 'Packs': 'Bundles', 'Pack': 'Bundle', 'Marché nocturne': 'Night market', 'fin dans': 'ends in',
+  'Skin inconnu': 'Unknown skin', 'Porte-bonheur': 'Gun buddy', 'Carte de joueur': 'Player card', 'Tag': 'Spray',
+  'Titre': 'Title', 'Objet': 'Item', 'Flex': 'Flex', 'Base': 'Base', 'Équipé': 'Equipped',
+  'effets visuels': 'VFX', 'animation': 'animation', 'finisher': 'finisher', 'sons': 'sounds', 'compteur': 'kill counter',
+  'bannière': 'kill banner', 'inspection': 'inspect', 'aléatoire': 'randomizer', 'top frag': 'top frag', 'selon le camp': 'side swap',
+  // Casier
+  'Équipement': 'Loadout', 'Seulement le skin standard.': 'Only the default skin.', 'Cosmétiques': 'Cosmetics',
+  'Cartes de joueur': 'Player cards', 'Tags': 'Sprays', 'Titres': 'Titles', 'Porte-bonheurs': 'Gun buddies',
+  'Rien de possédé pour l\'instant.': 'Nothing owned yet.',
+  // Carrière
+  'Pic': 'Peak', 'Niveau': 'Level', 'Victoires (acte)': 'Wins (act)', 'Parties (acte)': 'Matches (act)', 'Rang par acte': 'Rank by act',
+  'Dernières parties': 'Recent matches', 'Non classé': 'Unrated', 'Compétition': 'Competitive', 'Personnalisée': 'Custom',
+  'Deathmatch par équipe': 'Team Deathmatch', 'Escalade': 'Escalation', 'Réplication': 'Replication', 'Acte inconnu': 'Unknown act',
+  'Maîtrise des agents': 'Agent mastery', 'PC': 'PC', 'Console': 'Console',
+  'Aucune partie sur console pour ce compte.': 'No console matches on this account.',
+  'Riot limite le nombre de demandes : le reste de l\'historique sera lu au prochain ↻.': 'Riot is rate limiting: the rest of the history loads on the next ↻.',
+  // Partie en cours
+  'Tu n\'es ni en sélection d\'agents ni en partie.': 'You are not in agent select or in a match.',
+  'Ton équipe': 'Your team', 'Adversaires': 'Enemies', 'Joueur caché': 'Hidden player', 'Carte': 'Map',
+  // Détail de partie
+  'Victoire': 'Victory', 'Défaite': 'Defeat', 'Égalité': 'Draw', 'Attaque': 'Attack', 'Défense': 'Defense', 'Déroulé': 'Timeline',
+  'Analyse': 'Analysis', 'Point fort': 'Strength', 'À travailler': 'To work on', 'Attaque / Défense': 'Attack / Defense',
+  'Kills par arme': 'Kills by weapon', 'Manche par manche': 'Round by round', 'Performance': 'Performance', 'Tracker Score': 'Tracker Score',
+  'sur 10': 'out of 10', 'Duels': 'Duels', 'Clutchs': 'Clutches', 'Survie': 'Survival', '1ers kills / morts': 'First kills / deaths',
+  'Dégâts ±': 'Damage ±', 'Achat complet': 'Full buy', 'Semi-achat': 'Half buy', 'Semi-éco': 'Half eco', 'Éco': 'Eco', 'Pistolet': 'Pistol',
+  'Spike posé': 'Spike planted', 'Spike désamorcé': 'Spike defused', 'Spike explosé': 'Spike detonated', 'Temps écoulé': 'Time ran out',
+  'Élimination': 'Elimination', 'Désamorçage': 'Defuse', 'Abandon': 'Surrender', 'Capacité': 'Ability', 'Ultime': 'Ultimate',
+  'Couteau': 'Knife', 'Premier kill': 'First kill', 'Première mort': 'First death', 'Dominé': 'Dominated', 'Dominé par lui': 'Dominated by them',
+  'tué par': 'killed by', 'Mort': 'Death', 'Exceptionnel': 'Outstanding', 'Très bon': 'Very good', 'Bon': 'Good', 'Moyen': 'Average',
+  'Économie de l\'équipe': 'Team economy', 'Manches gagnées selon l\'achat de ton équipe.': 'Rounds won by your team\'s buy.',
+  'ACS le plus bas de ton équipe : cherche plus de dégâts et d\'impact par manche.': 'Lowest ACS on your team: look for more damage and impact per round.',
+  'Difficile': 'Tough', 'Chute': 'Fall', 'équipe': 'team', 'Ce compte ne figure pas dans cette partie.': 'This account is not in this match.',
+  'Vert = manche gagnée · rouge = perdue · chiffre = tes kills · point = ta mort · trait = changement de camp':
+    'Green = round won · red = lost · number = your kills · dot = your death · line = side swap',
+  // Fortnite
+  'Piste musicale': 'Music track', 'Nouvelle boutique dans': 'New shop in', 'Compte Epic Games': 'Epic Games account',
+  'Connecte ton compte Epic Games pour voir tes V-Bucks, tes stats et tes rangs.': 'Sign in to Epic Games to see your V-Bucks, stats and ranks.',
+  'La connexion se fait sur la page officielle d\'Epic : l\'app ne voit jamais ton mot de passe.': 'You sign in on Epic\'s official page: the app never sees your password.',
+  'Se connecter à Epic Games': 'Sign in to Epic Games', 'Classé': 'Ranked', 'Stats Battle Royale': 'Battle Royale stats',
+  'depuis toujours': 'lifetime', 'Aucune partie trouvée.': 'No matches found.', 'Parties': 'Matches', 'Victoires': 'Wins',
+  '% victoire': 'Win %', 'Éliminations': 'Eliminations', 'Heures': 'Hours', 'Toutes': 'All', 'Section': 'Squad',
+  'Modes temporaires': 'Limited modes', 'Zéro construction': 'Zero Build', 'Reload zéro construction': 'Reload Zero Build',
+  'OG zéro construction': 'OG Zero Build', 'Boxfights (Arène 1v1 / 2v2)': 'Boxfights (Arena 1v1 / 2v2)',
+  'Argent': 'Silver', 'Or': 'Gold', 'Platine': 'Platinum', 'Diamant': 'Diamond', 'Élite': 'Elite',
+  // Gacha
+  'En cours': 'Current', 'À venir': 'Upcoming', 'Aucune bannière trouvée.': 'No banner found.', 'Personnage': 'Character', 'Arme': 'Weapon',
+  'Fin de la version dans': 'Version ends in', 'commence dans': 'starts in',
+  'Pas encore annoncées : elles apparaissent ici dès que Kuro Games les dévoile.': 'Not announced yet: they show up here as soon as Kuro Games reveals them.',
+  'Pas encore annoncées : elles apparaissent ici dès que HoYoverse les dévoile.': 'Not announced yet: they show up here as soon as HoYoverse reveals them.',
+};
+
+// [motif français, remplacement anglais] ; essayés dans l'ordre quand la table n'a pas le texte.
+const RULES = [
+  [/^(\d+) j (\d+) h (\d+) min$/, '$1 d $2 h $3 min'],
+  [/^Niveau (\d+)( · )?(.*)$/, (m, n, sep, rest) => `Level ${n}${sep ? ' · ' + tr(rest) : ''}`],
+  [/^Rang (\d+)$/, 'Rank $1'], [/^niv\. (\d+)$/, 'lvl $1'], [/^Maîtrise (\d+)$/, 'Mastery $1'],
+  [/^(\d+) skins possédés$/, '$1 skins owned'], [/^(\d+) possédés?$/, '$1 owned'], [/^(\d+)\/(\d+) variantes$/, '$1/$2 variants'],
+  [/^(\d+) V · (\d+) parties$/, '$1 W · $2 matches'], [/^(\d+) kills?$/, (m, n) => `${n} kill${n > 1 ? 's' : ''}`],
+  [/^(.*) · en partie$/, (m, q) => `${tr(q)} · in match`], [/^(.*) · sélection d'agents$/, (m, q) => `${tr(q)} · agent select`],
+  [/^(\d+) % · meilleur : (.*)$/, (m, p, d) => `${p} % · best: ${tr(d)}`],
+  [/^(Bronze|Argent|Or|Platine|Diamant) (\d)$/, (m, t, n) => `${tr(t)} ${n}`],
+  [/^Version (.*)$/, 'Version $1'], [/^Source : wiki (.*) \(Fandom\), heures du serveur Europe\.$/, 'Source: $1 wiki (Fandom), Europe server times.'],
+  [/^(Personnage|Arme|Agent|W-Engine) ·$/, (m, k) => `${tr(k)} ·`], [/^(5★|4★|S|A) · (.*)$/, (m, r, k) => `${r} · ${tr(k)}`],
+  [/^(.*) · (\d+ \w+\.?)$/, (m, q, d) => `${tr(q)} · ${d}`],
+  [/^(.+) · début en (attaque|défense)$/, (m, q, s) => `${q} · started on ${s === 'attaque' ? 'attack' : 'defense'}`],
+  [/^(.+) · ACS (\d+) · ADR (\d+)$/, (m, t, a, d) => `${tr(t)} · ACS ${a} · ADR ${d}`],
+  [/^Manche (\d+)$/, 'Round $1'], [/^· début en (attaque|défense)$/, (m, s) => `· started on ${s === 'attaque' ? 'attack' : 'defense'}`],
+  [/^(Attaque|Défense) ·$/, (m, s) => `${tr(s)} ·`], [/^(Victoire|Défaite|Égalité) (\d+-\d+)$/, (m, r, s) => `${tr(r)} ${s}`],
+  [/^(\d+) Clutch( perdu)?$/, (m, n, lost) => `${n} clutch${lost ? ' lost' : ''}`],
+  [/^n° (\d+) \/ (\d+)$/, '#$1 / $2'], [/^TS (.*) · n° (\d+)$/, 'TS $1 · #$2'],
+  [/^Accès refusé \(code (\d+)\)\. Reconnecte-toi puis réessaie\.$/, 'Access denied (code $1). Sign in again and retry.'],
+  [/^Le serveur a répondu (\d+)\.$/, 'The server answered $1.'], [/^Epic a répondu (\d+)\.$/, 'Epic answered $1.'],
+  [/^Région : (.*)$/, 'Region: $1'],
+  // Analyse de partie
+  [/^Arme principale : (.*) \((\d+) kills\)\.$/, 'Main weapon: $1 ($2 kills).'],
+  [/^Bonne visée : (.*) de tirs à la tête\.$/, 'Good aim: $1 headshots.'],
+  [/^Seulement (.*) de tirs à la tête : garde le viseur à hauteur de tête\.$/, 'Only $1 headshots: keep your crosshair at head level.'],
+  [/^Clutchs : (\d+) gagnés sur (\d+)\.$/, 'Clutches: $1 won out of $2.'],
+  [/^Duels d'ouverture : (\d+) gagnés, (\d+) perdus\.$/, 'Opening duels: $1 won, $2 lost.'],
+  [/^Dégâts : (\d+) infligés pour (\d+) reçus\.$/, 'Damage: $1 dealt, $2 taken.'],
+  [/^KAST (.*) : impact \(kill, assist, survie ou mort échangée\) dans (\d+) manches sur (\d+)\.$/, 'KAST $1: impact (kill, assist, survived or traded) in $2 of $3 rounds.'],
+  [/^Manches pistolet : (.*) gagnées\.$/, 'Pistol rounds: $1 won.'],
+  [/^Meilleur ACS de ton équipe \((\d+)\)\.$/, 'Best ACS on your team ($1).'],
+  [/^Meilleure manche : n° (\d+), (\d+) kills et (\d+) dégâts\.$/, 'Best round: #$1, $2 kills and $3 damage.'],
+  [/^Survie : (.*) des manches\.$/, 'Survival: $1 of rounds.'],
+  [/^Tracker Score (.*) : classé n° (\d+) sur les (\d+) joueurs de la partie\.$/, 'Tracker Score $1: ranked #$2 of the $3 players in the match.'],
+  [/^Tu meurs en premier dans (\d+) manches : évite de prendre le premier duel sans soutien\.$/, 'You die first in $1 rounds: avoid taking the first duel without support.'],
+  [/^Côté à travailler : (.*) \((.*) de manches gagnées contre (.*)\)\.$/, (m, s, a, b) => `Side to work on: ${tr(s[0].toUpperCase() + s.slice(1)).toLowerCase()} (${a} of rounds won vs ${b}).`],
+  [/^(\d+) manches gagnées en éco\.$/, '$1 rounds won on eco.'],
+  [/^(\d+) manches perdues après ta mort en ouverture\.$/, '$1 rounds lost after you died first.'],
+  [/^(\d+) manches à 3 kills ou plus, dont (\d+) ACE\.$/, '$1 rounds with 3+ kills, including $2 ACE.'],
+  [/^(\d+) manches à 3 kills ou plus\.$/, '$1 rounds with 3+ kills.'],
+  [/^(Attaque|Défense) : (\d+)\/(\d+) manches gagnées, K\/D (.*), (\d+) dégâts par manche\.$/, (m, s, w, c, kd, d) => `${tr(s)}: ${w}/${c} rounds won, K/D ${kd}, ${d} damage per round.`],
+];
+
+function tr(text) {
+  if (PREFS.lang !== 'en' || !text) return text;
+  const core = text.trim();
+  if (!core) return text;
+  let out = EN[core];
+  if (out == null) {
+    for (const [re, to] of RULES) {
+      if (re.test(core)) { out = core.replace(re, to); break; }
+    }
+  }
+  if (out == null) return text;
+  const lead = text.match(/^\s*/)[0], trail = text.match(/\s*$/)[0];
+  return lead + out + trail;
+}

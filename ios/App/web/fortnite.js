@@ -49,7 +49,7 @@ function parseOffer(e) {
 }
 
 async function renderFnShop(ctx) {
-  const shop = (await cachedJson('fn-shop.json', 'https://fortnite-api.com/v2/shop?language=fr', ctx.force ? 0 : 15 * 60e3)).data;
+  const shop = (await cachedJson(`fn-shop-${PREFS.lang}.json`, `https://fortnite-api.com/v2/shop?language=${PREFS.lang}`, ctx.force ? 0 : 15 * 60e3)).data;
   const vbuck = shop.vbuckIcon;
   if (await epicDevice()) {
     epicVbucks().then((n) => ctx.live() && ctx.extra.prepend(h('span.chip', img(vbuck), fmt(n)))).catch(() => {});

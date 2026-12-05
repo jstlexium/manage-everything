@@ -265,7 +265,7 @@ async function matchSheet(id, puuid) {
     let text = file && file.text;
     if (!text) {
       const s = await Riot.session();
-      const r = await Riot.req(`${s.pd}/match-details/v1/matches/${id}`);
+      const r = await Riot.req(`${s.pd}/match-details/v1/matches/${id}`, { headers: V.careerHeaders || {} }); // console : en-tête choisi par la carrière
       if (r.status === 429) throw new Error('Riot limite le nombre de demandes : réessaie dans une minute.');
       text = parseOk(r) && r.text;
       writeFile(`val-match-${id}.json`, text);

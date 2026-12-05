@@ -9,6 +9,11 @@
   --accent2: #c9bfff;
   --good: #4ade80;
   --bad: #f87171;
+  --glass: rgba(13,13,20,.92);
+  --glass2: rgba(20,20,30,.95);
+  --errtext: #fecaca;
+  --gold: #f5d27a;
+  color-scheme: dark;
   --safe-top: env(safe-area-inset-top);
   --safe-bottom: env(safe-area-inset-bottom);
 }
@@ -20,19 +25,19 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 img { display: block; max-width: 100%; }
 
 #top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px;
-  padding: calc(10px + var(--safe-top)) 16px 8px; background: rgba(13,13,20,.92); backdrop-filter: blur(14px); }
+  padding: calc(10px + var(--safe-top)) 16px 8px; background: var(--glass); backdrop-filter: blur(14px); }
 #top h1 { flex: 1; margin: 0; font-size: 24px; font-weight: 750; }
 #extra { display: flex; gap: 8px; align-items: center; min-width: 0; }
 #extra .chip { white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
 #sub { position: sticky; top: calc(48px + var(--safe-top)); z-index: 4; display: flex; gap: 6px; overflow-x: auto;
-  padding: 4px 16px 10px; background: rgba(13,13,20,.92); backdrop-filter: blur(14px); scrollbar-width: none; }
+  padding: 4px 16px 10px; background: var(--glass); backdrop-filter: blur(14px); scrollbar-width: none; }
 #sub:empty { display: none; }
 #sub button { flex: none; padding: 7px 14px; border-radius: 999px; background: var(--panel); color: var(--dim); font-weight: 600; }
 #sub button.on { background: var(--accent); color: #fff; }
 main { padding: 4px 16px 24px; }
 
 #tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex;
-  padding: 6px 4px calc(6px + var(--safe-bottom)); background: rgba(20,20,30,.95); backdrop-filter: blur(14px);
+  padding: 6px 4px calc(6px + var(--safe-bottom)); background: var(--glass2); backdrop-filter: blur(14px);
   border-top: 1px solid var(--line); }
 #tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--dim);
   font-size: 11px; font-weight: 600; }
@@ -89,7 +94,7 @@ h2 .muted { font-size: 13px; font-weight: 500; }
 
 .empty { padding: 36px 20px; text-align: center; color: var(--dim); }
 .empty .btn { margin-top: 14px; }
-.error { padding: 12px 14px; border-radius: 12px; background: rgba(248,113,113,.12); color: #fecaca; margin: 8px 0; }
+.error { padding: 12px 14px; border-radius: 12px; background: rgba(248,113,113,.12); color: var(--errtext); margin: 8px 0; }
 .spin { width: 28px; height: 28px; margin: 40px auto; border-radius: 50%; border: 3px solid var(--line);
   border-top-color: var(--accent); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -192,5 +197,34 @@ img.ticon { width: 28px; height: 28px; object-fit: contain; flex: none; }
 .rcol { display: inline-flex; align-items: center; gap: 3px; }
 img.vic { width: 18px; height: 18px; border-radius: 5px; background: var(--panel2); object-fit: cover; }
 img.vic.killer { outline: 1.5px solid var(--bad); }
-.rtag { padding: 0 6px; border-radius: 6px; border: 1px solid #a3863a; color: #f5d27a; font-size: 11px; font-weight: 700; }
+.rtag { padding: 0 6px; border-radius: 6px; border: 1px solid #a3863a; color: var(--gold); font-size: 11px; font-weight: 700; }
 .rtag.bad { border-color: rgba(248,113,113,.5); color: var(--bad); }
+
+/* Thème clair (Réglages) */
+:root[data-theme="light"] {
+  --bg: #f3f3f8; --panel: #ffffff; --panel2: #e8e8f0; --line: #d9d9e4; --text: #16161f; --dim: #62627a;
+  --accent: #6d5ce8; --accent2: #4b3cc4; --good: #16a34a; --bad: #dc2626;
+  --glass: rgba(243,243,248,.92); --glass2: rgba(255,255,255,.95); --errtext: #b91c1c; --gold: #8a6a12;
+  color-scheme: light;
+}
+:root[data-theme="light"] .card, :root[data-theme="light"] .tile, :root[data-theme="light"] .stat,
+:root[data-theme="light"] .match, :root[data-theme="light"] .player { box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.hero .over { color: #fff; }
+.tile .badge { color: #fff; }
+
+/* Choix à boutons (Réglages, PC / Console) */
+.seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--panel2); }
+.seg button { padding: 8px 16px; border-radius: 9px; color: var(--dim); font-weight: 650; }
+.seg button.on { background: var(--accent); color: #fff; }
+#tabs button .ic { font-size: 18px; color: var(--text); }
+
+/* Vignettes : l'image tient dans son cadre, la carte s'arrête sous le texte (tags, cartes, titres des packs).
+   Une image haute (carte de joueur) agrandissait toute la rangée et laissait du vide sous les autres. */
+.grid, .grid3 { align-items: start; }
+.tile .pic { overflow: hidden; }
+.tile .pic img { max-height: 80%; }
+
+/* Maîtrise des agents */
+.mastery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.mastery .stat { display: flex; align-items: center; gap: 10px; }
+.mastery img { width: 40px; height: 40px; border-radius: 8px; background: var(--panel2); object-fit: cover; flex: none; }

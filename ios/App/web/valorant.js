@@ -4,17 +4,28 @@
 // Noms et images : valorant-api.com.
 
 const V = {
-  lang: 'fr-FR',
+  lang: PREFS.lang === 'en' ? 'en-US' : 'fr-FR',
   vp: '85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741',
   rad: 'e59aa87c-4cbf-517a-5983-6e81511be9b7',
   kc: '85ca954a-41f2-ce94-9b45-8ca3dd39a00d',
   skinLevelType: 'e7c63390-eda7-46e0-bb7a-a6abdacd2433',
   chromaType: '3ad1b2b2-acdb-4524-852f-954a76ddae0a',
   platform: btoa('{"platformType":"PC","platformOS":"Windows","platformOSVersion":"10.0.19042.1.256.64bit","platformChipset":"Unknown"}'),
+  // Avec cet en-tête, Riot renvoie l'historique et les rangs console (Xbox / PlayStation) au lieu de ceux du PC.
+  console: btoa('{"platformType":"xbox","platformOS":"xbox","platformOSVersion":"10.0","platformChipset":"Unknown"}'),
+};
+// Cosmétiques (packs et casier) : type Riot → [nom, chemin valorant-api, champ image].
+const V_KINDS = {
+  'dd3bf334-87f3-40bd-b043-682a57a8dc3a': ['Porte-bonheur', 'buddies/levels', 'displayIcon'],
+  '3f296c07-64c3-494c-923b-fe692a4fa1bd': ['Carte de joueur', 'playercards', 'largeArt'],
+  'd5f120f8-ff8c-4aac-92ea-f2b5acbe9475': ['Tag', 'sprays', 'fullTransparentIcon'],
+  'de7caa6b-adf7-4588-bbd1-143831e786c6': ['Titre', 'playertitles', ''],
+  '03a572de-4234-31ed-d344-ababa488f981': ['Flex', 'flex', 'displayIcon'],
 };
 const currencyIcon = (id) => `https://media.valorant-api.com/currencies/${id}/displayicon.png`;
 const vapi = async (path) => (await getJson('https://valorant-api.com' + path)).data;
-const vapiCached = async (name, path) => (await cachedJson(name, 'https://valorant-api.com' + path, 3 * DAY)).data;
+// Le nom du cache porte la langue : passer en anglais ne relit pas les noms français gardés.
+const vapiCached = async (name, path) => (await cachedJson(name.replace('.json', `-${V.lang}.json`), 'https://valorant-api.com' + path, 3 * DAY)).data;
 
 // ======================= Session Riot =======================
 const Riot = {
@@ -192,7 +203,12 @@ function skinSheet(skin) {
     const b = h('button', { onclick: () => show(v, b) }, img(v.swatch), v.name, v.video ? ' ▶' : '');
     return b;
   }));
-  openSheet(h('h3', skin.name), stage, bar, h('div', { style: { marginTop: '10px' } }, youtubeButton(`${skin.name} Valorant skin showcase`)));
+  // Recherche avec le nom anglais (titres YouTube) ; la vidéo doit contenir tout le nom, sinon page de recherche.
+  const yt = async () => {
+    const en = V.lang === 'en-US' ? skin.name : ((await vapi(`/v1/weapons/skins/${skin.id}`).catch(() => null)) || {}).displayName || skin.name;
+    return [`${en} Valorant skin showcase`, en];
+  };
+  openSheet(h('h3', skin.name), stage, bar, h('div', { style: { marginTop: '10px' } }, youtubeButton(yt)));
   const first = variants.findIndex((v) => v.video);
   show(variants[Math.max(0, first)] || { image: skin.image }, bar.children[Math.max(0, first)]);
 }
@@ -253,12 +269,7 @@ async function renderStore(ctx) {
 
 async function bundleSheet(cat, info, items) {
   const body = openSheet(h('h3', info.displayName || 'Pack'), img(info.displayIcon), spinner());
-  const kinds = {
-    'dd3bf334-87f3-40bd-b043-682a57a8dc3a': ['Porte-bonheur', 'buddies/levels', 'displayIcon'],
-    '3f296c07-64c3-494c-923b-fe692a4fa1bd': ['Carte de joueur', 'playercards', 'largeArt'],
-    'd5f120f8-ff8c-4aac-92ea-f2b5acbe9475': ['Tag', 'sprays', 'fullTransparentIcon'],
-    'de7caa6b-adf7-4588-bbd1-143831e786c6': ['Titre', 'playertitles', ''],
-  };
+  const kinds = V_KINDS;
   const tiles = await Promise.all(items.map(async (i) => {
     const item = i.Item || {};
     const price = i.DiscountedPrice || i.BasePrice || 0;
@@ -308,8 +319,58 @@ async function renderLocker(ctx) {
         h('div.pic', img(pic)),
         h('div.meta', h('div.name.ellipsis', skin && skin.tierId ? skin.name : w.name), h('div.sub', w.name)));
     })));
+    const cosmetics = await lockerCosmetics(s, loadout, owned).catch(() => []);
+    if (cosmetics.length) {
+      out.push(h('h2', 'Cosmétiques'), h('div.grid', cosmetics.map((c) => {
+        const first = c.items[0];
+        return h('button.tile', { onclick: () => cosmeticSheet(c) },
+          h('div.pic', first.image ? img(first.image) : h('b', { style: { padding: '0 10px', textAlign: 'center' } }, first.name)),
+          first.on ? h('span.badge', 'Équipé') : null,
+          h('div.meta', h('div.name.ellipsis', c.label), h('div.sub', `${c.items.length} possédés`)));
+      })));
+    }
     return out;
   });
+}
+
+// Cartes, tags, titres, porte-bonheurs, flex possédés ; les objets équipés d'abord.
+const COSMETICS = [
+  ['3f296c07-64c3-494c-923b-fe692a4fa1bd', 'Cartes de joueur', 'playercards', (d) => d.largeArt || d.displayIcon],
+  ['d5f120f8-ff8c-4aac-92ea-f2b5acbe9475', 'Tags', 'sprays', (d) => d.fullTransparentIcon || d.displayIcon],
+  ['de7caa6b-adf7-4588-bbd1-143831e786c6', 'Titres', 'playertitles', null],
+  ['dd3bf334-87f3-40bd-b043-682a57a8dc3a', 'Porte-bonheurs', 'buddies', (d) => d.displayIcon],
+  ['03a572de-4234-31ed-d344-ababa488f981', 'Flex', 'flex', (d) => d.displayIcon],
+];
+async function lockerCosmetics(s, loadout, owned) {
+  const lo = loadout || {};
+  const ident = lo.Identity || {};
+  const equipped = new Set([ident.PlayerCardID, ident.PlayerTitleID,
+    ...(lo.ActiveExpressions || []).map((x) => x.AssetID),
+    ...((lo.Sprays && lo.Sprays.SpraySelections) || []).map((x) => x.SprayID),
+    ...(lo.Guns || []).flatMap((g) => [g.CharmID, g.CharmLevelID])].filter(Boolean).map((x) => x.toLowerCase()));
+  const groups = await Promise.all(COSMETICS.map(async ([type, label, path, pic]) => {
+    const [mine, list] = await Promise.all([owned(type).catch(() => new Set()), vapiCached(`val-${path}.json`, `/v1/${path}?language=${V.lang}`).catch(() => [])]);
+    if (!mine.size) return null;
+    const items = [];
+    for (const d of list) {
+      // Porte-bonheurs : Riot donne l'id du niveau, valorant-api le range sous le porte-bonheur.
+      const ids = [d.uuid, ...(d.levels || []).map((l) => l.uuid)].map((x) => x.toLowerCase());
+      if (!ids.some((x) => mine.has(x))) continue;
+      const name = d.titleText || d.displayName;
+      if (!name) continue;
+      items.push({ name, image: pic ? pic(d) : null, on: ids.some((x) => equipped.has(x)) });
+    }
+    items.sort((a, b) => b.on - a.on || a.name.localeCompare(b.name));
+    return items.length ? { label, items, text: !pic } : null;
+  }));
+  return groups.filter(Boolean);
+}
+
+function cosmeticSheet(c) {
+  openSheet(h('h3', c.label), c.text
+    ? h('div.chips', { style: { gap: '6px' } }, c.items.map((i) => h('span', { style: { fontSize: '13px', padding: '4px 10px', outline: i.on ? '2px solid var(--accent)' : null } }, i.name)))
+    : h('div.grid3', c.items.map((i) => h('div.tile', h('div.pic', img(i.image)), i.on ? h('span.badge', 'Équipé') : null,
+      h('div.meta', h('div.name.ellipsis', { style: { fontSize: '12px' } }, i.name))))));
 }
 
 function weaponSheet(cat, weapon, ownedSkins, chromas, equipped) {
@@ -394,9 +455,16 @@ async function careerCatalog() {
   return (cCat = c);
 }
 
+/** Actes classés d'une réponse mmr/v1/players ; sur console la file peut s'appeler « console_competitive » (non vérifié). */
+function compSeasons(mmr) {
+  const q = mmr.QueueSkills || {};
+  const pick = (k) => (q[k] || {}).SeasonalInfoBySeasonID;
+  return pick('competitive') || pick('console_competitive') || {};
+}
+
 /** Rang actuel et pic d'après une réponse mmr/v1/players. */
 function rankInfo(mmr, c) {
-  const seasons = ((mmr.QueueSkills || {}).competitive || {}).SeasonalInfoBySeasonID || {};
+  const seasons = compSeasons(mmr);
   const info = (c.currentAct && seasons[c.currentAct]) || {};
   let tier = info.CompetitiveTier || 0, rr = info.RankedRating || 0;
   const latest = mmr.LatestCompetitiveUpdate || {};
@@ -448,19 +516,26 @@ function parseMatch(root, me, c) {
 async function renderCareer(ctx) {
   return withRiot(ctx, async (s) => {
     const c = await careerCatalog();
-    const file = `val-career-${s.puuid}.json`;
+    // PC ou console : même compte, historique et rangs séparés chez Riot (choisis par l'en-tête de plateforme).
+    const onConsole = localStorage.getItem('val-platform') === 'console';
+    const ph = onConsole ? { headers: { 'X-Riot-ClientPlatform': V.console } } : {};
+    V.careerHeaders = ph.headers || {};
+    const file = `val-career-${s.puuid}${onConsole ? '-console' : ''}.json`;
     const saved = (await readJson(file)) || { matches: [] };
     const known = Object.fromEntries(saved.matches.map((m) => [m.id, m]));
 
-    const mmr = await Riot.get(`${s.pd}/mmr/v1/players/${s.puuid}`);
+    const mmr = await Riot.get(`${s.pd}/mmr/v1/players/${s.puuid}`, ph);
     const rank = rankInfo(mmr, c);
-    const xp = await Riot.get(`${s.pd}/account-xp/v1/players/${s.puuid}`).catch(() => null);
+    const [xp, mastery] = await Promise.all([
+      Riot.get(`${s.pd}/account-xp/v1/players/${s.puuid}`).catch(() => null),
+      Riot.get(`${s.pd}/bloomline/v0/players/${s.puuid}`).catch(() => null),
+    ]);
     const level = xp && xp.Progress ? xp.Progress.Level : 0;
 
     const loadMatches = async (startIndex) => {
-      const hist = await Riot.get(`${s.pd}/match-history/v1/history/${s.puuid}?startIndex=${startIndex}&endIndex=${startIndex + 20}`);
-      const compStart = saved.matches.filter((m) => m.queue === 'competitive').length * (startIndex ? 1 : 0);
-      const updates = await Riot.get(`${s.pd}/mmr/v1/players/${s.puuid}/competitiveupdates?startIndex=${compStart}&endIndex=${compStart + 20}&queue=competitive`).catch(() => null);
+      const hist = await Riot.get(`${s.pd}/match-history/v1/history/${s.puuid}?startIndex=${startIndex}&endIndex=${startIndex + 20}`, ph);
+      const compStart = saved.matches.filter((m) => /competitive/.test(m.queue)).length * (startIndex ? 1 : 0);
+      const updates = await Riot.get(`${s.pd}/mmr/v1/players/${s.puuid}/competitiveupdates?startIndex=${compStart}&endIndex=${compStart + 20}${onConsole ? '' : '&queue=competitive'}`, ph).catch(() => null);
       const rr = {};
       for (const u of (updates && updates.Matches) || []) if (u.TierAfterUpdate > 0) rr[u.MatchID] = u.RankedRatingEarned;
       const todo = (hist.History || []).map((x) => x.MatchID).filter((id) => !known[id]);
@@ -469,7 +544,7 @@ async function renderCareer(ctx) {
       const worker = async () => {
         while (todo.length && !limited) {
           const id = todo.shift();
-          const r = await Riot.req(`${s.pd}/match-details/v1/matches/${id}`).catch(() => null);
+          const r = await Riot.req(`${s.pd}/match-details/v1/matches/${id}`, ph).catch(() => null);
           if (!r) continue;
           if (r.status === 429) { limited = true; break; }
           if (r.status !== 200) continue;
@@ -489,7 +564,11 @@ async function renderCareer(ctx) {
 
     const cur = c.tier(c.currentAct, rank.tier);
     const peak = c.tier(rank.peak.season, rank.peak.tier);
+    const platform = (value, label) => h('button' + (onConsole === (value === 'console') ? '.on' : ''), {
+      onclick: () => { localStorage.setItem('val-platform', value); refresh(); },
+    }, label);
     const out = [
+      h('div.seg', { style: { marginBottom: '10px' } }, platform('pc', 'PC'), platform('console', 'Console')),
       h('div.card.pad',
         h('div.rank', img(cur.icon),
           h('div.grow',
@@ -503,7 +582,16 @@ async function renderCareer(ctx) {
           h('div.stat', h('div.k', 'Parties (acte)'), h('div.v', rank.info.NumberOfGames || 0)))),
     ];
     // Rang de chaque acte joué, du plus récent au plus ancien.
-    const seasons = ((mmr.QueueSkills || {}).competitive || {}).SeasonalInfoBySeasonID || {};
+    // Maîtrise des agents (bloomline : BonsaiID = id de l'agent, Flourish.LongLevel = niveau de maîtrise).
+    const masteries = ((mastery && mastery.Bonsais) || [])
+      .map((b) => ({ agent: c.agent[(b.BonsaiID || '').toLowerCase()], level: (b.Flourish || {}).LongLevel || 0, points: (b.Flourish || {}).Points || 0 }))
+      .filter((m) => m.agent && m.level > 0).sort((a, b) => b.level - a.level || b.points - a.points);
+    if (masteries.length) {
+      out.push(h('h2', 'Maîtrise des agents'), h('div.mastery', masteries.map((m) => h('div.stat',
+        img(m.agent.icon), h('div.grow', h('b.ellipsis', { style: { display: 'block' } }, m.agent.name),
+          h('div.k', `Maîtrise ${m.level}`), m.points ? h('div.k', `${fmt(m.points)} pts`) : null)))));
+    }
+    const seasons = compSeasons(mmr);
     const acts = Object.entries(seasons).map(([k, v]) => ({ id: v.SeasonID || k, ...v }))
       .filter((a) => a.NumberOfGames > 0 || a.CompetitiveTier > 0)
       .sort((a, b) => ((c.season[b.id] || {}).start || 0) - ((c.season[a.id] || {}).start || 0));
@@ -520,6 +608,7 @@ async function renderCareer(ctx) {
     const fill = () => list.replaceChildren(...saved.matches.map((m) => matchRow(m, c, s.puuid)));
     fill();
     out.push(h('h2', 'Dernières parties', h('span.muted', `${saved.matches.length}/${saved.total || saved.matches.length}`)), list);
+    if (onConsole && !saved.matches.length) out.push(h('p.muted', 'Aucune partie sur console pour ce compte.'));
     if ((saved.total || 0) > saved.matches.length && saved.matches.length < 100) {
       const more = h('button.btn.ghost', {
         style: { width: '100%', marginTop: '10px' },
@@ -545,7 +634,7 @@ function matchRow(m, c, puuid) {
     h('div.grow',
       h('div.row', h('span.score', m.enemy == null ? `#${m.placement}` : `${m.ours}-${m.enemy}`),
         h('span.ellipsis', map.name || ''), m.rr != null ? h('span.small' + (m.rr >= 0 ? '.win-t' : '.loss-t'), `${m.rr >= 0 ? '+' : ''}${m.rr} RR`) : null),
-      h('div.small.muted.ellipsis', `${c.queueName(m.queue)} · ${new Date(m.start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`)),
+      h('div.small.muted.ellipsis', `${c.queueName(m.queue)} · ${new Date(m.start).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })}`)),
     h('div.small', { style: { textAlign: 'right' } },
       h('div', h('b', `${m.kills}/${m.deaths}/${m.assists}`)),
       h('div.muted', `ACS ${m.acs} · HS ${m.hs}%`)));

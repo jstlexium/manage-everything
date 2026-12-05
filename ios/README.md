@@ -10,7 +10,7 @@ Connexions Riot et Epic : sur leurs pages officielles, dans l'app ; elle ne voit
 
 ## Installer l'IPA (sans Mac)
 
-1. Récupérer `ManageEverything.ipa` (onglet *Actions* du dépôt → dernière exécution « iOS IPA » → *Artifacts*, c'est un zip qui contient l'IPA).
+1. Télécharger `ManageEverything.ipa` dans la plus récente des [releases iPhone](https://github.com/jstlexium/manage-everything/releases?q=iPhone&expanded=true) (titre « Manage Everything iPhone … »). Avec une app d'installation d'IPA sur l'iPhone, l'ouvrir directement : les étapes 2 à 4 (PC) ne servent pas.
 2. Sur un PC : installer [Sideloadly](https://sideloadly.io) et iTunes (version du site d'Apple, pas celle du Microsoft Store).
 3. Brancher l'iPhone, glisser l'IPA dans Sideloadly, mettre son identifiant Apple, *Start*.
 4. Sur l'iPhone : *Réglages → Général → VPN et gestion de l'appareil* → faire confiance au profil ; depuis iOS 16, activer aussi *Réglages → Confidentialité et sécurité → Mode développeur*.

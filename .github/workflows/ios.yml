@@ -1,12 +1,15 @@
 name: iOS IPA
 
 # Compile l'app iPhone (dossier ios/) sur un Mac de GitHub et produit une IPA NON signée,
-# à installer avec Sideloadly / AltStore (ils la signent avec l'identifiant Apple de la personne).
+# publiée dans une release GitHub « Manage Everything iPhone <version> », à installer avec une app d'installation d'IPA.
 on:
   push:
     branches: [main]
     paths: ['ios/**', '.github/workflows/ios.yml']
   workflow_dispatch:
+
+permissions:
+  contents: write   # publier l'IPA dans la release « ios »
 
 jobs:
   ipa:
@@ -37,3 +40,13 @@ jobs:
         with:
           name: ManageEverything-ipa
           path: ios/ManageEverything.ipa
+      # Lien fixe pour le README : releases/download/ios/ManageEverything.ipa (pré-release, ne remplace pas la « latest » Windows).
+      # Une release par build, comme celles du PC (tag ios-v<date-heure>), sans prendre la place de « Latest » (setup Windows).
+      - name: Publier l'IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(date -u +%Y.%-m.%-d.%H%M)
+          gh release create "ios-v$VERSION" ios/ManageEverything.ipa --latest=false --target "$GITHUB_SHA" \
+            --title "Manage Everything iPhone $VERSION" \
+            --notes "IPA de la version iPhone (jeux seulement). Télécharger ManageEverything.ipa ci-dessous et l'ouvrir avec ton app d'installation d'IPA. $(git log -1 --pretty=%s)"

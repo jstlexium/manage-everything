@@ -4,6 +4,20 @@
 const NATIVE = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native;
 const DAY = 86400e3;
 
+// Réglages de l'app (onglet Réglages) : langue et thème, gardés sur l'appareil.
+const PREFS = (() => {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem('prefs')) || {}; } catch { /* défaut */ }
+  return { lang: p.lang === 'en' ? 'en' : 'fr', theme: p.theme === 'light' ? 'light' : 'dark' };
+})();
+const LOCALE = PREFS.lang === 'en' ? 'en-GB' : 'fr-FR';
+document.documentElement.dataset.theme = PREFS.theme;
+document.documentElement.lang = PREFS.lang;
+function setPref(key, value) {
+  PREFS[key] = value;
+  try { localStorage.setItem('prefs', JSON.stringify(PREFS)); } catch { /* sans stockage */ }
+}
+
 /** Appelle l'app iOS (ou le serveur de dev sur PC). Rejette avec le message d'erreur natif. */
 async function call(action, args = {}) {
   if (NATIVE) return NATIVE.postMessage({ action, ...args });
@@ -85,7 +99,7 @@ function h(tag, props, ...kids) {
   }
   for (const k of kids.flat(Infinity)) {
     if (k == null || k === false) continue;
-    el.append(k instanceof Node ? k : String(k));
+    el.append(k instanceof Node ? k : tr(String(k)));
   }
   return el;
 }
@@ -102,7 +116,7 @@ function errorText(e) {
   return (e && e.message) || String(e);
 }
 
-const fmt = (n) => Number(n || 0).toLocaleString('fr-FR');
+const fmt = (n) => Number(n || 0).toLocaleString(LOCALE);
 
 function fmtLeft(ms) {
   if (ms <= 0) return 'maintenant';
@@ -114,11 +128,11 @@ function fmtLeft(ms) {
 /** Compte à rebours mis à jour chaque seconde. */
 const countdown = (end) => h('span.countdown', { 'data-end': String(+end) }, fmtLeft(+end - Date.now()));
 setInterval(() => {
-  for (const el of document.querySelectorAll('[data-end]')) el.textContent = fmtLeft(+el.dataset.end - Date.now());
+  for (const el of document.querySelectorAll('[data-end]')) el.textContent = tr(fmtLeft(+el.dataset.end - Date.now()));
 }, 1000);
 
 function fmtDate(d) {
-  return new Date(d).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return new Date(d).toLocaleString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 // ---- Fiche (panneau du bas) ----
@@ -139,8 +153,12 @@ sheet.querySelector('.sheet-close').addEventListener('click', closeSheet);
 
 // ---- YouTube : vidéo de présentation (recherche interne du site, sans clé) ----
 const ytCache = {};
-async function youtubeFirst(query, preferChannel) {
-  const key = query + '|' + preferChannel;
+// Mots d'un nom, sans accents ni casse : « Classique M8 » → [classique, m8].
+const words = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+
+/** Première vidéo trouvée ; avec `match`, seulement une vidéo dont le titre contient tous les mots de `match`. */
+async function youtubeFirst(query, preferChannel, match) {
+  const key = query + '|' + preferChannel + '|' + match;
   if (key in ytCache) return ytCache[key];
   const r = await http('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', {
     method: 'POST',
@@ -159,29 +177,39 @@ async function youtubeFirst(query, preferChannel) {
     if (!o || typeof o !== 'object') return;
     const v = o.videoRenderer;
     if (v && v.videoId) {
-      videos.push({ id: v.videoId, channel: (v.ownerText && v.ownerText.runs && v.ownerText.runs[0].text) || '' });
+      videos.push({ id: v.videoId, title: ((v.title && v.title.runs) || []).map((x) => x.text).join(''),
+        channel: (v.ownerText && v.ownerText.runs && v.ownerText.runs[0].text) || '' });
       return;
     }
     Object.values(o).forEach(walk);
   })(parseOk(r));
+  if (match) {
+    // Sinon YouTube renvoie un skin voisin (ex. Classique M8 → vidéo du Classique Sentinels).
+    const need = words(match);
+    const ok = videos.filter((v) => { const t = words(v.title); return need.every((w) => t.includes(w)); });
+    videos.splice(0, videos.length, ...ok);
+  }
   const found = (preferChannel && videos.slice(0, 5).find((v) => v.channel.toLowerCase() === preferChannel.toLowerCase()))
     || videos[0];
   return (ytCache[key] = found ? found.id : null);
 }
 const openYouTube = (id) => call('open', { url: 'https://www.youtube.com/watch?v=' + id });
 
-/** Bouton « Présentation YouTube » : cherche au clic puis ouvre l'app YouTube. */
+/** Bouton « Présentation YouTube » : cherche au clic puis ouvre l'app YouTube.
+ * `query` : texte, ou fonction async → [texte, mots exigés dans le titre]. Sans vidéo sûre : page de recherche YouTube. */
 function youtubeButton(query, preferChannel, label = '▶ Présentation YouTube') {
   const b = h('button.btn.ghost', {
     onclick: async () => {
       b.disabled = true;
-      b.textContent = 'Recherche…';
+      b.textContent = tr('Recherche…');
       try {
-        const id = await youtubeFirst(query, preferChannel);
+        const [q, match] = typeof query === 'function' ? await query() : [query, null];
+        const id = await youtubeFirst(q, preferChannel, match);
         if (id) openYouTube(id);
-        b.textContent = id ? label : 'Aucune vidéo trouvée';
+        else call('open', { url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q) });
+        b.textContent = tr(label);
       } catch {
-        b.textContent = 'YouTube injoignable';
+        b.textContent = tr('YouTube injoignable');
       }
       b.disabled = false;
     },
@@ -206,10 +234,10 @@ function go(gameId, tabId) {
 
 function renderTabs() {
   $('tabs').replaceChildren(...GAMES.map((g) =>
-    h('button' + (g === state.game ? '.on' : ''), { onclick: () => go(g.id) }, h('span.ic', img('icons/' + g.id + '.png')), g.label)));
+    h('button' + (g === state.game ? '.on' : ''), { onclick: () => go(g.id) }, h('span.ic', g.glyph || img('icons/' + g.id + '.png')), g.label)));
   $('sub').replaceChildren(...(state.game.tabs.length > 1 ? state.game.tabs : []).map((t) =>
     h('button' + (t === state.tab ? '.on' : ''), { onclick: () => go(state.game.id, t.id) }, t.label)));
-  $('title').textContent = state.tab.title || state.game.name;
+  $('title').textContent = tr(state.tab.title || state.game.name);
 }
 
 // ---- Taille d'affichage (Valorant, Fortnite) : − / + en haut à droite, gardée par jeu ----
