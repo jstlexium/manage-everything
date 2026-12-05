@@ -30,6 +30,6 @@ if ($LASTEXITCODE -ne 0) { throw 'Le push a échoué.' }
 
 $gh = (Get-Command gh -ErrorAction SilentlyContinue).Source
 if (-not $gh) { $gh = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\GitHub.cli_Microsoft.Winget.Source_8wekyb3d8bbwe\bin\gh.exe" }
-& $gh release create "v$version" $setup --title "Manage Everything $version" --notes ($Message -split "`n")[0] --target (git rev-parse HEAD)
+& $gh release create "v$version" $setup --title "Manage Everything PC $version" --notes ($Message -split "`n")[0] --target (git rev-parse HEAD)
 if ($LASTEXITCODE -ne 0) { throw 'La release GitHub a échoué.' }
 Write-Host "Mis à jour : setup $version, code poussé, release v$version publiée."
