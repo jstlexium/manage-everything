@@ -20,6 +20,12 @@ public sealed class AppSettings
     /// <summary>Page Fond d'écran sans Wallpaper Engine : « builtin » une fois les fonds intégrés choisis, sinon vide.</summary>
     public string WallpaperMode { get; set; } = "";
 
+    /// <summary>Carrière Valorant : vrai = historique et rangs console (Xbox / PlayStation), sinon PC.</summary>
+    public bool ValorantConsole { get; set; }
+
+    /// <summary>Cartes du marché nocturne déjà retournées (« puuid:marché:skin »).</summary>
+    public List<string> NightRevealed { get; set; } = [];
+
     public static AppSettings Current { get; } = Load();
 
     private static AppSettings Load()

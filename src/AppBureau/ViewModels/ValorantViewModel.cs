@@ -97,6 +97,10 @@ public sealed class ValorantViewModel : ObservableObject, IDisposable
     private string _dailyResetAt = "";
     private string _nightResetIn = "";
     private string _nightResetAt = "";
+    private string _nightTitle = "";
+    private bool _hasNightCard;
+    private DateTimeOffset? _nightStartsAt;
+    private DateTimeOffset _nightCheckedAt = DateTimeOffset.MinValue;
     private string _summary = "";
     private string _activity = "";
     private DateTimeOffset _nextAttempt = DateTimeOffset.MaxValue;
@@ -230,6 +234,49 @@ public sealed class ValorantViewModel : ObservableObject, IDisposable
     {
         get => _nightResetAt;
         private set => SetProperty(ref _nightResetAt, value);
+    }
+
+    /// <summary>« Le marché nocturne ferme dans » (ouvert) ou « ouvre dans » (date annoncée).</summary>
+    public string NightTitle
+    {
+        get => _nightTitle;
+        private set => SetProperty(ref _nightTitle, value);
+    }
+
+    /// <summary>Encart du marché nocturne : ouvert, ou date d'ouverture connue.</summary>
+    public bool HasNightCard
+    {
+        get => _hasNightCard;
+        private set => SetProperty(ref _hasNightCard, value);
+    }
+
+    /// <summary>Retourne une carte du marché nocturne, une fois pour toutes (gardé entre deux lancements).</summary>
+    public void Reveal(ValorantSkinItem item)
+    {
+        if (!item.IsHidden || _store is null)
+            return;
+        item.IsHidden = false;
+        var market = NightKey(_store);
+        var revealed = AppSettings.Current.NightRevealed;
+        revealed.RemoveAll(k => k.StartsWith(_store.Puuid + ":") && !k.StartsWith(market));
+        revealed.Add(market + item.Skin.Id);
+        AppSettings.Current.Save();
+    }
+
+    // Fin du marché arrondie à l'heure : elle est recalculée à chaque lecture (à quelques secondes près).
+    private static string NightKey(ValorantStorefront store) =>
+        $"{store.Puuid}:{Math.Round((store.NightMarketEndsAt ?? default).ToUnixTimeSeconds() / 3600.0)}:";
+
+    private async Task LoadNightDateAsync()
+    {
+        try
+        {
+            _nightStartsAt = await ValorantStoreService.NextNightMarketAsync(CancellationToken.None);
+        }
+        catch
+        {
+            // Hors ligne ou fichier absent : pas de compte à rebours, on retentera plus tard.
+        }
     }
 
     /// <summary>Ligne courte pour la liste des jeux.</summary>
@@ -475,8 +522,11 @@ public sealed class ValorantViewModel : ObservableObject, IDisposable
             Bundles.Add(new ValorantBundleItem(bundle));
         NightMarket.Clear();
         if (store.NightMarketEndsAt > DateTimeOffset.UtcNow)
+        {
+            var market = NightKey(store);
             foreach (var skin in store.NightMarket)
-                NightMarket.Add(new ValorantSkinItem(skin));
+                NightMarket.Add(new ValorantSkinItem(skin, hidden: !AppSettings.Current.NightRevealed.Contains(market + skin.Id)));
+        }
         RaiseStoreChanged();
         Tick();
     }
@@ -497,8 +547,25 @@ public sealed class ValorantViewModel : ObservableObject, IDisposable
             DailyResetAt = IsExpired
                 ? Loc.T("Connecte ce compte dans le Riot Client pour voir celle d'aujourd'hui.")
                 : Loc.F("Réinitialisation {0}", GameFormat.When(_store.DailyEndsAt));
-            NightResetIn = _store.NightMarketEndsAt is { } end ? GameFormat.CountdownLong(end - now) : "";
-            NightResetAt = _store.NightMarketEndsAt is { } close ? Loc.F("Fermeture {0}", GameFormat.When(close)) : "";
+            // Marché fermé pendant l'affichage : l'onglet disparaît.
+            if (HasNightMarket && !(_store.NightMarketEndsAt > now))
+            {
+                NightMarket.Clear();
+                OnPropertyChanged(nameof(HasNightMarket));
+            }
+            if (HasNightMarket && _store.NightMarketEndsAt is { } end)
+            {
+                NightTitle = Loc.T("LE MARCHÉ NOCTURNE FERME DANS");
+                NightResetIn = GameFormat.CountdownLong(end - now);
+                NightResetAt = Loc.F("Fermeture {0}", GameFormat.When(end));
+            }
+            else if (_nightStartsAt is { } start && start > now)
+            {
+                NightTitle = Loc.T("LE MARCHÉ NOCTURNE OUVRE DANS");
+                NightResetIn = GameFormat.CountdownLong(start - now);
+                NightResetAt = Loc.F("Ouverture {0}", GameFormat.When(start));
+            }
+            HasNightCard = HasNightMarket || _nightStartsAt > now;
             foreach (var bundle in Bundles)
                 bundle.Tick(now);
         }
@@ -508,6 +575,12 @@ public sealed class ValorantViewModel : ObservableObject, IDisposable
             : IsExpired ? Loc.T("Boutique expirée")
             : Loc.F("Offres · {0}", GameFormat.Countdown(_store.DailyEndsAt - now));
 
+        if (now - _nightCheckedAt >= TimeSpan.FromHours(6))
+        {
+            _nightCheckedAt = now;
+            _ = LoadNightDateAsync();
+        }
+
         if (_isLoading)
             return;
 
@@ -516,6 +589,11 @@ public sealed class ValorantViewModel : ObservableObject, IDisposable
         if (live is not null && now >= live.DailyEndsAt.AddSeconds(5) && _nextAttempt == DateTimeOffset.MaxValue)
             _ = LoadAsync(userAsked: false);
         else if (now >= _nextAttempt)
+            _ = LoadAsync(userAsked: false);
+        // Riot ne montre le marché nocturne qu'une fois ouvert : tant qu'il n'est pas là, on relit la boutique
+        // toutes les 30 min, et tout de suite à l'heure d'ouverture annoncée.
+        else if (live is not null && !(live.NightMarketEndsAt > now) && _nextAttempt == DateTimeOffset.MaxValue
+                 && (now - live.FetchedAt >= TimeSpan.FromMinutes(30) || (_nightStartsAt is { } opens && live.FetchedAt < opens && now >= opens)))
             _ = LoadAsync(userAsked: false);
     }
 

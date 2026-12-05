@@ -67,7 +67,12 @@ public sealed record ValorantCareer(
     IReadOnlyList<ValorantActRank> Acts,
     IReadOnlyList<ValorantMatch> Matches,
     // Parties disponibles chez Riot (l'historique remonte à environ 100 parties).
-    int TotalMatches);
+    int TotalMatches,
+    // Top 3 de la maîtrise des agents (null dans les carrières gardées avant son ajout).
+    IReadOnlyList<ValorantMastery>? Masteries = null);
+
+/// <summary>Maîtrise d'un agent (bloomline) : niveau et points.</summary>
+public sealed record ValorantMastery(string AgentName, string? AgentIcon, int Level, int Points);
 
 /// <summary>
 /// Carrière Valorant (type tracker) : rang et RR, pic de rang, rang de chaque acte, historique détaillé des parties
@@ -81,14 +86,15 @@ public static class ValorantCareerService
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 
-    private static string CacheName(string puuid) => $"valorant-career-{puuid}.json";
+    // PC et console : même compte, historique et rangs séparés chez Riot.
+    private static string CacheName(string puuid, bool console = false) => $"valorant-career-{puuid}{(console ? "-console" : "")}.json";
 
     /// <summary>Dernière carrière lue pour ce compte (même Riot Client fermé).</summary>
-    public static ValorantCareer? Load(string puuid)
+    public static ValorantCareer? Load(string puuid, bool console = false)
     {
         try
         {
-            if (GameHttp.ReadCache(CacheName(puuid)) is { } text)
+            if (GameHttp.ReadCache(CacheName(puuid, console)) is { } text)
                 return JsonSerializer.Deserialize<ValorantCareer>(text, Json);
         }
         catch
@@ -105,12 +111,13 @@ public static class ValorantCareerService
         {
             if (!Directory.Exists(GameHttp.CacheDir))
                 return;
-            var names = keep.Select(CacheName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var names = keep.SelectMany(p => new[] { CacheName(p), CacheName(p, true) }).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var file in Directory.EnumerateFiles(GameHttp.CacheDir, "valorant-career-*.json"))
                 if (!names.Contains(Path.GetFileName(file)))
                     File.Delete(file);
             // Détails des parties : seulement celles encore dans une carrière gardée.
-            ValorantMatchService.Prune(keep.SelectMany(p => Load(p)?.Matches ?? []).Select(m => m.Id).ToHashSet());
+            ValorantMatchService.Prune(keep.SelectMany(p => (Load(p)?.Matches ?? []).Concat(Load(p, true)?.Matches ?? []))
+                .Select(m => m.Id).ToHashSet());
         }
         catch
         {
@@ -121,17 +128,18 @@ public static class ValorantCareerService
     /// Lit la carrière du compte connecté. <paramref name="more"/> : charge en plus les {Page} parties suivantes de l'historique.
     /// Les parties déjà lues ne sont pas redemandées (une partie terminée ne change plus).
     /// </summary>
-    public static async Task<ValorantCareer> FetchAsync(string language, bool more, IProgress<string>? progress, CancellationToken ct)
+    public static async Task<ValorantCareer> FetchAsync(string language, bool more, bool console, IProgress<string>? progress, CancellationToken ct)
     {
-        var api = await ValorantStoreService.ConnectAsync(ct);
+        // console : l'en-tête de plateforme console fait renvoyer à Riot l'historique et les rangs console.
+        var api = (await ValorantStoreService.ConnectAsync(ct)) with { Console = console };
         var catalog = await CareerCatalog.GetAsync(language, ct);
-        var previous = Load(api.Puuid);
+        var previous = Load(api.Puuid, console);
         var known = previous?.Matches.ToDictionary(m => m.Id) ?? [];
 
         // 1. Rang par acte et dernière mise à jour classée.
         progress?.Report(Loc.T("Rang…"));
         using var mmr = await api.GetAsync($"{api.Pd}/mmr/v1/players/{api.Puuid}", ct);
-        var competitive = mmr.RootElement.Obj("QueueSkills").Obj("competitive");
+        var competitive = Competitive(mmr.RootElement);
         var acts = new List<ValorantActRank>();
         var seasons = competitive.Obj("SeasonalInfoBySeasonID");
         if (seasons.ValueKind == JsonValueKind.Object)
@@ -171,6 +179,20 @@ public static class ValorantCareerService
         catch (ValorantException)
         {
         }
+        // Maîtrise des agents, top 3 (bloomline : BonsaiID = id de l'agent, Flourish.LongLevel = niveau). Facultative.
+        List<ValorantMastery>? masteries = null;
+        try
+        {
+            using var bloom = await api.GetAsync($"{api.Pd}/bloomline/v0/players/{api.Puuid}", ct);
+            masteries = bloom.RootElement.Arr("Bonsais")
+                .Select(b => (Agent: catalog.Agent(b.Str("BonsaiID") ?? ""), Level: b.Obj("Flourish").Int("LongLevel"), Points: b.Obj("Flourish").Int("Points")))
+                .Where(m => m.Level > 0 && m.Agent.Icon is not null) // sans icône = agent inconnu du catalogue
+                .OrderByDescending(m => m.Level).ThenByDescending(m => m.Points).Take(3)
+                .Select(m => new ValorantMastery(m.Agent.Name, m.Agent.Icon, m.Level, m.Points)).ToList();
+        }
+        catch (Exception ex) when (ex is ValorantException or JsonException)
+        {
+        }
         // Carte et titre : personalization v3 (v2 répond 404 depuis fin 2026), v2 en secours.
         foreach (var version in new[] { "v3", "v2" })
         {
@@ -205,7 +227,7 @@ public static class ValorantCareerService
         {
             var compStart = more && previous is not null ? previous.Matches.Count(m => m.QueueId == "competitive") : 0;
             using var updates = await api.GetAsync(
-                $"{api.Pd}/mmr/v1/players/{api.Puuid}/competitiveupdates?startIndex={compStart}&endIndex={compStart + Page}&queue=competitive", ct);
+                $"{api.Pd}/mmr/v1/players/{api.Puuid}/competitiveupdates?startIndex={compStart}&endIndex={compStart + Page}{(console ? "" : "&queue=competitive")}", ct);
             foreach (var u in updates.RootElement.Arr("Matches"))
                 if (u.Str("MatchID") is { } id && u.Int("TierAfterUpdate") > 0)
                     rrByMatch[id] = u.Int("RankedRatingEarned");
@@ -268,8 +290,8 @@ public static class ValorantCareerService
             currentTier, currentRank.Name, currentRank.Icon, currentRank.Color, rr, currentInfo.Int("LeaderboardRank"), placementsLeft,
             peakTier, peak.Name, peak.Icon, peak.Color, peakSeason.Length > 0 ? catalog.Act(peakSeason).Name : "",
             current is not null ? catalog.Act(current).Name : "",
-            acts, matches, Math.Max(total, matches.Count));
-        GameHttp.WriteCache(CacheName(api.Puuid), JsonSerializer.Serialize(career, Json));
+            acts, matches, Math.Max(total, matches.Count), masteries ?? previous?.Masteries);
+        GameHttp.WriteCache(CacheName(api.Puuid, console), JsonSerializer.Serialize(career, Json));
         if (limited && fresh.Count < todo.Count)
             throw new ValorantRateLimitedException(career);
         return career;

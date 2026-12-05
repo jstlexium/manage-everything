@@ -236,6 +236,12 @@ internal static class GameStrings
         ["Réinitialisation {0} (00:00 UTC)"] = "Resets {0} (00:00 UTC)",
         ["Réinitialisation {0}"] = "Resets {0}",
         ["Fermeture {0}"] = "Closes {0}",
+        ["LE MARCHÉ NOCTURNE OUVRE DANS"] = "NIGHT MARKET OPENS IN",
+        ["Ouverture {0}"] = "Opens {0}",
+        ["Marché nocturne"] = "Night Market",
+        ["Clique pour révéler"] = "Click to reveal",
+        ["Révéler ce skin"] = "Reveal this skin",
+        ["Clique sur une carte pour découvrir ton skin. Une carte retournée le reste."] = "Click a card to discover your skin. A revealed card stays revealed.",
         ["Connecte ce compte dans le Riot Client pour voir celle d'aujourd'hui."] = "Sign this account in to the Riot Client to see today's.",
         ["aujourd'hui à {0}"] = "today at {0}",
         ["demain à {0}"] = "tomorrow at {0}",
@@ -394,6 +400,10 @@ internal static class GameStrings
         ["Aucune partie pour ce mode."] = "No matches for this mode.",
         ["Charger plus de parties"] = "Load more matches",
         ["RANG PAR ACTE"] = "RANK BY ACT",
+        ["MAÎTRISE DES AGENTS"] = "AGENT MASTERY",
+        ["Maîtrise {0}"] = "Mastery {0}",
+        ["{0} pts"] = "{0} pts",
+        ["Plateforme : historique et rangs séparés chez Riot"] = "Platform: Riot keeps separate history and ranks",
         ["Lue en lecture seule à travers le Riot Client de ce PC (API non officielle du jeu) ; noms et images : valorant-api.com. Riot ne garde qu'environ 100 parties d'historique. Statistiques calculées sur les parties lues ; le deathmatch n'est compté que si tu le choisis dans le filtre."] =
             "Read-only, through this PC's Riot Client (the game's unofficial API); names and pictures: valorant-api.com. Riot only keeps about 100 matches of history. Stats are computed from the matches read; deathmatch only counts when you pick it in the filter.",
 

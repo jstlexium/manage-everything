@@ -134,10 +134,24 @@ public sealed class ShopSection(string name, List<ShopOfferItem> items)
 }
 
 /// <summary>Un skin de la boutique Valorant (offre du jour ou marché nocturne).</summary>
-public sealed class ValorantSkinItem(ValorantSkin skin)
+public sealed class ValorantSkinItem(ValorantSkin skin, bool hidden = false) : ObservableObject
 {
     private ImageSource? _image;
     private ImageSource? _tierIcon;
+    private bool _hidden = hidden;
+
+    /// <summary>Carte du marché nocturne pas encore retournée.</summary>
+    public bool IsHidden
+    {
+        get => _hidden;
+        set
+        {
+            if (SetProperty(ref _hidden, value))
+                OnPropertyChanged(nameof(IsShown));
+        }
+    }
+
+    public bool IsShown => !_hidden;
 
     public ValorantSkin Skin { get; } = skin;
     public string Name => Skin.Name;

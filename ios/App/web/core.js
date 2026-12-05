@@ -1,7 +1,22 @@
 'use strict';
-// Socle : pont vers l'app iOS, HTTP, cache, petit constructeur de DOM, navigation, comptes à rebours.
+// Socle : pont vers l'app iOS / Android, HTTP, cache, petit constructeur de DOM, navigation, comptes à rebours.
 
-const NATIVE = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native;
+// Android (android/MainActivity.kt) : window.android.post(id, json), réponse par nativeReply(id, [valeur, erreur]).
+const ANDROID_WAIT = new Map();
+let androidSeq = 0;
+function nativeReply(id, [value, error]) {
+  const p = ANDROID_WAIT.get(id);
+  ANDROID_WAIT.delete(id);
+  if (p) error ? p.ko(new Error(error)) : p.ok(value);
+}
+const NATIVE = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native)
+  || (window.android && {
+    postMessage: (m) => new Promise((ok, ko) => {
+      const id = ++androidSeq;
+      ANDROID_WAIT.set(id, { ok, ko });
+      window.android.post(id, JSON.stringify(m));
+    }),
+  });
 const DAY = 86400e3;
 
 // Réglages de l'app (onglet Réglages) : langue et thème, gardés sur l'appareil.

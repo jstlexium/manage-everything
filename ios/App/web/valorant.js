@@ -744,10 +744,10 @@ async function renderCareer(ctx) {
           h('div.stat', h('div.k', 'Parties (acte)'), h('div.v', rank.info.NumberOfGames || 0)))),
     ];
     // Rang de chaque acte joué, du plus récent au plus ancien.
-    // Maîtrise des agents (bloomline : BonsaiID = id de l'agent, Flourish.LongLevel = niveau de maîtrise).
+    // Maîtrise des agents, top 3 (bloomline : BonsaiID = id de l'agent, Flourish.LongLevel = niveau de maîtrise).
     const masteries = ((mastery && mastery.Bonsais) || [])
       .map((b) => ({ agent: c.agent[(b.BonsaiID || '').toLowerCase()], level: (b.Flourish || {}).LongLevel || 0, points: (b.Flourish || {}).Points || 0 }))
-      .filter((m) => m.agent && m.level > 0).sort((a, b) => b.level - a.level || b.points - a.points);
+      .filter((m) => m.agent && m.level > 0).sort((a, b) => b.level - a.level || b.points - a.points).slice(0, 3);
     if (masteries.length) {
       out.push(h('h2', 'Maîtrise des agents'), h('div.mastery', masteries.map((m) => h('div.stat',
         img(m.agent.icon), h('div.grow', h('b.ellipsis', { style: { display: 'block' } }, m.agent.name),

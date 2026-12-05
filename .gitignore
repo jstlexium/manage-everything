@@ -7,3 +7,8 @@ dist/
 
 # captures de travail (la capture publiée est dans docs/)
 /apercu-*.png
+
+# Android
+android/.gradle/
+android/build/
+android/release.p12

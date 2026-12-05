@@ -245,6 +245,26 @@
                 </Grid>
             </Border>
         </DataTemplate>
+
+        <DataTemplate x:Key="MasteryTemplate" x:DataType="vm:CareerMasteryItem">
+            <Border Style="{StaticResource StatTileStyle}" Padding="10,8" AutomationProperties.Name="{x:Bind}">
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="40" Height="40" CornerRadius="8" Background="{ThemeResource AppPanelHeaderBrush}">
+                        <Image Source="{x:Bind Icon}" Stretch="UniformToFill" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="{x:Bind Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                        <TextBlock Text="{x:Bind LevelText}" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                        <TextBlock Text="{x:Bind PointsText}" FontSize="11" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Grid>
@@ -277,6 +297,11 @@
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource AppToolbarButtonStyle}" l:Tr.Content="Réessayer" Click="{x:Bind Career.Refresh}" />
+                        <!-- Ici aussi : sinon impossible de revenir sur PC si la carrière console ne se lit pas. -->
+                        <ComboBox SelectedIndex="{x:Bind Career.PlatformIndex, Mode=TwoWay}" l:Tr.ToolTip="Plateforme : historique et rangs séparés chez Riot">
+                            <x:String>PC</x:String>
+                            <x:String>Console</x:String>
+                        </ComboBox>
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -378,6 +403,16 @@
                     </ItemsRepeater>
                 </StackPanel>
 
+                <!-- Maîtrise des agents : top 3. -->
+                <StackPanel Spacing="10" Visibility="{x:Bind Career.HasMasteries, Mode=OneWay}">
+                    <TextBlock l:Tr.Text="MAÎTRISE DES AGENTS" Style="{StaticResource CareerSectionStyle}" />
+                    <ItemsRepeater ItemsSource="{x:Bind Career.Masteries}" ItemTemplate="{StaticResource MasteryTemplate}">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout MinItemWidth="180" MinColumnSpacing="8" MinRowSpacing="8" ItemsStretch="Fill" MaximumRowsOrColumns="3" />
+                        </ItemsRepeater.Layout>
+                    </ItemsRepeater>
+                </StackPanel>
+
                 <!-- Filtre de mode + état de la lecture -->
                 <Grid ColumnSpacing="12" Margin="0,4,0,0">
                     <Grid.ColumnDefinitions>
@@ -387,8 +422,14 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock l:Tr.Text="STATISTIQUES" Style="{StaticResource CareerSectionStyle}" VerticalAlignment="Center" />
-                    <ComboBox Grid.Column="1" MinWidth="170" ItemsSource="{x:Bind Career.Filters}"
-                              SelectedIndex="{x:Bind Career.FilterIndex, Mode=TwoWay}" l:Tr.ToolTip="Mode de jeu" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <ComboBox SelectedIndex="{x:Bind Career.PlatformIndex, Mode=TwoWay}" l:Tr.ToolTip="Plateforme : historique et rangs séparés chez Riot">
+                            <x:String>PC</x:String>
+                            <x:String>Console</x:String>
+                        </ComboBox>
+                        <ComboBox MinWidth="170" ItemsSource="{x:Bind Career.Filters}"
+                                  SelectedIndex="{x:Bind Career.FilterIndex, Mode=TwoWay}" l:Tr.ToolTip="Mode de jeu" />
+                    </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
                                 Visibility="{x:Bind Career.IsLoading, Mode=OneWay}">
                         <ProgressRing Width="14" Height="14" IsActive="{x:Bind Career.IsLoading, Mode=OneWay}" />

@@ -1,0 +1,49 @@
+name: Android APK
+
+# Compile l'app Android (dossier android/, interface ios/App/web) sur Ubuntu et publie un APK signé
+# dans une release GitHub « Manage Everything Android <version> », à installer directement depuis le téléphone.
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'ios/App/web/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # publier l'APK dans une release
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Version
+        run: echo "APP_VERSION=$(date -u +%Y.%-m.%-d.%H%M)" >> "$GITHUB_ENV"
+      - name: Clé de signature
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: echo "$ANDROID_KEYSTORE" | base64 -d > android/release.p12
+      - name: Compilation
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: gradle -p android assembleRelease
+      - name: APK
+        run: cp android/build/outputs/apk/release/ManageEverything-release.apk ManageEverything.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ManageEverything-apk
+          path: ManageEverything.apk
+      # Une release par build (tag android-v<date-heure>), sans prendre la place de « Latest » (setup Windows).
+      - name: Publier l'APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "android-v$APP_VERSION" ManageEverything.apk --latest=false --target "$GITHUB_SHA" \
+            --title "Manage Everything Android $APP_VERSION" \
+            --notes "APK de la version Android (jeux seulement). Télécharger ManageEverything.apk ci-dessous sur le téléphone et l'ouvrir pour l'installer. $(git log -1 --pretty=%s)"

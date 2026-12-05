@@ -114,6 +114,32 @@
             </Button>
         </DataTemplate>
 
+        <!-- Carte du marché nocturne : dos de carte tant qu'elle n'est pas retournée (Reveal), puis la tuile du skin. -->
+        <DataTemplate x:Key="NightCardTemplate" x:DataType="vm:ValorantSkinItem">
+            <Grid Height="176">
+                <ContentPresenter Content="{x:Bind}" ContentTemplate="{StaticResource SkinTileTemplate}" Visibility="{x:Bind IsShown, Mode=OneWay}"
+                                  HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                <Button Style="{StaticResource AppCardButtonStyle}" Click="NightCard_Click" Tag="{x:Bind}" Padding="0" CornerRadius="10"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                        BorderBrush="#998B5CF6" Visibility="{x:Bind IsHidden, Mode=OneWay}" l:Tr.ToolTip="Révéler ce skin"
+                        AutomationProperties.Name="Révéler ce skin">
+                    <Grid CornerRadius="10">
+                        <Grid.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#FF2A1B4D" Offset="0" />
+                                <GradientStop Color="#FF120B24" Offset="1" />
+                            </LinearGradientBrush>
+                        </Grid.Background>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                            <FontIcon Glyph="&#xE708;" FontSize="38" Foreground="#A78BFA" />
+                            <TextBlock l:Tr.Text="Clique pour révéler" FontSize="12" FontWeight="SemiBold" CharacterSpacing="40"
+                                       HorizontalAlignment="Center" Foreground="#C4B5FD" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
+            </Grid>
+        </DataTemplate>
+
         <DataTemplate x:Key="BundleTemplate" x:DataType="vm:ValorantBundleItem">
             <Button Style="{StaticResource AppCardButtonStyle}" Click="BundleTile_Click" Tag="{x:Bind}" Padding="0" CornerRadius="10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
@@ -696,6 +722,11 @@
                                 <FontIcon Glyph="&#xE719;" />
                             </SelectorBarItem.Icon>
                         </SelectorBarItem>
+                        <SelectorBarItem Tag="night" l:Tr.Text="Marché nocturne" Visibility="{x:Bind Valorant.HasNightMarket, Mode=OneWay}">
+                            <SelectorBarItem.Icon>
+                                <FontIcon Glyph="&#xE708;" />
+                            </SelectorBarItem.Icon>
+                        </SelectorBarItem>
                         <SelectorBarItem Tag="locker" l:Tr.Text="Casier">
                             <SelectorBarItem.Icon>
                                 <FontIcon Glyph="&#xE7B8;" />
@@ -870,7 +901,7 @@
                                     </Grid>
                                 </Border>
                                 <Border Grid.Column="1" Padding="14,10,18,10" CornerRadius="10" Background="#1F8B5CF6" BorderBrush="#998B5CF6"
-                                        BorderThickness="1" Visibility="{x:Bind Valorant.HasNightMarket, Mode=OneWay}">
+                                        BorderThickness="1" Visibility="{x:Bind Valorant.HasNightCard, Mode=OneWay}">
                                     <Grid ColumnSpacing="12">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -878,7 +909,7 @@
                                         </Grid.ColumnDefinitions>
                                         <FontIcon Glyph="&#xE708;" FontSize="26" VerticalAlignment="Center" Foreground="#A78BFA" />
                                         <StackPanel Grid.Column="1" Spacing="1">
-                                            <TextBlock l:Tr.Text="LE MARCHÉ NOCTURNE FERME DANS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40"
+                                            <TextBlock Text="{x:Bind Valorant.NightTitle, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40"
                                                        Foreground="#A78BFA" />
                                             <TextBlock Text="{x:Bind Valorant.NightResetIn, Mode=OneWay}" FontSize="22" FontWeight="Bold"
                                                        Foreground="{ThemeResource AppTextPrimaryBrush}" />
@@ -897,16 +928,6 @@
                                 </ItemsRepeater.Layout>
                             </ItemsRepeater>
 
-                            <StackPanel Spacing="12" Margin="0,10,0,0" Visibility="{x:Bind Valorant.HasNightMarket, Mode=OneWay}">
-                                <TextBlock l:Tr.Text="MARCHÉ NOCTURNE" Style="{StaticResource GameSectionTitleStyle}" />
-                                <ItemsRepeater ItemsSource="{x:Bind Valorant.NightMarket}" ItemTemplate="{StaticResource SkinTileTemplate}">
-                                    <ItemsRepeater.Layout>
-                                        <UniformGridLayout MinItemWidth="230" MinItemHeight="176" MinColumnSpacing="12" MinRowSpacing="12"
-                                                           ItemsStretch="Fill" />
-                                    </ItemsRepeater.Layout>
-                                </ItemsRepeater>
-                            </StackPanel>
-
                             <StackPanel Spacing="12" Margin="0,10,0,0" Visibility="{x:Bind Valorant.HasBundles, Mode=OneWay}">
                                 <TextBlock l:Tr.Text="PACKS EN VEDETTE" Style="{StaticResource GameSectionTitleStyle}" />
                                 <ItemsRepeater ItemsSource="{x:Bind Valorant.Bundles}" ItemTemplate="{StaticResource BundleTemplate}">
@@ -924,6 +945,21 @@
                         </StackPanel>
                     </ScrollViewer>
                     </Grid>
+
+                    <!-- ===== Marché nocturne : cartes à retourner une par une ===== -->
+                    <ScrollViewer x:Name="NightPanel" Grid.Row="2" Visibility="Collapsed">
+                        <StackPanel Padding="18,16,18,18" Spacing="12">
+                            <TextBlock l:Tr.Text="MARCHÉ NOCTURNE" Style="{StaticResource GameSectionTitleStyle}" />
+                            <TextBlock l:Tr.Text="Clique sur une carte pour découvrir ton skin. Une carte retournée le reste." FontSize="13"
+                                       TextWrapping="Wrap" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                            <ItemsRepeater ItemsSource="{x:Bind Valorant.NightMarket}" ItemTemplate="{StaticResource NightCardTemplate}">
+                                <ItemsRepeater.Layout>
+                                    <UniformGridLayout MinItemWidth="230" MinItemHeight="176" MinColumnSpacing="12" MinRowSpacing="12"
+                                                       ItemsStretch="Fill" />
+                                </ItemsRepeater.Layout>
+                            </ItemsRepeater>
+                        </StackPanel>
+                    </ScrollViewer>
 
                     <!-- ===== Casier : skins équipés + tous les skins possédés ===== -->
                     <Grid x:Name="LockerPanel" Grid.Row="2" Visibility="Collapsed">

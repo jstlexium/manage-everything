@@ -1,10 +1,12 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Numerics;
 using AppBureau.Apps;
 using AppBureau.Games;
 using AppBureau.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 
 namespace AppBureau.Pages;
@@ -56,6 +58,9 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         {
             if (e.PropertyName == nameof(ValorantViewModel.Summary))
                 _valorantEntry.Subtitle = Valorant.Summary;
+            // Marché nocturne fermé (ou autre compte) pendant qu'on le regarde : retour à la boutique.
+            else if (e.PropertyName == nameof(ValorantViewModel.HasNightMarket) && !Valorant.HasNightMarket && _valorantTab == "night")
+                ValorantSections.SelectedItem = ValorantSections.Items[0];
             else if (e.PropertyName == nameof(ValorantViewModel.SelectedAccount) && _valorantTab == "locker")
                 ShowLockerAccount();
             else if (e.PropertyName == nameof(ValorantViewModel.SelectedAccount) && _valorantTab == "career")
@@ -168,6 +173,7 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
     {
         _valorantTab = tag;
         StorePanel.Visibility = tag == "store" ? Visibility.Visible : Visibility.Collapsed;
+        NightPanel.Visibility = tag == "night" ? Visibility.Visible : Visibility.Collapsed;
         LockerPanel.Visibility = tag == "locker" ? Visibility.Visible : Visibility.Collapsed;
         CareerView.Visibility = tag == "career" ? Visibility.Visible : Visibility.Collapsed;
         LiveView.Visibility = tag == "live" ? Visibility.Visible : Visibility.Collapsed;
@@ -347,6 +353,23 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
     {
         if ((sender as FrameworkElement)?.Tag is ValorantSkinItem item)
             OpenValorant(item, item.Name, Loc.T("Skin"), item.PriceText, item.HasDiscount ? item.BasePriceText : null, item.Image, item.Glow);
+    }
+
+    /// <summary>Retourne une carte du marché nocturne : la tuile du skin apparaît en pivotant.</summary>
+    private void NightCard_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: ValorantSkinItem item, Parent: Grid cell } back)
+            return;
+        var front = cell.Children[0];
+        var center = new Vector3((float)back.ActualWidth / 2, (float)back.ActualHeight / 2, 0);
+        Valorant.Reveal(item);
+        var visual = ElementCompositionPreview.GetElementVisual(front);
+        visual.CenterPoint = center;
+        var flip = visual.Compositor.CreateVector3KeyFrameAnimation();
+        flip.InsertKeyFrame(0, new Vector3(0, 1, 1));
+        flip.InsertKeyFrame(1, Vector3.One);
+        flip.Duration = TimeSpan.FromMilliseconds(380);
+        visual.StartAnimation("Scale", flip);
     }
 
     /// <summary>Clic sur un skin du casier : même fiche que la boutique (niveaux, variantes, vidéos), sans prix.</summary>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -156,6 +157,18 @@ public static class ValorantStoreService
             using var response = await SendAsync(Request(HttpMethod.Get, url), ct);
             return await ReadStoreAsync(response, ct);
         }
+    }
+
+    /// <summary>
+    /// Ouverture du prochain marché nocturne. Riot ne la donne pas avant l'ouverture : elle est tenue à la main dans
+    /// docs/nightmarket.json du dépôt (« start » en ISO 8601, null si inconnue).
+    /// </summary>
+    public static async Task<DateTimeOffset?> NextNightMarketAsync(CancellationToken ct)
+    {
+        using var doc = await GameHttp.GetJsonAsync("https://raw.githubusercontent.com/jstlexium/manage-everything/main/docs/nightmarket.json", ct);
+        return doc.RootElement.TryGetProperty("start", out var start) && start.ValueKind == JsonValueKind.String
+               && DateTimeOffset.TryParse(start.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)
+            ? at : null;
     }
 
     public static async Task<ValorantStorefront> FetchAsync(string language, CancellationToken ct)

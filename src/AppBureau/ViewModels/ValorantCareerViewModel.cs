@@ -184,6 +184,18 @@ public sealed class CareerActItem(ValorantActRank act)
         : "";
 }
 
+/// <summary>Maîtrise d'un agent (top 3).</summary>
+public sealed class CareerMasteryItem(ValorantMastery mastery)
+{
+    private ImageSource? _icon;
+
+    public string Name => mastery.AgentName;
+    public override string ToString() => $"{Name} {LevelText}";
+    public ImageSource? Icon => _icon ??= GameFormat.Image(mastery.AgentIcon, 64);
+    public string LevelText => Loc.F("Maîtrise {0}", mastery.Level);
+    public string PointsText => mastery.Points > 0 ? Loc.F("{0} pts", mastery.Points.ToString("N0", Loc.Culture)) : "";
+}
+
 /// <summary>Un mode de jeu du filtre (« Tous les modes », « Compétition »…).</summary>
 public sealed class CareerQueueFilter(string? id, string name)
 {
@@ -238,13 +250,36 @@ public sealed class ValorantCareerViewModel : ObservableObject
     public ObservableCollection<CareerAgentItem> Agents { get; } = [];
     public ObservableCollection<CareerMapItem> Maps { get; } = [];
     public ObservableCollection<CareerActItem> Acts { get; } = [];
+    public ObservableCollection<CareerMasteryItem> Masteries { get; } = [];
     public ObservableCollection<CareerQueueFilter> Filters { get; } = [];
+
+    /// <summary>0 = PC, 1 = console : même compte, historique et rangs séparés chez Riot. Gardé entre deux lancements.</summary>
+    public int PlatformIndex
+    {
+        get => AppSettings.Current.ValorantConsole ? 1 : 0;
+        set
+        {
+            if (value < 0 || (value == 1) == AppSettings.Current.ValorantConsole)
+                return;
+            AppSettings.Current.ValorantConsole = value == 1;
+            AppSettings.Current.Save();
+            OnPropertyChanged();
+            _cts?.Cancel();
+            IsLoading = false;
+            CloseMatch(); // la partie ouverte est celle de l'autre plateforme
+            Show(_puuid is null ? null : ValorantCareerService.Load(_puuid, ConsoleMode));
+            Refresh();
+        }
+    }
+
+    private static bool ConsoleMode => AppSettings.Current.ValorantConsole;
 
     public bool HasCareer => _career is not null;
     public bool HasNoCareer => _career is null;
     public bool HasMatches => Days.Count > 0;
     public bool HasNoMatches => Days.Count == 0;
     public bool HasActs => Acts.Count > 0;
+    public bool HasMasteries => Masteries.Count > 0;
 
     public bool IsLoading
     {
@@ -363,7 +398,7 @@ public sealed class ValorantCareerViewModel : ObservableObject
         if (puuid == _puuid && _career is not null)
             return;
         _puuid = puuid;
-        Show(puuid is null ? null : ValorantCareerService.Load(puuid));
+        Show(puuid is null ? null : ValorantCareerService.Load(puuid, ConsoleMode));
         if (_started && puuid is not null && puuid == _livePuuid && _career is null)
             Refresh();
     }
@@ -439,7 +474,7 @@ public sealed class ValorantCareerViewModel : ObservableObject
             ValorantCareer career;
             try
             {
-                career = await ValorantCareerService.FetchAsync(Loc.IsEnglish ? "en-US" : "fr-FR", more, progress, cts.Token);
+                career = await ValorantCareerService.FetchAsync(Loc.IsEnglish ? "en-US" : "fr-FR", more, ConsoleMode, progress, cts.Token);
                 Message = "";
             }
             catch (ValorantRateLimitedException ex)
@@ -506,6 +541,9 @@ public sealed class ValorantCareerViewModel : ObservableObject
         Acts.Clear();
         foreach (var act in career?.Acts ?? [])
             Acts.Add(new CareerActItem(act));
+        Masteries.Clear();
+        foreach (var mastery in career?.Masteries ?? [])
+            Masteries.Add(new CareerMasteryItem(mastery));
 
         // Filtres : Classé (par défaut), Non classé (toutes les autres files : non classé, swiftplay, deathmatch…),
         // puis chaque mode présent dans l'historique (les plus joués d'abord), puis tous.
@@ -523,7 +561,7 @@ public sealed class ValorantCareerViewModel : ObservableObject
 
         foreach (var name in new[]
                  {
-                     nameof(HasCareer), nameof(HasNoCareer), nameof(ShowCareer), nameof(HasActs), nameof(Player), nameof(LevelText), nameof(TitleText),
+                     nameof(HasCareer), nameof(HasNoCareer), nameof(ShowCareer), nameof(HasActs), nameof(HasMasteries), nameof(Player), nameof(LevelText), nameof(TitleText),
                      nameof(HasTitle), nameof(CardImage), nameof(TierIcon), nameof(PeakIcon), nameof(TierName), nameof(TierBrush),
                      nameof(ActText), nameof(IsRanked), nameof(RrText), nameof(RrValue), nameof(ShowRrBar), nameof(RankDetail),
                      nameof(HasPeak), nameof(PeakName), nameof(PeakBrush), nameof(PeakAct), nameof(UpdatedText), nameof(CanLoadMore),
