@@ -42,7 +42,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private val main = Handler(Looper.getMainLooper())
     private val pool = Executors.newCachedThreadPool()
-    private val dataDir by lazy { File(filesDir, "data").apply { mkdirs() } }
+    private val dataFolder by lazy { File(filesDir, "data").apply { mkdirs() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -123,7 +123,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun file(name: String) = File(dataDir, name.replace("/", "_"))
+    private fun file(name: String) = File(dataFolder, name.replace("/", "_"))
 
     private fun read(name: String, reply: Reply) {
         val f = file(name)
