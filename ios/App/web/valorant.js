@@ -273,12 +273,35 @@ async function renderStore(ctx) {
 
     const bonus = store.BonusStore;
     if (bonus && bonus.BonusStoreOffers) {
-      out.push(h('h2', 'Marché nocturne', h('span.muted', 'fin dans ', countdown(now + (bonus.BonusStoreRemainingDurationInSeconds || 0) * 1000))),
-        h('div.grid', bonus.BonusStoreOffers.map((o) =>
-          skinTile(cat, offerItem(o.Offer || {}), cost(o.DiscountCosts), cost((o.Offer || {}).Cost), `-${o.DiscountPercent}%`))));
+      const end = now + (bonus.BonusStoreRemainingDurationInSeconds || 0) * 1000;
+      // Clé du marché comme sur PC : puuid + fin arrondie à l'heure, pour ne révéler qu'une fois par marché.
+      const market = `${s.puuid}:${Math.round(end / 3600000)}:`;
+      out.push(h('h2', 'Marché nocturne', h('span.muted', 'fin dans ', countdown(end))),
+        h('div.grid', bonus.BonusStoreOffers.map((o) => nightCard(market + offerItem(o.Offer || {}),
+          skinTile(cat, offerItem(o.Offer || {}), cost(o.DiscountCosts), cost((o.Offer || {}).Cost), `-${o.DiscountPercent}%`)))));
+    } else {
+      // Riot ne donne pas la date avant l'ouverture : tenue à la main dans docs/nightmarket.json du dépôt (comme sur PC).
+      const next = await http('https://raw.githubusercontent.com/jstlexium/manage-everything/main/docs/nightmarket.json')
+        .then((x) => Date.parse(parseOk(x).start)).catch(() => NaN);
+      if (next > now) out.push(h('div.night-soon', h('div.muted.small', 'Le marché nocturne ouvre dans'), h('div.big', countdown(next)), h('div.muted.small', fmtDate(next))));
     }
     return out;
   });
+}
+
+/** Carte du marché nocturne : dos violet, retournée au toucher (une seule fois par marché, gardé dans localStorage). */
+function nightCard(key, tile) {
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem('val-night')) || []; } catch { /* rien */ }
+  if (seen.includes(key)) return tile;
+  const card = h('div.night', tile);
+  card.append(h('button.night-back', {
+    onclick: () => {
+      try { localStorage.setItem('val-night', JSON.stringify([...seen.slice(-50), key])); } catch { /* sans stockage */ }
+      card.classList.add('open');
+    },
+  }, h('div.q', '?'), h('div.small', 'Toucher pour révéler')));
+  return card;
 }
 
 async function bundleSheet(cat, info, items, s) {

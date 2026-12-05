@@ -261,3 +261,12 @@ input.search { width: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius:
 .dot.w { background: var(--good); }
 .dot.l { background: var(--bad); }
 .pskins:not(:empty) { margin-top: 10px; }
+/* Marché nocturne : dos de carte violet, retourné au toucher (comme sur PC) */
+.night { position: relative; perspective: 800px; }
+.night-back { position: absolute; inset: 0; border-radius: 14px; display: grid; place-content: center; gap: 4px; text-align: center;
+  background: linear-gradient(160deg, #6d5bf0, #2a1f6b); color: #fff; transition: transform .35s ease, opacity .35s ease; }
+.night-back .q { font-size: 40px; font-weight: 800; }
+.night.open .night-back { transform: rotateY(90deg); opacity: 0; pointer-events: none; }
+.night-soon { margin: 14px 0 4px; padding: 14px; border-radius: 14px; text-align: center;
+  background: linear-gradient(160deg, #6d5bf044, #2a1f6b44); }
+.night-soon .big { font-size: 26px; font-weight: 750; margin: 4px 0; }

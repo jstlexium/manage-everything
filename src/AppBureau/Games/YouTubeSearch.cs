@@ -27,11 +27,12 @@ internal static class YouTubeSearch
 
     /// <summary>
     /// Identifiant de la première vidéo trouvée, en préférant celles de la chaîne <paramref name="preferChannel"/>
-    /// parmi les 5 premières (la chaîne officielle du jeu). Null si rien ou YouTube injoignable.
+    /// parmi les 5 premières (la chaîne officielle du jeu). Avec <paramref name="match"/>, seulement une vidéo dont le titre
+    /// contient tous ses mots (sinon YouTube renvoie un skin voisin : Classique M8 → Classique Sentinels). Null si rien ou YouTube injoignable.
     /// </summary>
-    public static async Task<string?> FirstVideoAsync(string query, string? preferChannel, CancellationToken ct)
+    public static async Task<string?> FirstVideoAsync(string query, string? preferChannel, CancellationToken ct, string? match = null)
     {
-        var key = query + "|" + preferChannel;
+        var key = query + "|" + preferChannel + "|" + match;
         if (Cache.TryGetValue(key, out var known))
             return known;
 
@@ -49,8 +50,13 @@ internal static class YouTubeSearch
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
             using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
 
-            var videos = new List<(string Id, string Channel)>();
+            var videos = new List<(string Id, string Channel, string Title)>();
             Collect(doc.RootElement, videos);
+            if (match is not null)
+            {
+                var need = Words(match);
+                videos.RemoveAll(v => !need.All(Words(v.Title).Contains));
+            }
             found = (preferChannel is null ? null : videos.Take(5).FirstOrDefault(v =>
                         v.Channel.Equals(preferChannel, StringComparison.OrdinalIgnoreCase)).Id)
                     ?? videos.FirstOrDefault().Id;
@@ -69,14 +75,23 @@ internal static class YouTubeSearch
         await FirstVideoAsync(query, preferChannel, ct) is { } id ? $"https://i.ytimg.com/vi/{id}/mqdefault.jpg" : null;
 
     /// <summary>Les « videoRenderer » dans l'ordre des résultats (la réponse est profondément imbriquée).</summary>
-    private static void Collect(JsonElement e, List<(string, string)> videos)
+    /// <summary>Mots d'un nom, sans accents ni casse : « Classique M8 » → [classique, m8].</summary>
+    private static HashSet<string> Words(string s)
+    {
+        var plain = new string([.. s.Normalize(System.Text.NormalizationForm.FormD).Where(c =>
+            System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)]).ToLowerInvariant();
+        return [.. System.Text.RegularExpressions.Regex.Split(plain, "[^a-z0-9]+").Where(w => w.Length > 1)];
+    }
+
+    private static void Collect(JsonElement e, List<(string, string, string)> videos)
     {
         if (e.ValueKind == JsonValueKind.Object)
         {
             if (e.TryGetProperty("videoRenderer", out var v) && v.Str("videoId") is { } id)
             {
                 var channel = v.Obj("ownerText").First("runs").Str("text") ?? "";
-                videos.Add((id, channel));
+                var title = string.Concat(v.Obj("title").Arr("runs").Select(r => r.Str("text")));
+                videos.Add((id, channel, title));
                 return;
             }
             foreach (var p in e.EnumerateObject())

@@ -23,6 +23,7 @@ const EN = {
   'Se connecter à Riot': 'Sign in to Riot', 'Compte Riot': 'Riot account',
   // Boutique Valorant
   'Offres du jour': 'Daily offers', 'Packs': 'Bundles', 'Pack': 'Bundle', 'Marché nocturne': 'Night market', 'fin dans': 'ends in',
+  'Toucher pour révéler': 'Tap to reveal', 'Le marché nocturne ouvre dans': 'Night market opens in',
   'Skin inconnu': 'Unknown skin', 'Porte-bonheur': 'Gun buddy', 'Carte de joueur': 'Player card', 'Tag': 'Spray',
   'Titre': 'Title', 'Objet': 'Item', 'Flex': 'Flex', 'Base': 'Base', 'Équipé': 'Equipped',
   'effets visuels': 'VFX', 'animation': 'animation', 'finisher': 'finisher', 'sons': 'sounds', 'compteur': 'kill counter',

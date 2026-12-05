@@ -13,7 +13,7 @@
 ![.NET 9](https://img.shields.io/badge/.NET-9-512BD4?logo=dotnet)
 ![WinUI 3](https://img.shields.io/badge/WinUI-3-6D5BF0)
 
-[Télécharger](#installation) · [iPhone](#iphone) · [Fonctions](#fonctions) · [Compiler](#compiler-depuis-les-sources) · [Signaler un bug](https://github.com/jstlexium/manage-everything/issues/new/choose)
+[Télécharger](#installation) · [iPhone](#iphone) · [Android](#android) · [Fonctions](#fonctions) · [Compiler](#compiler-depuis-les-sources) · [Signaler un bug](https://github.com/jstlexium/manage-everything/issues/new/choose)
 
 <img src="docs/apercu.png" alt="Aperçu de Manage Everything" width="860">
 
@@ -55,6 +55,15 @@ Version iPhone avec seulement la page **Jeux** (Valorant, Fortnite, Wuthering Wa
 2. L'ouvrir sur l'iPhone avec ton app d'installation d'IPA. Pas besoin de PC.
 
 Étapes détaillées : [ios/README.md](ios/README.md).
+
+## Android
+
+Même version que l'iPhone (page **Jeux** seulement).
+
+1. Ouvrir les [releases Android](https://github.com/jstlexium/manage-everything/releases?q=Android&expanded=true) et télécharger `ManageEverything.apk` dans la plus récente.
+2. L'ouvrir sur le téléphone (autoriser « Installer des apps inconnues » la première fois). Pas besoin de PC.
+
+Étapes détaillées : [android/README.md](android/README.md).
 
 ## Compiler depuis les sources
 

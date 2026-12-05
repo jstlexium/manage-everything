@@ -691,7 +691,7 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         try
         {
             var english = (await ValorantPreviewService.SkinAsync(row.SkinLevelId, "en-US", ct))?.Name ?? row.Name;
-            if (await YouTubeSearch.FirstVideoAsync($"{english} Valorant skin showcase", null, ct) is { } id)
+            if (await YouTubeSearch.FirstVideoAsync($"{english} Valorant skin showcase", null, ct, english) is { } id)
             {
                 if (VariantList.SelectedItem == row)
                     ShowMedia(id, row.Image);
@@ -728,7 +728,7 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
                 _ => null,
             } ?? name;
             var query = item is ValorantBundleItem ? $"Valorant {english} bundle showcase" : $"{english} Valorant skin showcase";
-            return await YouTubeSearch.FirstVideoAsync(query, null, ct);
+            return await YouTubeSearch.FirstVideoAsync(query, null, ct, english);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
