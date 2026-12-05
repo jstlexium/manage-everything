@@ -72,7 +72,7 @@ const needsLogin = (e) => e && (e.message === 'login' || e.message === 'cancel')
 async function withRiot(ctx, render) {
   try {
     const s = await Riot.session();
-    ctx.extra.prepend(h('button.chip', { onclick: () => accountSheet(s) }, s.player || 'Compte'));
+    if (ctx.live()) ctx.extra.prepend(h('button.chip', { onclick: () => accountSheet(s) }, s.player || 'Compte'));
     return await render(s);
   } catch (e) {
     if (!needsLogin(e)) throw e;
@@ -228,7 +228,10 @@ async function renderStore(ctx) {
     const packs = h('div.packs');
     if (bundles.length) out.push(h('h2', 'Packs'), packs);
     for (const b of bundles) {
-      const info = await vapi(`/v1/bundles/${b.DataAssetID}?language=${V.lang}`).catch(() => ({}));
+      // Deux essais : un échec passager de valorant-api donnait « Pack » sans image.
+      const info = await vapi(`/v1/bundles/${b.DataAssetID}?language=${V.lang}`)
+        .catch(() => vapi(`/v1/bundles/${b.DataAssetID}?language=${V.lang}`)).catch(() => ({}));
+      if (!info.displayIcon) info.displayIcon = `https://media.valorant-api.com/bundles/${b.DataAssetID}/displayicon.png`;
       const seconds = b.DurationRemainingInSeconds > 0 ? b.DurationRemainingInSeconds : featured.BundleRemainingDurationInSeconds;
       const price = cost(b.TotalDiscountedCost) || cost(b.TotalBaseCost);
       packs.append(h('button.hero', { style: { textAlign: 'left' }, onclick: () => bundleSheet(cat, info, b.Items || []) },
@@ -329,17 +332,20 @@ let cCat = null;
 async function careerCatalog() {
   if (cCat) return cCat;
   const q = `?language=${V.lang}`;
-  const [tierSets, comp, seasons, maps, agents, queues] = await Promise.all([
+  const [tierSets, comp, seasons, maps, agents, queues, weapons] = await Promise.all([
     vapiCached('val-ranks.json', '/v1/competitivetiers' + q),
     vapiCached('val-comp.json', '/v1/seasons/competitive'),
     vapiCached('val-seasons.json', '/v1/seasons' + q),
     vapiCached('val-maps.json', '/v1/maps' + q),
     vapiCached('val-agents.json', `/v1/agents${q}&isPlayableCharacter=true`),
     vapiCached('val-queues.json', '/v1/gamemodes/queues' + q).catch(() => []),
+    vapiCached('val-weapons.json', '/v1/weapons' + q),
   ]);
-  const cap = (s) => (s || '').split(' ').map((w) =>
+  // \s : valorant-api met parfois une espace insécable (« Acte vi »).
+  const cap = (s) => (s || '').split(/\s+/).map((w) =>
     w.length <= 1 || /\d/.test(w) || /^[IVXLC]+$/i.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()).join(' ');
-  const c = { sets: {}, seasonSet: {}, season: {}, map: {}, agent: {}, queue: {}, latest: null, cap };
+  const c = { sets: {}, seasonSet: {}, season: {}, map: {}, agent: {}, queue: {}, weapon: {}, ability: {}, latest: null, cap };
+  for (const w of weapons) c.weapon[w.uuid.toLowerCase()] = { name: w.displayName, icon: w.killStreamIcon || w.displayIcon };
   for (const set of tierSets) {
     c.sets[set.uuid] = Object.fromEntries((set.tiers || []).map((t) => [t.tier, {
       name: cap(t.tierName), icon: t.largeIcon || t.smallIcon, color: t.color ? '#' + t.color.slice(0, 6) : null,
@@ -351,7 +357,10 @@ async function careerCatalog() {
     c.season[s.uuid] = { name: cap(s.displayName), start: Date.parse(s.startTime), end: Date.parse(s.endTime), parent: s.parentUuid, type: s.type || '' };
   }
   for (const m of maps) if (m.mapUrl) c.map[m.mapUrl] = { name: m.displayName, image: m.listViewIcon || m.splash };
-  for (const a of agents) c.agent[a.uuid.toLowerCase()] = { name: a.displayName, icon: a.displayIconSmall || a.displayIcon };
+  for (const a of agents) {
+    c.agent[a.uuid.toLowerCase()] = { name: a.displayName, icon: a.displayIconSmall || a.displayIcon };
+    for (const ab of a.abilities || []) if (ab.slot && ab.displayName) c.ability[`${a.uuid.toLowerCase()}/${ab.slot}`] = { name: ab.displayName, icon: ab.displayIcon };
+  }
   for (const x of queues) if (x.queueId) c.queue[x.queueId] = cap(x.dropdownText || x.displayName);
   const now = Date.now();
   c.currentAct = (Object.entries(c.season).find(([, s]) => s.type.endsWith('Act') && s.start <= now && now < s.end) || [])[0];
@@ -464,6 +473,7 @@ async function renderCareer(ctx) {
           if (!r) continue;
           if (r.status === 429) { limited = true; break; }
           if (r.status !== 200) continue;
+          writeFile(`val-match-${id}.json`, r.text); // détail manche par manche, sans redemander à Riot
           const m = parseMatch(JSON.parse(r.text), s.puuid, c);
           if (m) known[id] = m;
         }
@@ -492,10 +502,22 @@ async function renderCareer(ctx) {
           h('div.stat', h('div.k', 'Victoires (acte)'), h('div.v', rank.info.NumberOfWinsWithPlacements || rank.info.NumberOfWins || 0)),
           h('div.stat', h('div.k', 'Parties (acte)'), h('div.v', rank.info.NumberOfGames || 0)))),
     ];
+    // Rang de chaque acte joué, du plus récent au plus ancien.
+    const seasons = ((mmr.QueueSkills || {}).competitive || {}).SeasonalInfoBySeasonID || {};
+    const acts = Object.entries(seasons).map(([k, v]) => ({ id: v.SeasonID || k, ...v }))
+      .filter((a) => a.NumberOfGames > 0 || a.CompetitiveTier > 0)
+      .sort((a, b) => ((c.season[b.id] || {}).start || 0) - ((c.season[a.id] || {}).start || 0));
+    if (acts.length) {
+      out.push(h('h2', 'Rang par acte'), h('div.acts', acts.map((a) => {
+        const t = c.tier(a.id, a.CompetitiveTier || 0);
+        return h('div.stat.center', img(t.icon, 'act'), h('div.small', { style: { color: t.color || 'inherit', fontWeight: 650 } }, t.name),
+          h('div.k', c.act(a.id)), h('div.k', `${a.NumberOfWinsWithPlacements || a.NumberOfWins || 0} V · ${a.NumberOfGames} parties`));
+      })));
+    }
     if (limited) out.push(h('div.error', 'Riot limite le nombre de demandes : le reste de l\'historique sera lu au prochain ↻.'));
 
     const list = h('div.list');
-    const fill = () => list.replaceChildren(...saved.matches.map((m) => matchRow(m, c)));
+    const fill = () => list.replaceChildren(...saved.matches.map((m) => matchRow(m, c, s.puuid)));
     fill();
     out.push(h('h2', 'Dernières parties', h('span.muted', `${saved.matches.length}/${saved.total || saved.matches.length}`)), list);
     if ((saved.total || 0) > saved.matches.length && saved.matches.length < 100) {
@@ -514,11 +536,11 @@ async function renderCareer(ctx) {
   });
 }
 
-function matchRow(m, c) {
+function matchRow(m, c, puuid) {
   const agent = c.agent[m.agentId] || {};
   const map = c.map[m.mapId] || {};
   const cls = m.result > 0 ? '.win' : m.result < 0 ? '.loss' : '';
-  return h('div.match' + cls,
+  return h('button.match' + cls, { style: { width: '100%', textAlign: 'left' }, onclick: () => matchSheet(m.id, puuid) },
     img(agent.icon, 'agent'),
     h('div.grow',
       h('div.row', h('span.score', m.enemy == null ? `#${m.placement}` : `${m.ours}-${m.enemy}`),
