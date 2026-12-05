@@ -738,7 +738,12 @@
                                 <FontIcon Glyph="&#xE9D2;" />
                             </SelectorBarItem.Icon>
                         </SelectorBarItem>
-                        <SelectorBarItem Tag="live" l:Tr.Text="Live">
+                        <SelectorBarItem Tag="tracker" l:Tr.Text="Tracker">
+                            <SelectorBarItem.Icon>
+                                <FontIcon Glyph="&#xE721;" />
+                            </SelectorBarItem.Icon>
+                        </SelectorBarItem>
+                        <SelectorBarItem Tag="live" l:Tr.Text="Tracker Live">
                             <SelectorBarItem.Icon>
                                 <FontIcon Glyph="&#xE7FC;" />
                             </SelectorBarItem.Icon>
@@ -749,6 +754,31 @@
                     <c:ValorantCareerView x:Name="CareerView" Grid.Row="2" Visibility="Collapsed" />
                     <!-- Live (joueurs de la partie en cours) : Controls\ValorantLiveView -->
                     <c:ValorantLiveView x:Name="LiveView" Grid.Row="2" Visibility="Collapsed" />
+                    <!-- Tracker : carrière d'un joueur cherché par son Riot ID (même vue que Carrière) -->
+                    <Grid x:Name="TrackerPanel" Grid.Row="2" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Padding="18,12,18,0" Spacing="6">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="TrackerSearch" l:Tr.Placeholder="Pseudo#TAG" KeyDown="TrackerSearch_KeyDown" />
+                                <Button Grid.Column="1" Style="{StaticResource AppToolbarAccentButtonStyle}" Click="TrackerSearch_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE721;" FontSize="13" />
+                                        <TextBlock l:Tr.Text="Chercher" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                            <TextBlock x:Name="TrackerStatus" Style="{StaticResource AppCaptionStyle}" TextWrapping="Wrap"
+                                       l:Tr.Text="Joueurs de ta région seulement. Le casier d'un autre joueur n'est pas lisible : Riot le refuse (ses skins équipés se voient dans Tracker Live, en partie avec lui)." />
+                        </StackPanel>
+                        <c:ValorantCareerView x:Name="TrackerView" Grid.Row="1" Visibility="Collapsed" />
+                    </Grid>
 
                     <!-- Compte (liste des comptes déjà vus) et porte-monnaie -->
                     <Grid Padding="12,10" ColumnSpacing="10" Background="{ThemeResource AppPanelHeaderBrush}"

@@ -314,6 +314,11 @@ internal static class GameStrings
 
         // Carrière (Valorant)
         ["Carrière"] = "Career",
+        ["Chercher"] = "Search",
+        ["Recherche…"] = "Searching…",
+        ["Joueur introuvable. Écris son Riot ID complet : Pseudo#TAG."] = "Player not found. Type their full Riot ID: Name#TAG.",
+        ["Joueurs de ta région seulement. Le casier d'un autre joueur n'est pas lisible : Riot le refuse (ses skins équipés se voient dans Tracker Live, en partie avec lui)."] =
+            "Players from your region only. Another player's collection can't be read: Riot refuses it (their equipped skins show in Tracker Live, in a match with them).",
         ["Ta carrière Valorant"] = "Your Valorant career",
         ["Rang, pic, actes passés et historique détaillé de tes parties (K/D, ACS, ADR, HS %, RR). Ouvre le Riot Client et connecte-toi : l'app lit ta carrière à travers lui, sans mot de passe."] =
             "Rank, peak, past acts and a detailed match history (K/D, ACS, ADR, HS %, RR). Open the Riot Client and sign in: the app reads your career through it, with no password.",

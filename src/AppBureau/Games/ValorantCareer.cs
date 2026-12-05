@@ -129,10 +129,14 @@ public static class ValorantCareerService
     /// Lit la carrière du compte connecté. <paramref name="more"/> : charge en plus les {Page} parties suivantes de l'historique.
     /// Les parties déjà lues ne sont pas redemandées (une partie terminée ne change plus).
     /// </summary>
-    public static async Task<ValorantCareer> FetchAsync(string language, bool more, bool console, IProgress<string>? progress, CancellationToken ct)
+    public static async Task<ValorantCareer> FetchAsync(string language, bool more, bool console, IProgress<string>? progress, CancellationToken ct,
+        (string Puuid, string Player)? target = null)
     {
         // console : l'en-tête de plateforme console fait renvoyer à Riot l'historique et les rangs console.
         var api = (await ValorantStoreService.ConnectAsync(ct)) with { Console = console };
+        // Autre joueur (Tracker) : mêmes jetons, son puuid dans les adresses. Carte/titre/niveau : 403 chez Riot, lus dans ses parties.
+        if (target is { } other)
+            api = api with { Puuid = other.Puuid, Player = other.Player };
         var catalog = await CareerCatalog.GetAsync(language, ct);
         var previous = Load(api.Puuid, console);
         var known = previous?.Matches.ToDictionary(m => m.Id) ?? [];
@@ -200,7 +204,7 @@ public static class ValorantCareerService
         {
         }
         // Carte et titre : personalization v3 (v2 répond 404 depuis fin 2026), v2 en secours.
-        foreach (var version in new[] { "v3", "v2" })
+        foreach (var version in target is null ? new[] { "v3", "v2" } : [])
         {
             try
             {
@@ -216,9 +220,6 @@ public static class ValorantCareerService
             {
             }
         }
-        var card = await catalog.CardAsync(cardId, ct);
-        var title = await catalog.TitleAsync(titleId, ct);
-
         // 3. Historique : les {Page} dernières parties, ou les suivantes avec « more ».
         var start = more && previous is not null ? previous.Matches.Count : 0;
         progress?.Report(Loc.T("Historique…"));
@@ -269,7 +270,12 @@ public static class ValorantCareerService
                 using var doc = JsonDocument.Parse(json);
                 if (ParseMatch(doc.RootElement, api.Puuid, catalog) is { } match)
                     lock (fresh)
+                    {
                         fresh[id] = match;
+                        if (target is not null && cardId is null
+                            && doc.RootElement.Arr("players").FirstOrDefault(p => p.Str("subject") == api.Puuid) is { ValueKind: JsonValueKind.Object } self)
+                            (cardId, titleId, level) = (self.Str("playerCard"), self.Str("playerTitle"), Math.Max(level, self.Int("accountLevel")));
+                    }
             }
             catch (Exception ex) when (ex is HttpRequestException or JsonException)
             {
@@ -291,8 +297,13 @@ public static class ValorantCareerService
                 all[id] = m with { RrChange = earned };
         var matches = all.Values.OrderByDescending(m => m.Start).Take(KeepMatches).ToList();
 
+        var card = await catalog.CardAsync(cardId, ct);
+        var title = await catalog.TitleAsync(titleId, ct);
+        if (level == 0)
+            level = previous?.AccountLevel ?? 0;
         var player = !string.IsNullOrEmpty(api.Player) ? api.Player : previous?.Player ?? "";
-        var career = new ValorantCareer(api.Puuid, player, DateTimeOffset.UtcNow, level, card.Wide, card.Small, title,
+        var career = new ValorantCareer(api.Puuid, player, DateTimeOffset.UtcNow, level,
+            card.Wide ?? previous?.CardWide, card.Small ?? previous?.CardSmall, title ?? previous?.Title,
             currentTier, currentRank.Name, currentRank.Icon, currentRank.Color, rr, currentInfo.Int("LeaderboardRank"), placementsLeft,
             peakTier, peak.Name, peak.Icon, peak.Color, peakSeason.Length > 0 ? catalog.Act(peakSeason).Name : "",
             current is not null ? catalog.Act(current).Name : "",
@@ -301,6 +312,20 @@ public static class ValorantCareerService
         if (limited && fresh.Count < todo.Count)
             throw new ValorantRateLimitedException(career);
         return career;
+    }
+
+    /// <summary>Riot ID « Pseudo#TAG » → puuid et nom exact, via l'API locale du Riot Client. Null : joueur introuvable.</summary>
+    public static async Task<(string Puuid, string Player)?> LookupAsync(string riotId, CancellationToken ct)
+    {
+        var parts = riotId.Trim().Split('#', 2);
+        if (parts.Length < 2 || parts[0].Trim().Length == 0 || parts[1].Trim().Length == 0)
+            return null;
+        using var doc = await ValorantStoreService.LocalAsync(HttpMethod.Get,
+            $"/player-account/aliases/v1/lookup?gameName={Uri.EscapeDataString(parts[0].Trim())}&tagLine={Uri.EscapeDataString(parts[1].Trim())}", null, ct);
+        var hit = doc.RootElement.ValueKind == JsonValueKind.Array ? doc.RootElement.EnumerateArray().FirstOrDefault() : default;
+        return hit.Str("puuid") is { Length: > 0 } puuid
+            ? (puuid, $"{hit.Obj("alias").Str("game_name")}#{hit.Obj("alias").Str("tag_line")}")
+            : null;
     }
 
     /// <summary>File classée d'une réponse mmr/v1/players ; lue avec l'en-tête console, elle peut s'appeler « console_competitive ».</summary>

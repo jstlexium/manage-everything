@@ -428,6 +428,21 @@ public sealed class ValorantCareerViewModel : ObservableObject
             Refresh();
     }
 
+    private (string Puuid, string Player)? _target;
+
+    /// <summary>Onglet Tracker : carrière d'un autre joueur (puuid trouvé par son Riot ID).</summary>
+    public void Track(string puuid, string player)
+    {
+        _cts?.Cancel();
+        IsLoading = false;
+        _target = (puuid, player);
+        _started = true;
+        _puuid = puuid;
+        Message = "";
+        Show(ValorantCareerService.Load(puuid, ConsoleMode));
+        Refresh();
+    }
+
     public void Refresh()
     {
         if (!_isLoading)
@@ -499,7 +514,7 @@ public sealed class ValorantCareerViewModel : ObservableObject
             ValorantCareer career;
             try
             {
-                career = await ValorantCareerService.FetchAsync(Loc.IsEnglish ? "en-US" : "fr-FR", more, ConsoleMode, progress, cts.Token);
+                career = await ValorantCareerService.FetchAsync(Loc.IsEnglish ? "en-US" : "fr-FR", more, ConsoleMode, progress, cts.Token, _target);
                 Message = "";
             }
             catch (ValorantRateLimitedException ex)

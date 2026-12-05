@@ -82,6 +82,7 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
             Wuwa.Dispose();
             Zzz.Dispose();
             CareerView.Career.Cancel();
+            TrackerView.Career.Cancel();
             LiveView.Live.SetActive(false);
             VideoView.Close();
         };
@@ -166,6 +167,11 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
             CareerView.Career.Refresh();
         else if (_lastGame == "valorant" && _valorantTab == "live")
             LiveView.Live.Refresh();
+        else if (_lastGame == "valorant" && _valorantTab == "tracker")
+        {
+            if (TrackerView.Visibility == Visibility.Visible)
+                TrackerView.Career.Refresh();
+        }
         else if (_lastGame == "valorant")
             Valorant.Refresh();
         else if (FortniteAccountPanel.Visibility == Visibility.Visible)
@@ -190,6 +196,7 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         LockerPanel.Visibility = tag == "locker" ? Visibility.Visible : Visibility.Collapsed;
         CareerView.Visibility = tag == "career" ? Visibility.Visible : Visibility.Collapsed;
         LiveView.Visibility = tag == "live" ? Visibility.Visible : Visibility.Collapsed;
+        TrackerPanel.Visibility = tag == "tracker" ? Visibility.Visible : Visibility.Collapsed;
         LiveView.Live.SetActive(tag == "live");
         if (tag == "locker")
             ShowLockerAccount();
@@ -197,6 +204,36 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         {
             CareerView.Career.ShowAccount(Valorant.SelectedAccount?.Puuid);
             CareerView.Career.Start(Valorant.SelectedAccount?.Puuid);
+        }
+    }
+
+    // ---- Tracker : carrière d'un joueur cherché par son Riot ID ----
+
+    private const string TrackerNote = "Joueurs de ta région seulement. Le casier d'un autre joueur n'est pas lisible : Riot le refuse (ses skins équipés se voient dans Tracker Live, en partie avec lui).";
+
+    private void TrackerSearch_KeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+            TrackerSearch_Click(sender, e);
+    }
+
+    private async void TrackerSearch_Click(object sender, RoutedEventArgs e)
+    {
+        TrackerStatus.Text = Loc.T("Recherche…");
+        try
+        {
+            if (await ValorantCareerService.LookupAsync(TrackerSearch.Text, CancellationToken.None) is not { } found)
+            {
+                TrackerStatus.Text = Loc.T("Joueur introuvable. Écris son Riot ID complet : Pseudo#TAG.");
+                return;
+            }
+            TrackerStatus.Text = Loc.T(TrackerNote);
+            TrackerView.Visibility = Visibility.Visible;
+            TrackerView.Career.Track(found.Puuid, found.Player);
+        }
+        catch (ValorantException ex)
+        {
+            TrackerStatus.Text = ex.Message;
         }
     }
 
