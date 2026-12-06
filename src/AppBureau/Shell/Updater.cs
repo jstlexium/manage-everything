@@ -15,10 +15,11 @@ internal static class Updater
     private const string LatestRelease = "https://api.github.com/repos/jstlexium/manage-everything/releases/latest";
     private const string SetupName = "ManageEverything-Setup.exe";
 
+    // Avant Http : les champs statiques s'initialisent dans l'ordre du fichier, et CreateClient lit Current.
+    public static Version Current { get; } = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0);
+
     // Pas de délai global : le setup fait ~80 Mo, une connexion lente dépasse vite 30 s.
     private static readonly HttpClient Http = CreateClient();
-
-    public static Version Current { get; } = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0);
 
     private static HttpClient CreateClient()
     {
