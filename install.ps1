@@ -3,17 +3,18 @@
 # (%LOCALAPPDATA%\Programs\Manage Everything, raccourci du menu Démarrer, entrée dans « Applications installées »).
 # Relancer ce script = nouvelle version : le setup du dossier dist est régénéré avec les dernières fonctions.
 #   -NoInstall : fabrique seulement le setup, sans toucher à la version installée sur ce PC.
+#   -Version 1.2 : numéro posé dans l'app et le setup (update.ps1 le passe) ; sans lui, celui du fichier VERSION.
 
-param([switch]$NoInstall)
+param([switch]$NoInstall, [string]$Version)
 
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot 'src\AppBureau\AppBureau.csproj'
 $iss     = Join-Path $PSScriptRoot 'installer\ManageEverything.iss'
 $setup   = Join-Path $PSScriptRoot 'dist\ManageEverything-Setup.exe'
 
-# Numéro de version = date et heure de la compilation : chaque setup est plus récent que le précédent.
-$now = Get-Date
-$version = '{0}.{1}.{2}.{3}' -f $now.Year, $now.Month, $now.Day, ($now.Hour * 100 + $now.Minute)
+# Numéro de version : 1.0, 1.1, 1.1.1… (fichier VERSION = dernière version publiée, augmenté par update.ps1).
+$versionFile = Join-Path $PSScriptRoot 'VERSION'
+if (-not $Version) { $Version = if (Test-Path $versionFile) { (Get-Content $versionFile -Raw).Trim() } else { '1.0' } }
 
 # « dotnet build » et pas « publish » : publish oublie ManageEverything.pri (XAML compilé) et l'app plante au lancement.
 dotnet build $project -c Release -p:Platform=x64 -p:Version=$version --nologo -v q

@@ -1,4 +1,4 @@
-﻿using AppBureau.Pages;
+using AppBureau.Pages;
 using AppBureau.Profiles;
 using AppBureau.Shell;
 using Microsoft.UI.Input;
@@ -410,36 +410,76 @@ public sealed partial class MainWindow : Window
         UpdateBar.Title = Loc.T("Mise à jour disponible");
         UpdateBar.Message = Loc.F("Version {0} (installée : {1})", version, Updater.Current);
         UpdateButton.Content = Loc.T("Mettre à jour");
+        UpdateBar.Translation = new System.Numerics.Vector3(0, 0, 32); // élévation : ThemeShadow visible
         UpdateBar.IsOpen = true;
     }
 
     /// <summary>Premier lancement d'une nouvelle version : pop-up des nouveautés (notes de sa release GitHub), une seule fois.</summary>
     private async Task ShowChangelogAsync()
     {
-        var current = Updater.Current.ToString();
-        if (!Updater.IsRelease || AppSettings.Current.LastVersion == current)
+        var version = Updater.Current;
+#if DEBUG
+        // Aperçu en Debug : ME_CHANGELOG=1 montre les notes de la dernière release.
+        if (Environment.GetEnvironmentVariable("ME_CHANGELOG") == "1")
+            version = (await Updater.LatestAsync()).Version;
+        else
+#endif
+        if (!Updater.IsRelease || AppSettings.Current.LastVersion == version.ToString())
             return;
-        if (await Updater.NotesAsync() is not { } notes)
+        if (await Updater.NotesAsync(version) is not { } body)
             return; // hors ligne : réessayé au prochain lancement
-        if (notes.Count > 0)
-        {
-            var list = new StackPanel { Spacing = 10 };
-            foreach (var note in notes)
-                list.Children.Add(new TextBlock { Text = "•  " + note, TextWrapping = TextWrapping.Wrap, FontSize = 15 });
-            var dialog = new ContentDialog
-            {
-                XamlRoot = Content.XamlRoot,
-                Title = Loc.F("Nouveautés de la version {0}", current),
-                Content = new ScrollViewer { Content = list },
-                CloseButtonText = "OK",
-                DefaultButton = ContentDialogButton.Close,
-            };
-            dialog.Resources["ContentDialogMaxWidth"] = 720.0;
-            await dialog.ShowAsync();
-        }
-        AppSettings.Current.LastVersion = current;
+        AppSettings.Current.LastVersion = Updater.Current.ToString();
         AppSettings.Current.Save();
+
+        var (title, items) = Updater.ParseNotes(body);
+        if (items.Count == 0 && title.Length == 0)
+            return;
+        if (items.Count == 0) // ancienne release : une seule ligne
+            (title, items) = ("", [new(title, "")]);
+        ChangelogTitle.Text = title.Length > 0 ? title : Loc.T("Nouvelle version");
+        ChangelogVersion.Text = Loc.F("Version {0}", version);
+        ChangelogList.Children.Clear();
+        // Un encadré par nouveauté, couleurs et icônes en rotation (comme des catégories).
+        string[] glyphs = ["", "", "", "", "", ""];
+        string[] brushes = ["AppAccentBrush", "AppSuccessBrush", "AppWarningBrush", "AppDangerBrush"];
+        for (var i = 0; i < items.Count; i++)
+        {
+            var tint = AppTheme.Brush(brushes[i % brushes.Length]);
+            var icon = new Grid { Width = 40, Height = 40, VerticalAlignment = VerticalAlignment.Top };
+            icon.Children.Add(new Border { CornerRadius = new CornerRadius(10), Background = tint, Opacity = 0.15 });
+            icon.Children.Add(new Border { CornerRadius = new CornerRadius(10), BorderBrush = tint, BorderThickness = new Thickness(1) });
+            icon.Children.Add(new FontIcon { Glyph = glyphs[i % glyphs.Length], FontSize = 18, Foreground = tint });
+
+            var text = new StackPanel { Spacing = 6 };
+            text.Children.Add(new TextBlock
+            {
+                Text = items[i].Title, FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.Bold, TextWrapping = TextWrapping.Wrap,
+                FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["AppDisplayFont"],
+            });
+            if (items[i].Text.Length > 0)
+                text.Children.Add(new TextBlock
+                {
+                    Text = items[i].Text, FontSize = 14, LineHeight = 21, TextWrapping = TextWrapping.Wrap,
+                    Foreground = AppTheme.Brush("AppTextSecondaryBrush"),
+                });
+
+            var row = new Grid { ColumnSpacing = 16 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.Children.Add(icon);
+            Grid.SetColumn(text, 1);
+            row.Children.Add(text);
+            ChangelogList.Children.Add(new Border
+            {
+                Child = row, Padding = new Thickness(18), CornerRadius = new CornerRadius(10),
+                Background = AppTheme.Brush("AppCardBrush"),
+                BorderBrush = tint, BorderThickness = new Thickness(i == 0 ? 2 : 1), // 1re nouveauté mise en avant
+            });
+        }
+        ChangelogOverlay.Visibility = Visibility.Visible;
     }
+
+    private void ChangelogClose_Click(object sender, RoutedEventArgs e) => ChangelogOverlay.Visibility = Visibility.Collapsed;
 
     private async void UpdateButton_Click(object sender, RoutedEventArgs e)
     {

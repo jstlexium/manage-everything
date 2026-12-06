@@ -5,17 +5,27 @@
 #   .\update.ps1 -Message "Ce qui a changé"
 #   Plusieurs lignes ("Titre`n- point 1`n- point 2") = plusieurs points dans le pop-up « Nouveautés » de l'app.
 #   -NoInstall : fabrique le setup sans toucher à la version installée sur ce PC.
+#   Numéro de version (fichier VERSION, partagé avec l'APK Android) : -Bump minor (défaut) 1.1 → 1.2,
+#   -Bump patch 1.1 → 1.1.1 (petite correction), -Bump major 1.4 → 2.0. Pas encore de fichier VERSION : 1.0.
 
-param([Parameter(Mandatory)][string]$Message, [switch]$NoInstall)
+param([Parameter(Mandatory)][string]$Message, [switch]$NoInstall, [ValidateSet('minor', 'patch', 'major')][string]$Bump = 'minor')
 
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
-& (Join-Path $PSScriptRoot 'install.ps1') -NoInstall:$NoInstall
+$versionFile = Join-Path $PSScriptRoot 'VERSION'
+if (Test-Path $versionFile) {
+    [int[]]$p = (Get-Content $versionFile -Raw).Trim().Split('.')
+    $version = switch ($Bump) {
+        'major' { "$($p[0] + 1).0" }
+        'minor' { "$($p[0]).$($p[1] + 1)" }
+        'patch' { "$($p[0]).$($p[1]).$($p[2] + 1)" }  # $p[2] absent = $null, + 1 = 1
+    }
+} else { $version = '1.0' }
+
+& (Join-Path $PSScriptRoot 'install.ps1') -NoInstall:$NoInstall -Version $version
+[IO.File]::WriteAllText($versionFile, $version)  # après la compilation : un échec ne saute pas de numéro
 $setup = Join-Path $PSScriptRoot 'dist\ManageEverything-Setup.exe'
-# Inno Setup écrit la version (date-heure de la compilation) dans le setup.
-$version = "$((Get-Item $setup).VersionInfo.FileVersion)".Trim()  # Inno complète la version avec des espaces
-if (-not $version) { throw 'Version du setup introuvable.' }
 
 # git écrit ses avertissements (LF/CRLF…) sur stderr, que PowerShell 5.1 prend pour des erreurs : les échecs sont vus par $LASTEXITCODE.
 $ErrorActionPreference = 'Continue'

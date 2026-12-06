@@ -5,7 +5,7 @@ name: Android APK
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'ios/App/web/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'ios/App/web/**', '.github/workflows/android.yml', 'VERSION']  # VERSION : chaque update.ps1 sort aussi l'APK
   workflow_dispatch:
 
 permissions:
@@ -24,7 +24,8 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - name: Version
-        run: echo "APP_VERSION=$(date -u +%Y.%-m.%-d.%H%M)" >> "$GITHUB_ENV"
+        # Même numéro que le PC (1.0, 1.1, 1.1.1…), augmenté par update.ps1.
+        run: echo "APP_VERSION=$(cat VERSION 2>/dev/null || echo 1.0)" >> "$GITHUB_ENV"
       - name: Clé de signature
         env:
           ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
@@ -39,14 +40,15 @@ jobs:
         with:
           name: ManageEverything-apk
           path: ManageEverything.apk
-      # Une release par build (tag android-v<date-heure>), sans prendre la place de « Latest » (setup Windows).
-      # Puis supprime les anciennes releases Android (et leur tag) : il n'en reste qu'une.
+      # Une release par version (tag android-v<version>), sans prendre la place de « Latest » (setup Windows).
+      # Rebuild sans nouvelle version : la release de même tag est remplacée. Puis supprime les anciennes : il n'en reste qu'une.
       - name: Publier l'APK
         env:
           GH_TOKEN: ${{ github.token }}
         # Notes = message du commit (une ligne = un point du pop-up « Nouveautés » de l'app), sans Co-Authored-By.
         run: |
           git log -1 --pretty=%B | grep -iv '^co-authored-by:' > notes.md
+          gh release delete "android-v$APP_VERSION" --yes --cleanup-tag 2>/dev/null || true
           gh release create "android-v$APP_VERSION" ManageEverything.apk --latest=false --target "$GITHUB_SHA" \
             --title "Manage Everything Android $APP_VERSION" --notes-file notes.md
           gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^android-v' | grep -vx "android-v$APP_VERSION" \

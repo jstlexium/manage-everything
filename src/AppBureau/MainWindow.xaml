@@ -205,7 +205,13 @@
 
         <!-- Nouvelle version sur GitHub : proposée au lancement (voir Shell/Updater.cs). -->
         <InfoBar x:Name="UpdateBar" Grid.Row="1" Grid.Column="1" Margin="16" MaxWidth="420"
-                 HorizontalAlignment="Right" VerticalAlignment="Bottom" Severity="Informational">
+                 HorizontalAlignment="Right" VerticalAlignment="Bottom" Severity="Informational"
+                 Background="{ThemeResource AppPanelBrush}" BorderBrush="{ThemeResource AppPanelBorderBrush}"
+                 BorderThickness="1" CornerRadius="8">
+            <!-- Fond opaque de l'app, pas le fond translucide WinUI (sinon confondu avec la page derrière). -->
+            <InfoBar.Shadow>
+                <ThemeShadow />
+            </InfoBar.Shadow>
             <InfoBar.ActionButton>
                 <Button x:Name="UpdateButton" Click="UpdateButton_Click" />
             </InfoBar.ActionButton>
@@ -263,6 +269,66 @@
                 <FontIcon Glyph="&#xE823;" FontSize="11" Foreground="{ThemeResource AppTextTertiaryBrush}" />
                 <TextBlock x:Name="ClockText" FontFamily="{StaticResource AppDisplayFont}" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" />
             </StackPanel>
+        </Grid>
+
+        <!-- ===================== Nouveautés (1er lancement d'une nouvelle version, voir ShowChangelogAsync) ===================== -->
+        <Grid x:Name="ChangelogOverlay" Grid.RowSpan="3" Grid.ColumnSpan="2" Background="#C0000000" Visibility="Collapsed">
+            <Border MaxWidth="1000" MaxHeight="660" Margin="40,60,40,40" CornerRadius="12"
+                    Background="{ThemeResource AppPanelBrush}" BorderBrush="{ThemeResource AppAccentSoftBrush}" BorderThickness="1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="320" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Gauche : la version -->
+                    <Grid Background="{ThemeResource AppPanelHeaderBrush}" CornerRadius="12,0,0,12" Padding="28,36,28,28"
+                          BorderBrush="{ThemeResource AppDividerBrush}" BorderThickness="0,0,1,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Spacing="14" HorizontalAlignment="Center">
+                            <Border Width="104" Height="104" CornerRadius="52" HorizontalAlignment="Center"
+                                    Background="{ThemeResource AppAccentSubtleBrush}" BorderBrush="{ThemeResource AppAccentBrush}" BorderThickness="2">
+                                <Image Source="ms-appx:///Assets/AppIcon.ico" Width="56" Height="56" />
+                            </Border>
+                            <Border HorizontalAlignment="Center" CornerRadius="12" Padding="14,4"
+                                    BorderBrush="{ThemeResource AppAccentBrush}" BorderThickness="1">
+                                <TextBlock l:Tr.Text="NOUVELLE MISE À JOUR" FontFamily="{StaticResource AppDisplayFont}" FontSize="12"
+                                           FontWeight="Bold" CharacterSpacing="80" Foreground="{ThemeResource AppAccentBrush}" />
+                            </Border>
+                            <TextBlock Text="Manage Everything" FontFamily="{StaticResource AppDisplayFont}" FontSize="24" FontWeight="Bold"
+                                       HorizontalAlignment="Center" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                            <TextBlock x:Name="ChangelogTitle" FontFamily="{StaticResource AppDisplayFont}" FontSize="34" FontWeight="Black"
+                                       LineHeight="38" TextAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource AppAccentBrush}" />
+                            <TextBlock x:Name="ChangelogVersion" FontSize="13" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                        </StackPanel>
+                        <Button Grid.Row="1" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Height="48"
+                                CornerRadius="24" FontSize="16" FontWeight="SemiBold" Click="ChangelogClose_Click">
+                            <TextBlock l:Tr.Text="C'est parti !" />
+                        </Button>
+                    </Grid>
+
+                    <!-- Droite : un encadré par nouveauté -->
+                    <Grid Grid.Column="1" Padding="28,24,12,24" RowSpacing="16">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock l:Tr.Text="Les nouveautés" FontFamily="{StaticResource AppDisplayFont}" FontSize="24" FontWeight="Bold"
+                                   VerticalAlignment="Center" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                        <Button HorizontalAlignment="Right" Width="36" Height="36" CornerRadius="18" Padding="0" Margin="0,0,8,0"
+                                Background="Transparent" BorderBrush="{ThemeResource AppDividerBrush}" Click="ChangelogClose_Click"
+                                l:Tr.Name="Fermer">
+                            <FontIcon Glyph="&#xE711;" FontSize="12" />
+                        </Button>
+                        <ScrollViewer Grid.Row="1" Padding="0,0,16,0">
+                            <StackPanel x:Name="ChangelogList" Spacing="12" />
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </Border>
         </Grid>
     </Grid>
 </Window>

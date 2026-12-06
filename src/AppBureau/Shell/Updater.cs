@@ -6,7 +6,7 @@ using AppBureau.Games;
 namespace AppBureau.Shell;
 
 /// <summary>
-/// Mises à jour : compare la version de l'app (date-heure posée par install.ps1) au tag de la dernière
+/// Mises à jour : compare la version de l'app (1.0, 1.1, 1.1.1… du fichier VERSION, posée par install.ps1) au tag de la dernière
 /// GitHub Release, puis télécharge le setup de cette release et le lance en silencieux.
 /// Le setup ferme l'app, remplace les fichiers au même endroit et l'app est relancée derrière.
 /// </summary>
@@ -16,7 +16,11 @@ internal static class Updater
     private const string SetupName = "ManageEverything-Setup.exe";
 
     // Avant Http : les champs statiques s'initialisent dans l'ordre du fichier, et CreateClient lit Current.
-    public static Version Current { get; } = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0);
+    public static Version Current { get; } = Short(Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0));
+
+    /// <summary>1.1.0.0 → 1.1 et 1.1.1.0 → 1.1.1 : même forme que les tags (v1.1), pour comparer, afficher et retrouver les notes.</summary>
+    public static Version Short(Version v) =>
+        v.Revision > 0 ? v : v.Build > 0 ? new(v.Major, v.Minor, v.Build) : new(v.Major, v.Minor);
 
     // Pas de délai global : le setup fait ~80 Mo, une connexion lente dépasse vite 30 s.
     private static readonly HttpClient Http = CreateClient();
@@ -31,7 +35,7 @@ internal static class Updater
     /// <summary>Version plus récente publiée et lien de son setup, ou null (à jour, hors ligne, build de dev).</summary>
     public static async Task<(Version Version, string Url)?> CheckAsync()
     {
-        // Compilé sans install.ps1 (1.0.0.0) : rien de comparable, pas de proposition de mise à jour.
+        // Compilé sans install.ps1 (0.0, voir AppBureau.csproj) : rien de comparable, pas de proposition de mise à jour.
         if (!IsRelease)
             return null;
         try
@@ -45,8 +49,8 @@ internal static class Updater
         }
     }
 
-    /// <summary>Faux pour un build compilé sans install.ps1 (version 1.0.0.0).</summary>
-    public static bool IsRelease => Current.Major >= 2000;
+    /// <summary>Faux pour un build compilé sans install.ps1 (version 0.0).</summary>
+    public static bool IsRelease => Current > new Version(0, 0);
 
     /// <summary>Dernière release GitHub et lien de son setup (null si absent). Lève une exception si GitHub est injoignable.</summary>
     public static async Task<(Version Version, string? Url)> LatestAsync()
@@ -57,25 +61,52 @@ internal static class Updater
         var root = doc.RootElement;
         if (!Version.TryParse(root.Str("tag_name")?.TrimStart('v'), out var latest))
             throw new InvalidDataException("Tag de release illisible.");
-        return (latest, root.Arr("assets").FirstOrDefault(a => a.Str("name") == SetupName).Str("browser_download_url"));
+        return (Short(latest), root.Arr("assets").FirstOrDefault(a => a.Str("name") == SetupName).Str("browser_download_url"));
     }
 
-    /// <summary>Points du changelog de la version installée (notes de sa release GitHub, une ligne = un point), null si GitHub est injoignable.</summary>
-    public static async Task<List<string>?> NotesAsync()
+    /// <summary>Notes de la release GitHub d'une version (« v… »), null si GitHub est injoignable.</summary>
+    public static async Task<string?> NotesAsync(Version version)
     {
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            await using var stream = await Http.GetStreamAsync(LatestRelease.Replace("latest", "tags/v" + Current), cts.Token);
+            await using var stream = await Http.GetStreamAsync(LatestRelease.Replace("latest", "tags/v" + version), cts.Token);
             using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cts.Token);
-            return (doc.RootElement.Str("body") ?? "").Split('\n')
-                .Select(l => l.Trim().TrimStart('-', '*', '•').Trim())
-                .Where(l => l.Length > 0).ToList();
+            return doc.RootElement.Str("body") ?? "";
         }
         catch
         {
             return null;
         }
+    }
+
+    public sealed record ChangelogItem(string Title, string Text);
+
+    /// <summary>
+    /// Notes → pop-up « Nouveautés » : 1re ligne = titre de la version ; « - Titre : texte » = un encadré ;
+    /// une ligne simple sous un point complète son texte. Ligne Co-Authored-By et ** ignorés.
+    /// </summary>
+    public static (string Title, List<ChangelogItem> Items) ParseNotes(string body)
+    {
+        var title = "";
+        var items = new List<ChangelogItem>();
+        foreach (var raw in body.Replace("**", "").Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith("Co-Authored-By:", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (line[0] is '-' or '*' or '•')
+            {
+                var point = line.TrimStart('-', '*', '•').Trim();
+                var colon = point.IndexOf(" : ", StringComparison.Ordinal);
+                items.Add(colon > 0 ? new(point[..colon], point[(colon + 3)..]) : new(point, ""));
+            }
+            else if (items.Count > 0)
+                items[^1] = items[^1] with { Text = (items[^1].Text + "\n" + line).Trim() };
+            else if (title.Length == 0)
+                title = line;
+        }
+        return (title, items);
     }
 
     /// <summary>Télécharge le setup puis le lance en silencieux, suivi d'un redémarrage de l'app. L'appelant quitte ensuite.</summary>
