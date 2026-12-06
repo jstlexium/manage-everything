@@ -35,4 +35,18 @@ if ($LASTEXITCODE -ne 0) { throw 'La release GitHub a échoué.' }
 # Une seule release PC sur GitHub : supprime les anciennes (et leur tag).
 & $gh release list -L 200 --json tagName -q '.[].tagName' | Where-Object { $_ -match '^v\d' -and $_ -ne "v$version" } |
     ForEach-Object { & $gh release delete $_ --yes --cleanup-tag }
+
+# Annonce dans le salon Changelog du Discord (ping « Notif PC »). Token du bot lu dans discord-server\.env (hors dépôt).
+# Un échec ici n'annule rien : la release est déjà publiée.
+try {
+    $envFile = Join-Path $PSScriptRoot '..\..\discord-server\.env'
+    $token = (Get-Content $envFile -Encoding UTF8 | ConvertFrom-StringData).DISCORD_TOKEN
+    $body = @{
+        content = "<@&1579097187722338374> 💻 **Nouvelle version PC : $version**`n$(($Message -split "`n")[0])`nhttps://github.com/jstlexium/manage-everything/releases/tag/v$version"
+        allowed_mentions = @{ roles = @('1579097187722338374') }
+    } | ConvertTo-Json
+    Invoke-RestMethod 'https://discord.com/api/v10/channels/1579098272298045541/messages' -Method Post `
+        -Headers @{ Authorization = "Bot $token" } -UserAgent 'DiscordBot (https://github.com/jstlexium/manage-everything, 1.0)' `
+        -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) | Out-Null
+} catch { Write-Warning "Annonce Discord ratée : $($_.Exception.Message)" }
 Write-Host "Mis à jour : setup $version, code poussé, release v$version publiée."

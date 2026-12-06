@@ -50,3 +50,18 @@ jobs:
             --notes "APK de la version Android (jeux seulement). Télécharger ManageEverything.apk ci-dessous sur le téléphone et l'ouvrir pour l'installer. $(git log -1 --pretty=%s)"
           gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^android-v' | grep -vx "android-v$APP_VERSION" \
             | xargs -r -n1 gh release delete --yes --cleanup-tag
+      # Annonce dans le salon Changelog du Discord (ping « Notif APK »). Sans le secret DISCORD_TOKEN : rien.
+      - name: Annonce Discord
+        continue-on-error: true
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+        run: |
+          [ -n "$DISCORD_TOKEN" ] || exit 0
+          ROLE=1579119377050107956
+          jq -n --arg c "<@&$ROLE> 📱 **Nouvelle version APK : $APP_VERSION**
+          $(git log -1 --pretty=%s)
+          https://github.com/$GITHUB_REPOSITORY/releases/tag/android-v$APP_VERSION" --arg r "$ROLE" \
+            '{content: $c, allowed_mentions: {roles: [$r]}}' \
+          | curl -fsS -X POST https://discord.com/api/v10/channels/1579098272298045541/messages \
+              -H "Authorization: Bot $DISCORD_TOKEN" -H 'Content-Type: application/json' \
+              -A 'DiscordBot (https://github.com/jstlexium/manage-everything, 1.0)' -d @- > /dev/null
