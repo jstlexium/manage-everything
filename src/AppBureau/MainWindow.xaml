@@ -291,7 +291,7 @@
                         <StackPanel Spacing="14" HorizontalAlignment="Center">
                             <Border Width="104" Height="104" CornerRadius="52" HorizontalAlignment="Center"
                                     Background="{ThemeResource AppAccentSubtleBrush}" BorderBrush="{ThemeResource AppAccentBrush}" BorderThickness="2">
-                                <Image Source="ms-appx:///Assets/AppIcon.ico" Width="56" Height="56" />
+                                <Image Source="ms-appx:///Assets/AppLogo.png" Width="56" Height="56" /> <!-- PNG 256 px : le .ico agrandi était flou -->
                             </Border>
                             <Border HorizontalAlignment="Center" CornerRadius="12" Padding="14,4"
                                     BorderBrush="{ThemeResource AppAccentBrush}" BorderThickness="1">

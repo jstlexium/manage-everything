@@ -119,8 +119,9 @@ public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match
         EndPoint = new(1, 0.5),
         GradientStops =
         {
-            new GradientStop { Color = Windows.UI.Color.FromArgb(0x50, side.R, side.G, side.B), Offset = 0 },
-            new GradientStop { Color = Windows.UI.Color.FromArgb(0, side.R, side.G, side.B), Offset = 0.3 },
+            // Plus doux, et s'éteint vers la fin du pseudo (avant le rang).
+            new GradientStop { Color = Windows.UI.Color.FromArgb(0x38, side.R, side.G, side.B), Offset = 0 },
+            new GradientStop { Color = Windows.UI.Color.FromArgb(0, side.R, side.G, side.B), Offset = 0.2 },
         },
     };
 
@@ -306,27 +307,35 @@ public sealed class ValorantLiveViewModel : ObservableObject
             OnPropertyChanged(name);
     }
 
-    // Couleurs des autres groupes (2 joueurs ou plus), données dans l'ordre : violet, cyan, vert, rose, orange.
-    private static readonly Windows.UI.Color[] PartyColors =
+    // Groupes (2 joueurs ou plus), dans l'ordre : alliés en tons froids (violet, cyan, indigo),
+    // ennemis en tons chauds opposés (rose, orange, magenta), pour les distinguer d'un coup d'œil.
+    private static readonly Windows.UI.Color[] AllyPartyColors =
     [
-        Windows.UI.Color.FromArgb(255, 0xA8, 0x55, 0xF7), Windows.UI.Color.FromArgb(255, 0x22, 0xD3, 0xEE),
-        Windows.UI.Color.FromArgb(255, 0x22, 0xC5, 0x5E), Windows.UI.Color.FromArgb(255, 0xEC, 0x48, 0x99),
-        Windows.UI.Color.FromArgb(255, 0xF9, 0x73, 0x16),
+        Windows.UI.Color.FromArgb(255, 0xA7, 0x8B, 0xFA), Windows.UI.Color.FromArgb(255, 0x22, 0xD3, 0xEE),
+        Windows.UI.Color.FromArgb(255, 0x81, 0x8C, 0xF8),
+    ];
+    private static readonly Windows.UI.Color[] EnemyPartyColors =
+    [
+        Windows.UI.Color.FromArgb(255, 0xF4, 0x72, 0xB6), Windows.UI.Color.FromArgb(255, 0xFB, 0x92, 0x3C),
+        Windows.UI.Color.FromArgb(255, 0xE8, 0x79, 0xF9),
     ];
 
     /// <summary>
-    /// Couleur de chaque joueur : toi et ton groupe en jaune, un autre groupe = une même couleur (violet, cyan…),
-    /// un allié seul en bleu, un ennemi seul en rouge.
+    /// Couleur de chaque joueur : toi et ton groupe en vert, un autre groupe = une même couleur (froide côté alliés,
+    /// chaude côté ennemis), un allié seul en bleu, un ennemi seul en rouge.
     /// </summary>
     internal static Dictionary<string, Windows.UI.Color> SideColors(IReadOnlyList<ValorantLivePlayer> players)
     {
-        var gold = Windows.UI.Color.FromArgb(255, 0xFA, 0xCC, 0x15);
+        var mine = Windows.UI.Color.FromArgb(255, 0x34, 0xD3, 0x99);
         var myParty = players.FirstOrDefault(p => p.IsMe)?.PartyId;
-        var groups = players.Where(p => p.PartyId is not null && p.PartyId != myParty)
+        List<string> Groups(bool ally) => players.Where(p => p.IsAlly == ally && p.PartyId is not null && p.PartyId != myParty)
             .GroupBy(p => p.PartyId).Where(g => g.Count() > 1).Select(g => g.Key!).ToList();
+        var allyGroups = Groups(true);
+        var enemyGroups = Groups(false);
         return players.ToDictionary(p => p.Puuid, p =>
-            p.IsMe || (myParty is not null && p.PartyId == myParty) ? gold
-            : groups.IndexOf(p.PartyId ?? "") is >= 0 and var i ? PartyColors[i % PartyColors.Length]
+            p.IsMe || (myParty is not null && p.PartyId == myParty) ? mine
+            : p.IsAlly && allyGroups.IndexOf(p.PartyId ?? "") is >= 0 and var a ? AllyPartyColors[a % AllyPartyColors.Length]
+            : !p.IsAlly && enemyGroups.IndexOf(p.PartyId ?? "") is >= 0 and var e ? EnemyPartyColors[e % EnemyPartyColors.Length]
             : p.IsAlly ? Windows.UI.Color.FromArgb(255, 0x3B, 0x82, 0xF6)
             : CareerFormat.Loss.Color);
     }
