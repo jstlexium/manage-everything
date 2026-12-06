@@ -3,6 +3,7 @@
 #   2. commit + push de tout le dossier sur GitHub ;
 #   3. nouvelle release GitHub (tag v<version>) avec le setup en pièce jointe.
 #   .\update.ps1 -Message "Ce qui a changé"
+#   Plusieurs lignes ("Titre`n- point 1`n- point 2") = plusieurs points dans le pop-up « Nouveautés » de l'app.
 #   -NoInstall : fabrique le setup sans toucher à la version installée sur ce PC.
 
 param([Parameter(Mandatory)][string]$Message, [switch]$NoInstall)
@@ -30,7 +31,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Le push a échoué.' }
 
 $gh = (Get-Command gh -ErrorAction SilentlyContinue).Source
 if (-not $gh) { $gh = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\GitHub.cli_Microsoft.Winget.Source_8wekyb3d8bbwe\bin\gh.exe" }
-& $gh release create "v$version" $setup --title "Manage Everything PC $version" --notes ($Message -split "`n")[0] --target (git rev-parse HEAD)
+# Notes = message entier (une ligne = un point du pop-up « Nouveautés » de l'app). Fichier : un argument multiligne passe mal en PowerShell 5.1.
+$notes = Join-Path $env:TEMP 'manage-everything-notes.md'
+[IO.File]::WriteAllText($notes, (($Message -split "`r?`n") -notmatch '^\s*Co-Authored-By:' -join "`n").Trim())  # UTF-8 sans BOM
+& $gh release create "v$version" $setup --title "Manage Everything PC $version" --notes-file $notes --target (git rev-parse HEAD)
 if ($LASTEXITCODE -ne 0) { throw 'La release GitHub a échoué.' }
 # Une seule release PC sur GitHub : supprime les anciennes (et leur tag).
 & $gh release list -L 200 --json tagName -q '.[].tagName' | Where-Object { $_ -match '^v\d' -and $_ -ne "v$version" } |

@@ -60,6 +60,24 @@ internal static class Updater
         return (latest, root.Arr("assets").FirstOrDefault(a => a.Str("name") == SetupName).Str("browser_download_url"));
     }
 
+    /// <summary>Points du changelog de la version installée (notes de sa release GitHub, une ligne = un point), null si GitHub est injoignable.</summary>
+    public static async Task<List<string>?> NotesAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            await using var stream = await Http.GetStreamAsync(LatestRelease.Replace("latest", "tags/v" + Current), cts.Token);
+            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cts.Token);
+            return (doc.RootElement.Str("body") ?? "").Split('\n')
+                .Select(l => l.Trim().TrimStart('-', '*', '•').Trim())
+                .Where(l => l.Length > 0).ToList();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     /// <summary>Télécharge le setup puis le lance en silencieux, suivi d'un redémarrage de l'app. L'appelant quitte ensuite.</summary>
     public static async Task InstallAsync(string url)
     {
@@ -72,9 +90,10 @@ internal static class Updater
         }
 
         // cmd survit à la fermeture de l'app ; « & » relance l'app même si le setup échoue (ancienne version intacte).
+        // « start /wait » : sans lui, cmd /c n'attend pas un programme fenêtré → l'app était relancée avant d'être fermée par le setup.
         var exe = Environment.ProcessPath!;
         Process.Start(new ProcessStartInfo("cmd.exe",
-            $"/c \"\"{setup}\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART & start \"\" \"{exe}\"\"")
+            $"/c \"start \"\" /wait \"{setup}\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART & start \"\" \"{exe}\"\"")
         {
             CreateNoWindow = true,
             UseShellExecute = false,

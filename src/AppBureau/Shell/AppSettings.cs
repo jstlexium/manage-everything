@@ -35,6 +35,9 @@ public sealed class AppSettings
     /// <summary>Vrai une fois <see cref="ShownGames"/> rempli par le scan des jeux installés (premier lancement).</summary>
     public bool GamesScanned { get; set; }
 
+    /// <summary>Version dont le changelog a déjà été montré ; différente de la version installée = pop-up « Nouveautés ».</summary>
+    public string? LastVersion { get; set; }
+
     /// <summary>Vrai si la route est un jeu que l'utilisateur a caché.</summary>
     public bool IsHiddenGame(string? route) => route is not null && GameRoutes.Contains(route) && !ShownGames.Contains(route);
 

@@ -99,6 +99,7 @@ public sealed partial class MainWindow : Window
 
         _ = CheckForUpdateAsync();
         _ = LoadGameIconsAsync();
+        Root.Loaded += (_, _) => _ = ShowChangelogAsync();
 
         // Au lancement, le focus va au menu plutôt qu'à la recherche (sinon le curseur y clignote).
         Root.Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
@@ -410,6 +411,34 @@ public sealed partial class MainWindow : Window
         UpdateBar.Message = Loc.F("Version {0} (installée : {1})", version, Updater.Current);
         UpdateButton.Content = Loc.T("Mettre à jour");
         UpdateBar.IsOpen = true;
+    }
+
+    /// <summary>Premier lancement d'une nouvelle version : pop-up des nouveautés (notes de sa release GitHub), une seule fois.</summary>
+    private async Task ShowChangelogAsync()
+    {
+        var current = Updater.Current.ToString();
+        if (!Updater.IsRelease || AppSettings.Current.LastVersion == current)
+            return;
+        if (await Updater.NotesAsync() is not { } notes)
+            return; // hors ligne : réessayé au prochain lancement
+        if (notes.Count > 0)
+        {
+            var list = new StackPanel { Spacing = 10 };
+            foreach (var note in notes)
+                list.Children.Add(new TextBlock { Text = "•  " + note, TextWrapping = TextWrapping.Wrap, FontSize = 15 });
+            var dialog = new ContentDialog
+            {
+                XamlRoot = Content.XamlRoot,
+                Title = Loc.F("Nouveautés de la version {0}", current),
+                Content = new ScrollViewer { Content = list },
+                CloseButtonText = "OK",
+                DefaultButton = ContentDialogButton.Close,
+            };
+            dialog.Resources["ContentDialogMaxWidth"] = 720.0;
+            await dialog.ShowAsync();
+        }
+        AppSettings.Current.LastVersion = current;
+        AppSettings.Current.Save();
     }
 
     private async void UpdateButton_Click(object sender, RoutedEventArgs e)

@@ -706,6 +706,7 @@ public static class Strings
         ["Mettre à jour"] = "Update",
         ["Téléchargement… L'app redémarrera toute seule."] = "Downloading… The app will restart by itself.",
         ["Échec du téléchargement de la mise à jour."] = "Update download failed.",
+        ["Nouveautés de la version {0}"] = "What's new in version {0}",
         ["MISE À JOUR"] = "UPDATES",
         ["Version installée : {0}"] = "Installed version: {0}",
         ["Rechercher les mises à jour"] = "Check for updates",
