@@ -14,7 +14,7 @@
         </Style>
 
         <!-- Un joueur : bande de son camp, agent (estompé tant qu'il n'est pas verrouillé), nom (bouton vers le Tracker), rang, pic,
-             victoires de l'acte, forme récente (K/D, ACS, HS %, 5 dernières), bouton Skins qui déplie ses skins équipés. -->
+             victoires de l'acte, stats de l'acte (K/D, ACS, HS %), 5 dernières, bouton Skins qui déplie ses skins équipés. -->
         <DataTemplate x:Key="PlayerTemplate" x:DataType="vm:LivePlayerItem">
             <Grid CornerRadius="8" Background="{ThemeResource AppCardBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
                   BorderThickness="1" AutomationProperties.Name="{x:Bind}">
@@ -22,6 +22,7 @@
                     <ColumnDefinition Width="4" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
+                <Border Grid.ColumnSpan="2" Background="{x:Bind GlowBrush}" IsHitTestVisible="False" />
                 <Border Background="{x:Bind SideBrush}" />
                 <StackPanel Grid.Column="1" Padding="0,0,10,0">
                 <Grid Height="62">
@@ -76,11 +77,11 @@
                             l:Tr.ToolTip="Victoires en compétition cet acte">
                     <TextBlock Text="{x:Bind WinRateText}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Right"
                                Foreground="{x:Bind WinRateBrush}" />
-                    <TextBlock Text="{x:Bind GamesText}" Style="{StaticResource LiveLabelStyle}" HorizontalAlignment="Right" />
+                    <TextBlock Text="{x:Bind GamesText, Mode=OneWay}" Style="{StaticResource LiveLabelStyle}" HorizontalAlignment="Right" />
                 </StackPanel>
-                <!-- Forme récente : moyenne des 5 dernières parties avec l'agent joué -->
+                <!-- Stats de l'acte : toutes ses parties compétitives, tous agents -->
                 <Grid Grid.Column="5" Margin="16,0,0,0" ColumnSpacing="14" VerticalAlignment="Center"
-                      l:Tr.ToolTip="Moyenne des 5 dernières parties avec cet agent (toutes files)">
+                      l:Tr.ToolTip="Moyenne de toutes ses parties compétitives de l'acte (tous agents)">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="40" />
                         <ColumnDefinition Width="34" />

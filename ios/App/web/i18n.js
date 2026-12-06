@@ -65,8 +65,7 @@ const EN = {
   'Économie de l\'équipe': 'Team economy', 'Manches gagnées selon l\'achat de ton équipe.': 'Rounds won by your team\'s buy.',
   'ACS le plus bas de ton équipe : cherche plus de dégâts et d\'impact par manche.': 'Lowest ACS on your team: look for more damage and impact per round.',
   'Difficile': 'Tough', 'Chute': 'Fall', 'équipe': 'team', 'Ce compte ne figure pas dans cette partie.': 'This account is not in this match.',
-  'Vert = manche gagnée · rouge = perdue · chiffre = tes kills · point = ta mort · trait = changement de camp':
-    'Green = round won · red = lost · number = your kills · dot = your death · line = side swap',
+  'Manche gagnée': 'Round won', 'Manche perdue': 'Round lost', 'Chiffre : tes kills': 'Number: your kills', 'Prolongations': 'Overtime',
   // Fortnite
   'Piste musicale': 'Music track', 'Nouvelle boutique dans': 'New shop in', 'Compte Epic Games': 'Epic Games account',
   'Connecte ton compte Epic Games pour voir tes V-Bucks, tes stats et tes rangs.': 'Sign in to Epic Games to see your V-Bucks, stats and ranks.',
@@ -92,7 +91,8 @@ const EN = {
   'Riot ne renvoie pas ton équipement : réessaie dans un instant.': 'Riot did not return your loadout: try again in a moment.',
   'Aucune partie de ce type dans l\'historique chargé.': 'No match of this kind in the loaded history.',
   'Que des skins standard.': 'Only default skins.', 'Choix en cours': 'Picking', 'pas verrouillé': 'not locked',
-  '5 dernières': 'Last 5', 'Touche un joueur pour voir ses skins, son nom pour ouvrir son profil tracker.gg.': 'Tap a player to see their skins, their name to open their tracker.gg profile.',
+  '5 dernières': 'Last 5', 'Touche un joueur pour voir ses skins, son nom pour ouvrir son tracker. K/D, ACS et HS % : toutes ses parties compétitives de l\'acte.': 'Tap a player to see their skins, their name to open their tracker. K/D, ACS and HS %: all their competitive matches this act.',
+  '{0}/{1} parties': '{0}/{1} matches',
   'Connexions': 'Connections', 'Non connecté': 'Not signed in', 'Se connecter': 'Sign in', 'Connecté': 'Signed in',
   'Utiliser': 'Use', 'Retirer': 'Remove', 'Compte ouvert': 'Active account', 'Session expirée': 'Session expired',
   'Se reconnecter': 'Sign in again', 'Ajouter un compte': 'Add an account', 'Ajouter un compte Riot': 'Add a Riot account',

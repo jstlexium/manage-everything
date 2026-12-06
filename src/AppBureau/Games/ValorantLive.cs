@@ -29,11 +29,11 @@ public sealed record ValorantLivePlayer(
     bool Locked = true,
     // Nom caché par le joueur : on affiche son agent à la place.
     bool Hidden = false,
-    // Agent joué (ou survolé) dans cette partie : la forme récente ne compte que ses parties avec lui.
-    string AgentId = "");
+    // Groupe (party) lu dans la présence Riot du joueur ; null si inconnu.
+    string? PartyId = null);
 
-/// <summary>Forme récente d'un joueur : moyenne de ses 5 dernières parties avec son agent ; Last = résultats (1 victoire, 0 nul, -1 défaite).</summary>
-public sealed record ValorantLiveStats(int Games, double Kd, int Acs, int Hs, IReadOnlyList<int> Last);
+/// <summary>Stats de l'acte en cours (compétition) : Games parties lues sur Total ; Last = 5 derniers résultats (1 victoire, 0 nul, -1 défaite).</summary>
+public sealed record ValorantLiveStats(int Games, int Total, bool Complete, double Kd, int Acs, int Hs, IReadOnlyList<int> Last);
 
 /// <summary>Un skin équipé par un joueur de la partie.</summary>
 public sealed record ValorantLiveSkin(string Name, string WeaponName, string? Image, string? TierColor);
@@ -98,6 +98,7 @@ public static class ValorantLiveService
         api = api with { Console = onConsole };
 
         var names = await NamesAsync(api, raw.Select(r => r.Puuid).ToList(), ct);
+        var parties = await PartiesAsync(api, ct);
 
         // Rangs : 3 demandes à la fois ; un échec (débit limité…) laisse le joueur « Non classé ».
         using var gate = new SemaphoreSlim(3);
@@ -117,7 +118,7 @@ public static class ValorantLiveService
                 IsAlly = r.Ally,
                 AgentName = agent.Name,
                 AgentIcon = agent.Icon,
-                AgentId = r.Agent,
+                PartyId = parties.GetValueOrDefault(r.Puuid),
                 AccountLevel = r.Identity.Obj("HideAccountLevel").ValueKind == JsonValueKind.True && !me ? 0 : r.Identity.Int("AccountLevel"),
             };
         }));
@@ -144,6 +145,53 @@ public static class ValorantLiveService
         {
             throw new ValorantException(ValorantError.Failed, Loc.T("Serveur de Riot injoignable. Vérifie ta connexion."));
         }
+    }
+
+    /// <summary>
+    /// Groupe de chaque joueur (puuid → partyId) lu dans les présences du chat du Riot Client (JSON base64 du champ private).
+    /// Vide si le chat ne répond pas ; un joueur dont la présence n'arrive pas au chat n'a pas de groupe.
+    /// Ton propre groupe est relu sur le serveur des groupes (glz), plus fiable que les présences.
+    /// </summary>
+    private static async Task<Dictionary<string, string>> PartiesAsync(ValorantStoreService.RiotApi api, CancellationToken ct)
+    {
+        var parties = new Dictionary<string, string>();
+        try
+        {
+            using var presences = await ValorantStoreService.LocalAsync(HttpMethod.Get, "/chat/v4/presences", null, ct);
+            foreach (var p in presences.RootElement.Arr("presences"))
+            {
+                if (p.Str("product") != "valorant" || p.Str("puuid") is not { } puuid || p.Str("private") is not { Length: > 0 } data)
+                    continue;
+                try
+                {
+                    using var doc = JsonDocument.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(data)));
+                    if ((doc.RootElement.Obj("partyPresenceData").Str("partyId") ?? doc.RootElement.Str("partyId")) is { Length: > 0 } party)
+                        parties[puuid] = party;
+                }
+                catch (Exception ex) when (ex is FormatException or JsonException)
+                {
+                }
+            }
+        }
+        catch (Exception ex) when (ex is ValorantException or HttpRequestException or JsonException)
+        {
+        }
+        try
+        {
+            using var me = await api.GetAsync($"{api.Glz}/parties/v1/players/{api.Puuid}", ct);
+            if (me.RootElement.Str("CurrentPartyID") is { Length: > 0 } myParty)
+            {
+                using var party = await api.GetAsync($"{api.Glz}/parties/v1/parties/{myParty}", ct);
+                foreach (var m in party.RootElement.Arr("Members"))
+                    if (m.Str("Subject") is { } id)
+                        parties[id] = myParty;
+                parties[api.Puuid] = myParty;
+            }
+        }
+        catch (Exception ex) when (ex is ValorantException or HttpRequestException or JsonException)
+        {
+        }
+        return parties;
     }
 
     /// <summary>« Nom#TAG » de chaque joueur (name-service) ; vide si la demande échoue.</summary>
@@ -212,72 +260,103 @@ public static class ValorantLiveService
         }
     }
 
-    // Forme récente (puuid → stats), gardée le temps de la session ; 2 joueurs à la fois pour ménager le débit de Riot.
-    private static readonly Dictionary<string, ValorantLiveStats> Stats = [];
+    // Stats de l'acte (puuid → progression), gardées le temps de la session ; 2 joueurs à la fois pour ménager le débit de Riot.
+    private sealed class ActProgress
+    {
+        public List<string>? Ids;
+        public int Next;
+        public bool Busy;
+        public readonly List<ValorantMatch> Games = [];
+    }
+    private static readonly Dictionary<string, ActProgress> Act = [];
     private static readonly SemaphoreSlim StatsGate = new(2);
 
     /// <summary>
-    /// K/D, ACS, HS % et résultats des 5 dernières parties d'un joueur avec <paramref name="agentId"/> (toutes ses parties
-    /// si l'agent n'est pas encore choisi), cherchées dans ses 10 dernières parties (détails gardés sur disque comme ceux de la carrière).
-    /// Si Riot limite le débit : parties déjà trouvées, non gardées en mémoire, donc complétées à la prochaine actualisation.
+    /// K/D, ACS, HS % de toutes les parties compétitives de l'acte en cours (tous agents) et résultats des 5 dernières.
+    /// Riot ne donne pas ces totaux : chaque partie de l'acte est lue (détails gardés sur disque comme ceux de la carrière).
+    /// Si Riot limite le débit (429), on renvoie ce qui est déjà lu (Games &lt; Total) et on reprend à l'appel suivant.
     /// </summary>
-    public static async Task<ValorantLiveStats?> StatsAsync(string puuid, string agentId, bool console, string language, CancellationToken ct)
+    public static async Task<ValorantLiveStats?> StatsAsync(string puuid, bool console, string language, CancellationToken ct)
     {
-        var key = $"{puuid}:{agentId}".ToLowerInvariant();
-        lock (Stats)
-            if (Stats.TryGetValue(key, out var known))
-                return known;
+        ActProgress act;
+        lock (Act)
+        {
+            if (!Act.TryGetValue(puuid, out act!))
+                Act[puuid] = act = new ActProgress();
+            if (act.Busy || (act.Ids is not null && act.Next == act.Ids.Count))
+                return Snapshot(act);
+            act.Busy = true;
+        }
         await StatsGate.WaitAsync(ct);
         try
         {
             var api = (await ValorantStoreService.ConnectAsync(ct)) with { Console = console };
             var catalog = await CareerCatalog.GetAsync(language, ct);
-            using var history = await api.GetAsync($"{api.Pd}/match-history/v1/history/{puuid}?startIndex=0&endIndex=10", ct); // 20 : ~200 détails pour 10 joueurs, Riot bloque (429)
-            var games = new List<ValorantMatch>();
-            var limited = false;
-            foreach (var id in history.RootElement.Arr("History").Select(h => h.Str("MatchID")).OfType<string>())
+            if (act.Ids is null)
             {
-                if (games.Count == 5)
-                    break;
+                if (catalog.CurrentActId is not { } current)
+                    return null;
+                // competitiveupdates : 20 par page, du plus récent au plus ancien ; on s'arrête au premier match d'un autre acte.
+                var ids = new List<string>();
+                for (var start = 0; ; start += 20)
+                {
+                    using var page = await api.GetAsync(
+                        $"{api.Pd}/mmr/v1/players/{puuid}/competitiveupdates?startIndex={start}&endIndex={start + 20}{(console ? "" : "&queue=competitive")}", ct);
+                    var matches = page.RootElement.Arr("Matches").ToList();
+                    var inAct = matches.TakeWhile(m => m.Str("SeasonID") == current).Select(m => m.Str("MatchID")).OfType<string>().ToList();
+                    ids.AddRange(inAct);
+                    if (matches.Count < 20 || inAct.Count < matches.Count)
+                        break;
+                }
+                act.Ids = ids.Distinct().ToList();
+            }
+            for (; act.Next < act.Ids.Count; act.Next++)
+            {
+                var id = act.Ids[act.Next];
                 var json = ValorantMatchService.Read(id);
                 if (json is null)
                 {
                     using var request = api.Request(HttpMethod.Get, $"{api.Pd}/match-details/v1/matches/{id}");
                     using var response = await GameHttp.Client.SendAsync(request, ct);
                     if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                    {
-                        limited = true;
                         break;
-                    }
                     if (!response.IsSuccessStatusCode)
                         continue;
                     json = await response.Content.ReadAsStringAsync(ct);
                     ValorantMatchService.Save(id, json);
                 }
                 using var doc = JsonDocument.Parse(json);
-                if (ValorantCareerService.ParseMatch(doc.RootElement, puuid, catalog) is { } m
-                    && (agentId.Length == 0 || string.Equals(m.AgentId, agentId, StringComparison.OrdinalIgnoreCase)))
-                    games.Add(m);
+                if (ValorantCareerService.ParseMatch(doc.RootElement, puuid, catalog) is { } m)
+                    lock (Act)
+                        act.Games.Add(m);
             }
-            int kills = games.Sum(g => g.Kills), deaths = games.Sum(g => g.Deaths);
-            var shots = games.Sum(g => g.Headshots + g.Bodyshots + g.Legshots);
-            var stats = new ValorantLiveStats(games.Count, deaths > 0 ? (double)kills / deaths : kills,
-                games.Count > 0 ? (int)Math.Round(games.Average(g => (double)g.Score / Math.Max(1, g.Rounds))) : 0,
-                shots > 0 ? (int)Math.Round(100.0 * games.Sum(g => g.Headshots) / shots) : 0,
-                games.Select(g => g.Result).ToList());
-            if (!limited)
-                lock (Stats)
-                    Stats[key] = stats;
-            return stats;
+            return Snapshot(act);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or ValorantException)
         {
-            return null;
+            return act.Games.Count > 0 ? Snapshot(act) : null;
         }
         finally
         {
+            lock (Act)
+                act.Busy = false;
             StatsGate.Release();
         }
+    }
+
+    private static ValorantLiveStats Snapshot(ActProgress act)
+    {
+        List<ValorantMatch> games;
+        lock (Act)
+            games = [.. act.Games];
+        int kills = games.Sum(g => g.Kills), deaths = games.Sum(g => g.Deaths);
+        var shots = games.Sum(g => g.Headshots + g.Bodyshots + g.Legshots);
+        var rounds = games.Sum(g => g.Rounds);
+        return new ValorantLiveStats(games.Count, act.Ids?.Count ?? 0, act.Ids is not null && act.Next == act.Ids.Count,
+            deaths > 0 ? (double)kills / deaths : kills,
+            rounds > 0 ? (int)Math.Round((double)games.Sum(g => g.Score) / rounds) : 0,
+            shots > 0 ? (int)Math.Round(100.0 * games.Sum(g => g.Headshots) / shots) : 0,
+            games.Take(5).Select(g => g.Result).ToList());
     }
 
     // Emplacements (sockets) d'une arme dans un loadout de partie : skin et variante.

@@ -314,11 +314,18 @@ function renderMatch(r) {
     tile('Dégâts ±', `${me.damage - me.taken >= 0 ? '+' : ''}${me.damage - me.taken}`, `${me.damage} / ${me.taken}`)));
 
   if (r.hasRounds) {
-    // Frise : une case par manche (verte gagnée, rouge perdue), point = mort, trait = changement de camp.
-    out.push(h('h2', 'Déroulé'), h('div.timeline', r.rounds.map((x, i) =>
-      h('div.tl' + (x.won ? '.won' : '.lost') + (i > 0 && x.attacking !== r.rounds[i - 1].attacking ? '.swap' : ''),
-        { title: `Manche ${x.number}` }, h('span', x.number), x.kills.length ? h('b', x.kills.length) : null, x.death ? h('i') : null))),
-    h('p.k', 'Vert = manche gagnée · rouge = perdue · chiffre = tes kills · point = ta mort · trait = changement de camp'));
+    // Frise (comme sur PC) : titre de mi-temps, case verte / rouge avec tes kills, numéro dessous ; écart avant chaque mi-temps.
+    const half = (x, i) => x.number === 25 ? 'Prolongations'
+      : x.number < 25 && (i === 0 || x.attacking !== r.rounds[i - 1].attacking) ? (x.attacking ? 'Attaque' : 'Défense') : '';
+    out.push(h('h2', 'Déroulé'), h('div.card.tlbox',
+      h('div.timeline', r.rounds.map((x, i) => {
+        const label = half(x, i);
+        return h('div.tl' + (x.won ? '.won' : '.lost') + (label && i > 0 ? '.half' : ''), { title: `Manche ${x.number}` },
+          h('span.th', { style: { color: x.number >= 25 ? '#f5d547' : x.attacking ? '#ff8f4d' : '#4db8ff' } }, label),
+          h('div.box', x.kills.length ? h('b', x.kills.length) : null),
+          h('span.n', x.number));
+      })),
+      h('div.legend', h('span', h('i.won'), 'Manche gagnée'), h('span', h('i.lost'), 'Manche perdue'), h('span', 'Chiffre : tes kills'))));
   }
   if (r.insights.length) {
     out.push(h('h2', 'Analyse'), h('div.list', r.insights.map((i) => h('div.insight' + (i.positive ? '.pos' : '.neg'),

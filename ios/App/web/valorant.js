@@ -740,6 +740,7 @@ function parseMatch(root, me, c) {
     result, ours, enemy: dm ? null : enemy, placement, players: players.length,
     kills: st.kills || 0, deaths: st.deaths || 0, assists: st.assists || 0,
     acs: Math.round((st.score || 0) / rounds), adr: Math.round(damage / rounds),
+    score: st.score || 0, rounds, head, shots: head + body + legs,
     hs: head + body + legs ? Math.round(100 * head / (head + body + legs)) : 0, rr: null,
   };
 }
@@ -928,9 +929,9 @@ function matchRow(m, c, puuid) {
 }
 
 // ======================= Partie en cours =======================
-// Rangs (clé plateforme:puuid, 10 min) et stats des 5 dernières parties avec l'agent (puuid:agent), gardés le temps de la session.
+// Rangs (clé plateforme:puuid, 10 min) et stats de l'acte (puuid → progression), gardés le temps de la session.
 const liveRanks = {};
-const liveStats = {};
+const liveAct = {};
 const liveOpen = new Set(); // joueurs dont on a déplié les skins
 let liveLoadoutCache = { id: null, at: 0, map: null };
 let liveTimer = 0;
@@ -945,7 +946,7 @@ function isConsoleMatch(match, queueId, players) {
     || players.some((p) => /xbox|playstation|ps[45]|console/i.test(p.PlatformType || ''));
 }
 
-// Stats : 2 joueurs à la fois ; un 429 (débit limité) laisse le joueur pour la prochaine actualisation.
+// Stats : 2 joueurs à la fois ; un 429 (débit limité) garde ce qui est lu et reprend à la prochaine actualisation.
 const statsJobs = {};
 const statsQueue = [];
 let statsRunning = 0;
@@ -956,43 +957,59 @@ function pumpStats() {
     job().then(done, fail).finally(() => { statsRunning--; pumpStats(); });
   }
 }
-function statsFor(s, c, puuid, agent, ph) {
-  const key = `${puuid}:${agent}`.toLowerCase();
-  if (liveStats[key]) return Promise.resolve(liveStats[key]);
-  if (!statsJobs[key]) {
-    statsJobs[key] = new Promise((done, fail) => statsQueue.push([() => playerStats(s, c, puuid, agent, ph), done, fail]))
-      .then((x) => (liveStats[key] = x))
-      .finally(() => { delete statsJobs[key]; });
+function statsFor(s, c, puuid, ph) {
+  const a = liveAct[puuid] || (liveAct[puuid] = { ids: null, next: 0, games: [] });
+  // Acte lu en entier, ou lecture en cours : ce qu'on a déjà.
+  if (a.ids && (a.next === a.ids.length || statsJobs[puuid])) return Promise.resolve(actSnapshot(a));
+  if (!statsJobs[puuid]) {
+    statsJobs[puuid] = new Promise((done, fail) => statsQueue.push([() => playerStats(s, c, a, puuid, ph), done, fail]))
+      .finally(() => { delete statsJobs[puuid]; });
     pumpStats();
   }
-  return statsJobs[key];
+  return statsJobs[puuid];
 }
 
-/** K/D, ACS, HS % et résultats des 5 dernières parties avec l'agent (toutes si pas encore choisi), cherchées dans les
- * 20 dernières parties (détails gardés en fichier, comme la carrière). */
-async function playerStats(s, c, puuid, agent, ph) {
-  const hist = await Riot.get(`${s.pd}/match-history/v1/history/${puuid}?startIndex=0&endIndex=20`, ph);
-  const games = [];
-  for (const x of hist.History || []) {
-    if (games.length === 5) break;
-    let root = await readJson(`val-match-${x.MatchID}.json`);
+/** K/D, ACS, HS % de toutes les parties compétitives de l'acte en cours (tous agents). Riot ne donne pas ces totaux :
+ * chaque partie de l'acte est lue (détails gardés en fichier, comme la carrière). */
+async function playerStats(s, c, a, puuid, ph) {
+  if (!a.ids) {
+    if (!c.currentAct) return actSnapshot(a);
+    // competitiveupdates : 20 par page, du plus récent au plus ancien ; arrêt au premier match d'un autre acte.
+    const ids = [];
+    for (let start = 0; ; start += 20) {
+      const page = await Riot.get(`${s.pd}/mmr/v1/players/${puuid}/competitiveupdates?startIndex=${start}&endIndex=${start + 20}${ph.headers ? '' : '&queue=competitive'}`, ph);
+      const matches = page.Matches || [];
+      const cut = matches.findIndex((m) => m.SeasonID !== c.currentAct);
+      const inAct = cut < 0 ? matches : matches.slice(0, cut);
+      for (const m of inAct) if (m.MatchID && !ids.includes(m.MatchID)) ids.push(m.MatchID);
+      if (matches.length < 20 || cut >= 0) break;
+    }
+    a.ids = ids;
+  }
+  for (; a.next < a.ids.length; a.next++) {
+    const id = a.ids[a.next];
+    let root = await readJson(`val-match-${id}.json`);
     if (!root) {
-      const r = await Riot.req(`${s.pd}/match-details/v1/matches/${x.MatchID}`, ph);
-      if (r.status === 429) throw new HttpError(429, '');
+      const r = await Riot.req(`${s.pd}/match-details/v1/matches/${id}`, ph);
+      if (r.status === 429) break;
       if (r.status !== 200) continue;
-      writeFile(`val-match-${x.MatchID}.json`, r.text);
+      writeFile(`val-match-${id}.json`, r.text);
       root = JSON.parse(r.text);
     }
     const m = parseMatch(root, puuid, c);
-    if (m && (!agent || m.agentId === agent.toLowerCase())) games.push(m);
+    if (m) a.games.push(m);
   }
-  const sum =(k) => games.reduce((a, m) => a + m[k], 0);
-  const n = games.length || 1;
+  return actSnapshot(a);
+}
+
+function actSnapshot(a) {
+  const g = a.games;
+  const sum = (k) => g.reduce((t, m) => t + m[k], 0);
   return {
-    games: games.length,
+    games: g.length, total: a.ids ? a.ids.length : 0, complete: !!a.ids && a.next === a.ids.length,
     kd: sum('deaths') ? sum('kills') / sum('deaths') : sum('kills'),
-    acs: Math.round(sum('acs') / n), hs: Math.round(sum('hs') / n),
-    last: games.map((m) => m.result),
+    acs: Math.round(sum('score') / (sum('rounds') || 1)), hs: Math.round(100 * sum('head') / (sum('shots') || 1)),
+    last: g.slice(0, 5).map((m) => m.result),
   };
 }
 
@@ -1078,6 +1095,12 @@ async function liveContent(s) {
       if (n.GameName) names[n.Subject] = n.TagLine ? `${n.GameName}#${n.TagLine}` : n.GameName;
     }
   } catch { /* noms facultatifs */ }
+  // Ton groupe (duo, trio, five) : même couleur que toi.
+  const mates = new Set([s.puuid]);
+  try {
+    const pid = (await Riot.get(`${s.glz}/parties/v1/players/${s.puuid}`)).CurrentPartyID;
+    if (pid) for (const m of (await Riot.get(`${s.glz}/parties/v1/parties/${pid}`)).Members || []) mates.add(m.Subject);
+  } catch { /* groupe facultatif */ }
   // Rangs : 3 demandes à la fois, gardés 10 min.
   const key = (p) => (onConsole ? 'console:' : 'pc:') + p;
   const queue = [...ids];
@@ -1109,11 +1132,12 @@ async function liveContent(s) {
     const stat = (label) => { const v = h('div.v', '…'); return [v, h('div.cell', v, h('div.k', label))]; };
     const [kd, kdCell] = stat('K/D'), [acs, acsCell] = stat('ACS'), [hs, hsCell] = stat('HS %'), [last, lastCell] = stat('5 dernières');
     const skins = h('div.pskins');
+    const progress = h('div.small.muted');
     const open = async () => {
       skins.replaceChildren(spinner());
       try { skins.replaceChildren(playerSkins(cat, (await liveLoadouts(s, inGame, id))[p.Subject] || {})); } catch (e) { skins.replaceChildren(errorBox(e)); }
     };
-    const el = h('div.pcard' + (me ? '.me' : ally ? '.ally' : '.enemy'), {
+    const el = h('div.pcard' + (mates.has(p.Subject) ? '.me' : ally ? '.ally' : '.enemy'), {
       onclick: () => {
         if (liveOpen.has(p.Subject)) { liveOpen.delete(p.Subject); skins.replaceChildren(); el.classList.remove('open'); }
         else { liveOpen.add(p.Subject); el.classList.add('open'); open(); }
@@ -1125,7 +1149,7 @@ async function liveContent(s) {
         hidden || !names[p.Subject]
           ? h('div.pname.ellipsis', name)
           : h('button.pname.link.ellipsis', {
-            onclick: (e) => { e.stopPropagation(); call('open', { url: `https://tracker.gg/valorant/profile/riot/${encodeURIComponent(name)}/overview` }); },
+            onclick: (e) => { e.stopPropagation(); localStorage.setItem('val-tracker', JSON.stringify({ puuid: p.Subject, player: name })); go('valorant', 'tracker'); },
           }, name),
         h('div.small.muted.ellipsis', [hidden ? null : agentText, !locked && hidden ? 'pas verrouillé' : null,
           ident.HideAccountLevel && !me ? null : `niv. ${ident.AccountLevel || 0}`].filter(Boolean).join(' · '))),
@@ -1133,9 +1157,11 @@ async function liveContent(s) {
       h('span.chev', '⌄')),
     h('div.pstats', kdCell, acsCell, hsCell,
       h('div.cell', h('div.v', { style: { color: peak && peak.color || 'inherit' } }, peak ? peak.name : '—'), h('div.k', 'Pic')), lastCell),
-    skins);
+    progress, skins);
     if (liveOpen.has(p.Subject)) { el.classList.add('open'); open(); }
-    statsFor(s, c, p.Subject, p.CharacterID || '', ph).then((x) => {
+    statsFor(s, c, p.Subject, ph).then((x) => {
+      // Acte pas encore lu en entier (Riot limite le débit) : « 45/138 parties », complété aux actualisations suivantes.
+      if (!x.complete && x.total) progress.textContent = tr('{0}/{1} parties').replace('{0}', x.games).replace('{1}', x.total);
       kd.textContent = x.games ? x.kd.toFixed(2) : '—';
       kd.classList.toggle('win-t', x.games > 0 && x.kd >= 1.2);
       acs.textContent = x.games ? x.acs : '—';
@@ -1150,7 +1176,7 @@ async function liveContent(s) {
     nodes: [
       h('div.hero', img(map.splash || map.image), h('div.over', h('div.name', map.name || 'Carte'),
         h('div.small', `${c.queueName(queueId)} · ${inGame ? 'en partie' : 'sélection d\'agents'}${onConsole ? ' · console' : ''}`))),
-      h('p.small.muted', 'Touche un joueur pour voir ses skins, son nom pour ouvrir son profil tracker.gg.'),
+      h('p.small.muted', 'Touche un joueur pour voir ses skins, son nom pour ouvrir son tracker. K/D, ACS et HS % : toutes ses parties compétitives de l\'acte.'),
       h('h2', 'Ton équipe'), h('div.list', allies.map(card)),
       enemies.length ? [h('h2', 'Adversaires'), h('div.list', enemies.map(card))] : null,
     ],

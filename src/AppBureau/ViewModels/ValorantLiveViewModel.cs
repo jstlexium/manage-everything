@@ -16,9 +16,10 @@ public sealed class LiveSkinItem(ValorantLiveSkin s)
 }
 
 /// <summary>Une ligne du tracker live : un joueur de la partie en cours.</summary>
-public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match, Action<string, string> track) : ObservableObject
+public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match, Windows.UI.Color side, Action<string, string> track)
+    : ObservableObject
 {
-    private string _kd = "…", _acs = "…", _hs = "…", _skinsText = "";
+    private string _kd = "…", _acs = "…", _hs = "…", _skinsText = "", _games = "";
     private Brush _kdBrush = CareerFormat.Draw;
     private bool _isOpen, _skinsLoading;
     private ImageSource? _agent;
@@ -50,7 +51,7 @@ public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match
 
     public double AgentOpacity => p.Locked ? 1 : 0.45;
 
-    // ---- Forme récente (5 dernières parties), lue après l'affichage ----
+    // ---- Stats de l'acte (toutes ses parties compétitives), lues après l'affichage ----
     public string KdText { get => _kd; private set => SetProperty(ref _kd, value); }
     public Brush KdBrush { get => _kdBrush; private set => SetProperty(ref _kdBrush, value); }
     public string AcsText { get => _acs; private set => SetProperty(ref _acs, value); }
@@ -59,7 +60,10 @@ public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match
 
     public async void LoadStats()
     {
-        var stats = await ValorantLiveService.StatsAsync(p.Puuid, p.AgentId, match.OnConsole, Loc.IsEnglish ? "en-US" : "fr-FR", CancellationToken.None);
+        var stats = await ValorantLiveService.StatsAsync(p.Puuid, match.OnConsole, Loc.IsEnglish ? "en-US" : "fr-FR", CancellationToken.None);
+        // Acte pas encore lu en entier (Riot limite le débit) : « 45/138 parties », complété aux actualisations suivantes.
+        if (stats is { Complete: false, Total: > 0 })
+            GamesText = Loc.F("{0}/{1} parties", stats.Games, stats.Total);
         if (stats is not { Games: > 0 })
         {
             KdText = AcsText = HsText = "—";
@@ -106,8 +110,19 @@ public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match
             SkinsLoading = false;
         }
     }
-    // Bande de gauche : or pour toi, vert pour ton équipe, rouge pour les ennemis.
-    public Brush SideBrush => p.IsMe ? new SolidColorBrush(Microsoft.UI.Colors.Gold) : p.IsAlly ? CareerFormat.Win : CareerFormat.Loss;
+    // Bande de gauche + lueur : couleur du joueur ou de son groupe (voir ValorantLiveViewModel.SideColors).
+    public Brush SideBrush => new SolidColorBrush(side);
+
+    public Brush GlowBrush => new LinearGradientBrush
+    {
+        StartPoint = new(0, 0.5),
+        EndPoint = new(1, 0.5),
+        GradientStops =
+        {
+            new GradientStop { Color = Windows.UI.Color.FromArgb(0x50, side.R, side.G, side.B), Offset = 0 },
+            new GradientStop { Color = Windows.UI.Color.FromArgb(0, side.R, side.G, side.B), Offset = 0.3 },
+        },
+    };
 
     public string TierName => p.TierName;
     public Brush TierBrush => CareerFormat.TierBrush(p.TierColor);
@@ -118,7 +133,7 @@ public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match
 
     public string WinRateText => p.ActGames > 0 ? CareerFormat.Percent(100.0 * p.ActWins / p.ActGames) : "—";
     public Brush WinRateBrush => p.ActGames == 0 ? CareerFormat.Draw : 2 * p.ActWins >= p.ActGames ? CareerFormat.Win : CareerFormat.Loss;
-    public string GamesText => Loc.Plural(p.ActGames, "{0} partie", "{0} parties");
+    public string GamesText { get => _games.Length > 0 ? _games : Loc.Plural(p.ActGames, "{0} partie", "{0} parties"); private set => SetProperty(ref _games, value); }
 
     /// <summary>Carrière du joueur dans l'onglet Tracker de l'app (pas pour un nom caché).</summary>
     public bool HasTracker => p.Name is not null;
@@ -272,10 +287,11 @@ public sealed class ValorantLiveViewModel : ObservableObject
 
         Allies.Clear();
         Enemies.Clear();
+        var colors = SideColors(match?.Players ?? []);
         // Rang le plus haut en premier, comme un tableau des scores.
         foreach (var p in (match?.Players ?? []).OrderByDescending(p => p.Tier))
         {
-            var item = new LivePlayerItem(p, match!, (puuid, name) => TrackRequested?.Invoke(puuid, name));
+            var item = new LivePlayerItem(p, match!, colors[p.Puuid], (puuid, name) => TrackRequested?.Invoke(puuid, name));
             (p.IsAlly ? Allies : Enemies).Add(item);
             item.LoadStats();
             if (_open.Contains(p.Puuid))
@@ -288,5 +304,30 @@ public sealed class ValorantLiveViewModel : ObservableObject
                      nameof(StateText), nameof(QueueName), nameof(IdleText),
                  })
             OnPropertyChanged(name);
+    }
+
+    // Couleurs des autres groupes (2 joueurs ou plus), données dans l'ordre : violet, cyan, vert, rose, orange.
+    private static readonly Windows.UI.Color[] PartyColors =
+    [
+        Windows.UI.Color.FromArgb(255, 0xA8, 0x55, 0xF7), Windows.UI.Color.FromArgb(255, 0x22, 0xD3, 0xEE),
+        Windows.UI.Color.FromArgb(255, 0x22, 0xC5, 0x5E), Windows.UI.Color.FromArgb(255, 0xEC, 0x48, 0x99),
+        Windows.UI.Color.FromArgb(255, 0xF9, 0x73, 0x16),
+    ];
+
+    /// <summary>
+    /// Couleur de chaque joueur : toi et ton groupe en jaune, un autre groupe = une même couleur (violet, cyan…),
+    /// un allié seul en bleu, un ennemi seul en rouge.
+    /// </summary>
+    internal static Dictionary<string, Windows.UI.Color> SideColors(IReadOnlyList<ValorantLivePlayer> players)
+    {
+        var gold = Windows.UI.Color.FromArgb(255, 0xFA, 0xCC, 0x15);
+        var myParty = players.FirstOrDefault(p => p.IsMe)?.PartyId;
+        var groups = players.Where(p => p.PartyId is not null && p.PartyId != myParty)
+            .GroupBy(p => p.PartyId).Where(g => g.Count() > 1).Select(g => g.Key!).ToList();
+        return players.ToDictionary(p => p.Puuid, p =>
+            p.IsMe || (myParty is not null && p.PartyId == myParty) ? gold
+            : groups.IndexOf(p.PartyId ?? "") is >= 0 and var i ? PartyColors[i % PartyColors.Length]
+            : p.IsAlly ? Windows.UI.Color.FromArgb(255, 0x3B, 0x82, 0xF6)
+            : CareerFormat.Loss.Color);
     }
 }
