@@ -31,23 +31,32 @@ internal static class Updater
     public static async Task<(Version Version, string Url)?> CheckAsync()
     {
         // Compilé sans install.ps1 (1.0.0.0) : rien de comparable, pas de proposition de mise à jour.
-        if (Current.Major < 2000)
+        if (!IsRelease)
             return null;
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            await using var stream = await Http.GetStreamAsync(LatestRelease, cts.Token);
-            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cts.Token);
-            var root = doc.RootElement;
-            if (!Version.TryParse(root.Str("tag_name")?.TrimStart('v'), out var latest) || latest <= Current)
-                return null;
-            var url = root.Arr("assets").FirstOrDefault(a => a.Str("name") == SetupName).Str("browser_download_url");
-            return url is null ? null : (latest, url);
+            var (latest, url) = await LatestAsync();
+            return latest > Current && url is not null ? (latest, url) : null;
         }
         catch
         {
             return null; // hors ligne, limite de l'API atteinte… : on réessaiera au prochain lancement
         }
+    }
+
+    /// <summary>Faux pour un build compilé sans install.ps1 (version 1.0.0.0).</summary>
+    public static bool IsRelease => Current.Major >= 2000;
+
+    /// <summary>Dernière release GitHub et lien de son setup (null si absent). Lève une exception si GitHub est injoignable.</summary>
+    public static async Task<(Version Version, string? Url)> LatestAsync()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        await using var stream = await Http.GetStreamAsync(LatestRelease, cts.Token);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cts.Token);
+        var root = doc.RootElement;
+        if (!Version.TryParse(root.Str("tag_name")?.TrimStart('v'), out var latest))
+            throw new InvalidDataException("Tag de release illisible.");
+        return (latest, root.Arr("assets").FirstOrDefault(a => a.Str("name") == SetupName).Str("browser_download_url"));
     }
 
     /// <summary>Télécharge le setup puis le lance en silencieux, suivi d'un redémarrage de l'app. L'appelant quitte ensuite.</summary>

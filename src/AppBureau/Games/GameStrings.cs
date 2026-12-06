@@ -356,7 +356,7 @@ internal static class GameStrings
             "No match in progress. Start a match: players show up here from agent select.",
         ["Lecture de la partie en cours…"] = "Reading the current match…",
         ["Partie en cours illisible : {0}"] = "Couldn't read the current match: {0}",
-        ["Ouvrir son profil tracker.gg"] = "Open their tracker.gg profile",
+        ["Ouvrir sa carrière dans le Tracker"] = "Open their career in the Tracker",
         ["Pic de rang"] = "Peak rank",
         ["Pic"] = "Peak",
         ["Victoires en compétition cet acte"] = "Competitive win rate this act",
@@ -546,8 +546,8 @@ internal static class GameStrings
         ["Voir ses skins équipés"] = "See their equipped skins",
         ["Que des skins standard."] = "Only default skins.",
         ["Skins visibles au lancement de la partie."] = "Skins show once the match starts.",
-        ["Lu en lecture seule à travers le Riot Client de ce PC (API non officielle du jeu), actualisé toutes les 20 s (4 s en sélection des agents). Les joueurs qui cachent leur nom restent anonymes : leur agent s'affiche à la place. Clique sur un nom pour ouvrir son profil tracker.gg, sur Skins pour voir ses skins équipés."]
-            = "Read-only through this PC's Riot Client (unofficial game API), refreshed every 20 s (4 s in agent select). Players who hide their name stay anonymous: their agent shows instead. Click a name to open their tracker.gg profile, Skins to see their equipped skins.",
+        ["Lu en lecture seule à travers le Riot Client de ce PC (API non officielle du jeu), actualisé toutes les 20 s (4 s en sélection des agents). Les joueurs qui cachent leur nom restent anonymes : leur agent s'affiche à la place. Clique sur un nom pour ouvrir sa carrière dans le Tracker, sur Skins pour voir ses skins équipés."]
+            = "Read-only through this PC's Riot Client (unofficial game API), refreshed every 20 s (4 s in agent select). Players who hide their name stay anonymous: their agent shows instead. Click a name to open their career in the Tracker, Skins to see their equipped skins.",
 
         // ---- Carrière : classé / non classé ----
         ["Classé"] = "Ranked",

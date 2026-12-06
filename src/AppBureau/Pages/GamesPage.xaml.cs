@@ -71,6 +71,8 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
                 ValorantCareerService.Prune(Valorant.Accounts.Select(a => a.Puuid));
         };
 
+        LiveView.Live.TrackRequested += ShowTracker;
+
         Loaded += OnLoaded;
         Unloaded += (_, _) =>
         {
@@ -227,14 +229,23 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
                 TrackerStatus.Text = Loc.T("Joueur introuvable. Écris son Riot ID complet : Pseudo#TAG.");
                 return;
             }
-            TrackerStatus.Text = Loc.T(TrackerNote);
-            TrackerView.Visibility = Visibility.Visible;
-            TrackerView.Career.Track(found.Puuid, found.Player);
+            ShowTracker(found.Puuid, found.Player);
         }
         catch (ValorantException ex)
         {
             TrackerStatus.Text = ex.Message;
         }
+    }
+
+    /// <summary>Carrière d'un joueur dans l'onglet Tracker (recherche, ou clic sur un nom dans Tracker Live).</summary>
+    private void ShowTracker(string puuid, string player)
+    {
+        if (_valorantTab != "tracker")
+            ValorantSections.SelectedItem = ValorantSections.Items.First(i => i.Tag as string == "tracker");
+        TrackerSearch.Text = player;
+        TrackerStatus.Text = Loc.T(TrackerNote);
+        TrackerView.Visibility = Visibility.Visible;
+        TrackerView.Career.Track(puuid, player);
     }
 
     /// <summary>Le casier suit le compte choisi dans la liste (relu s'il est connecté).</summary>

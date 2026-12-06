@@ -37,9 +37,10 @@ public sealed partial class SettingsPage : Page
             });
         ThemeChoice.SelectedIndex = Array.IndexOf(AppPalettes.All, AppPalettes.Current);
         UpdateEpic();
+        VersionText.Text = Loc.F("Version installée : {0}", Updater.Current);
         _ready = true;
 
-        Loaded += (_, _) => Valorant.Start();
+        Loaded += (_, _) => { Valorant.Start(); CheckUpdate_Click(this, new RoutedEventArgs()); };
         Unloaded += (_, _) => Valorant.Dispose();
     }
 
@@ -82,6 +83,39 @@ public sealed partial class SettingsPage : Page
     {
         await EpicAccountService.DisconnectAsync();
         UpdateEpic();
+    }
+
+    // ---- Mise à jour ----
+
+    private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Updater.IsRelease)
+        {
+            UpdateStatus.Text = Loc.T("Build de développement : pas de comparaison avec GitHub.");
+            return;
+        }
+        UpdateBusy.IsActive = true;
+        CheckUpdateButton.IsEnabled = false;
+        UpdateStatus.Text = Loc.T("Vérification sur GitHub…");
+        try
+        {
+            var (latest, url) = await Updater.LatestAsync();
+            if (latest <= Updater.Current)
+                UpdateStatus.Text = Loc.F("À jour (dernière version : {0})", latest);
+            else if (url is null)
+                UpdateStatus.Text = Loc.F("Version {0} publiée, mais sans setup à télécharger.", latest);
+            else
+            {
+                UpdateStatus.Text = Loc.F("Version {0} disponible.", latest);
+                MainWindow.Instance?.OfferUpdate(latest, url);
+            }
+        }
+        catch
+        {
+            UpdateStatus.Text = Loc.T("Impossible de joindre GitHub (hors ligne ?).");
+        }
+        UpdateBusy.IsActive = false;
+        CheckUpdateButton.IsEnabled = true;
     }
 
     // ---- Langue et thème ----

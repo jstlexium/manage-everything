@@ -13,7 +13,7 @@
             <Setter Property="Foreground" Value="{ThemeResource AppTextTertiaryBrush}" />
         </Style>
 
-        <!-- Un joueur : bande de son camp, agent (estompé tant qu'il n'est pas verrouillé), nom (bouton tracker.gg), rang, pic,
+        <!-- Un joueur : bande de son camp, agent (estompé tant qu'il n'est pas verrouillé), nom (bouton vers le Tracker), rang, pic,
              victoires de l'acte, forme récente (K/D, ACS, HS %, 5 dernières), bouton Skins qui déplie ses skins équipés. -->
         <DataTemplate x:Key="PlayerTemplate" x:DataType="vm:LivePlayerItem">
             <Grid CornerRadius="8" Background="{ThemeResource AppCardBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
@@ -40,7 +40,7 @@
                 </Border>
                 <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
                     <HyperlinkButton Padding="0" Click="{x:Bind OpenTracker}" IsEnabled="{x:Bind HasTracker}"
-                                     l:Tr.ToolTip="Ouvrir son profil tracker.gg">
+                                     l:Tr.ToolTip="Ouvrir sa carrière dans le Tracker">
                         <TextBlock Text="{x:Bind NameText}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"
                                    Foreground="{ThemeResource AppTextPrimaryBrush}" />
                     </HyperlinkButton>
@@ -237,7 +237,7 @@
             </StackPanel>
 
             <TextBlock Style="{StaticResource AppCaptionStyle}" Margin="0,8,0,0" TextWrapping="Wrap"
-                       l:Tr.Text="Lu en lecture seule à travers le Riot Client de ce PC (API non officielle du jeu), actualisé toutes les 20 s (4 s en sélection des agents). Les joueurs qui cachent leur nom restent anonymes : leur agent s'affiche à la place. Clique sur un nom pour ouvrir son profil tracker.gg, sur Skins pour voir ses skins équipés." />
+                       l:Tr.Text="Lu en lecture seule à travers le Riot Client de ce PC (API non officielle du jeu), actualisé toutes les 20 s (4 s en sélection des agents). Les joueurs qui cachent leur nom restent anonymes : leur agent s'affiche à la place. Clique sur un nom pour ouvrir sa carrière dans le Tracker, sur Skins pour voir ses skins équipés." />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

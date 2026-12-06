@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using AppBureau.Games;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media;
@@ -17,7 +16,7 @@ public sealed class LiveSkinItem(ValorantLiveSkin s)
 }
 
 /// <summary>Une ligne du tracker live : un joueur de la partie en cours.</summary>
-public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match) : ObservableObject
+public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match, Action<string, string> track) : ObservableObject
 {
     private string _kd = "…", _acs = "…", _hs = "…", _skinsText = "";
     private Brush _kdBrush = CareerFormat.Draw;
@@ -121,21 +120,13 @@ public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match
     public Brush WinRateBrush => p.ActGames == 0 ? CareerFormat.Draw : 2 * p.ActWins >= p.ActGames ? CareerFormat.Win : CareerFormat.Loss;
     public string GamesText => Loc.Plural(p.ActGames, "{0} partie", "{0} parties");
 
-    /// <summary>Profil tracker.gg du joueur (pas pour un nom caché).</summary>
+    /// <summary>Carrière du joueur dans l'onglet Tracker de l'app (pas pour un nom caché).</summary>
     public bool HasTracker => p.Name is not null;
 
     public void OpenTracker()
     {
-        if (p.Name is null)
-            return;
-        try
-        {
-            Process.Start(new ProcessStartInfo(
-                $"https://tracker.gg/valorant/profile/riot/{Uri.EscapeDataString(p.Name)}/overview") { UseShellExecute = true });
-        }
-        catch (Exception)
-        {
-        }
+        if (p.Name is not null)
+            track(p.Puuid, p.Name);
     }
 }
 
@@ -160,6 +151,9 @@ public sealed class ValorantLiveViewModel : ObservableObject
         _timer.Interval = TimeSpan.FromSeconds(20);
         _timer.Tick += (_, _) => Refresh();
     }
+
+    /// <summary>Clic sur un nom : ouvrir sa carrière dans l'onglet Tracker (puuid, Riot ID).</summary>
+    public event Action<string, string>? TrackRequested;
 
     public ObservableCollection<LivePlayerItem> Allies { get; } = [];
     public ObservableCollection<LivePlayerItem> Enemies { get; } = [];
@@ -281,7 +275,7 @@ public sealed class ValorantLiveViewModel : ObservableObject
         // Rang le plus haut en premier, comme un tableau des scores.
         foreach (var p in (match?.Players ?? []).OrderByDescending(p => p.Tier))
         {
-            var item = new LivePlayerItem(p, match!);
+            var item = new LivePlayerItem(p, match!, (puuid, name) => TrackRequested?.Invoke(puuid, name));
             (p.IsAlly ? Allies : Enemies).Add(item);
             item.LoadStats();
             if (_open.Contains(p.Puuid))

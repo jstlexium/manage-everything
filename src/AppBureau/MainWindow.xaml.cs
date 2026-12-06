@@ -379,11 +379,18 @@ public sealed partial class MainWindow : Window
     {
         if (UpdateBar.IsOpen) // déjà proposée, ou téléchargement en cours
             return;
-        if (await Updater.CheckAsync() is not { } update)
+        if (await Updater.CheckAsync() is { } update)
+            OfferUpdate(update.Version, update.Url);
+    }
+
+    /// <summary>Ouvre la barre « Mise à jour disponible » (lancement, retour du tray, bouton des Paramètres).</summary>
+    internal void OfferUpdate(Version version, string url)
+    {
+        if (UpdateBar.IsOpen)
             return;
-        _updateUrl = update.Url;
+        _updateUrl = url;
         UpdateBar.Title = Loc.T("Mise à jour disponible");
-        UpdateBar.Message = Loc.F("Version {0} (installée : {1})", update.Version, Updater.Current);
+        UpdateBar.Message = Loc.F("Version {0} (installée : {1})", version, Updater.Current);
         UpdateButton.Content = Loc.T("Mettre à jour");
         UpdateBar.IsOpen = true;
     }

@@ -705,6 +705,15 @@ public static class Strings
         ["Mettre à jour"] = "Update",
         ["Téléchargement… L'app redémarrera toute seule."] = "Downloading… The app will restart by itself.",
         ["Échec du téléchargement de la mise à jour."] = "Update download failed.",
+        ["MISE À JOUR"] = "UPDATES",
+        ["Version installée : {0}"] = "Installed version: {0}",
+        ["Rechercher les mises à jour"] = "Check for updates",
+        ["Build de développement : pas de comparaison avec GitHub."] = "Development build: no comparison with GitHub.",
+        ["Vérification sur GitHub…"] = "Checking GitHub…",
+        ["À jour (dernière version : {0})"] = "Up to date (latest version: {0})",
+        ["Version {0} publiée, mais sans setup à télécharger."] = "Version {0} is published, but has no setup to download.",
+        ["Version {0} disponible."] = "Version {0} available.",
+        ["Impossible de joindre GitHub (hors ligne ?)."] = "Can't reach GitHub (offline?).",
     });
 
     /// <summary>Clé telle que la cherche <see cref="Loc.T"/> : espaces insécables remplacées.</summary>
