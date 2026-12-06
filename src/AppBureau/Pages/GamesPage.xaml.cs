@@ -479,6 +479,7 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         EquipButton.Flyout = null;
         EquipStatus.Text = "";
         SetFavorite(skin.IsFavorite);
+        SetTracked(skin.IsTracked);
         // Plusieurs variantes possédées : choix de la variante à équiper.
         var chromas = Locker.OwnedChromas(skin);
         if (chromas.Count > 1)
@@ -522,6 +523,16 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
             return;
         Locker.ToggleFavorite(skin);
         SetFavorite(skin.IsFavorite);
+    }
+
+    private void SetTracked(bool on) => TrackText.Text = on ? Loc.T("Traqué (retirer)") : Loc.T("Traquer");
+
+    private void TrackButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_detail is not ValorantOwnedSkinItem skin)
+            return;
+        Locker.ToggleTracked(skin);
+        SetTracked(skin.IsTracked);
     }
 
     private void LockerCosmetic_Click(object sender, RoutedEventArgs e)

@@ -279,6 +279,9 @@ input.search { width: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius:
 .pcard { background: var(--panel); border-radius: 14px; padding: 10px 12px; border-left: 4px solid var(--good); }
 .pcard.enemy { border-left-color: var(--bad); }
 .pcard.me { border-left-color: var(--gold); }
+.pcard.tracked { box-shadow: 0 0 0 2px #ff4655; }
+.trackhit { margin-top: 8px; padding: 4px 8px; border-radius: 6px; background: #ff465533; border: 1px solid #ff4655; font-size: 12px; font-weight: 600; }
+.tile .track { position: absolute; top: 26px; right: 8px; color: #ff4655; font-size: 15px; }
 .pcard img.agent { width: 44px; height: 44px; border-radius: 10px; flex: none; background: var(--panel2); }
 .pcard img.agent.hover { opacity: .45; outline: 2px dashed var(--dim); outline-offset: -2px; }
 .pname { font-weight: 700; font-size: 15px; display: block; max-width: 100%; text-align: left; padding: 0; }

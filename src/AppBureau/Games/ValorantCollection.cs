@@ -227,11 +227,23 @@ public static class ValorantLoadoutService
         ("flex", "03a572de-4234-31ed-d344-ababa488f981", "Flex", "flex"),
     ];
 
-    public static HashSet<string> Wishlist()
+    // Skin tracker : skins à repérer chez tes alliés dans le Tracker Live.
+    private const string TrackedName = "valorant-tracked.json";
+
+    public static HashSet<string> Wishlist() => ReadSet(WishlistName);
+    public static HashSet<string> Tracked() => ReadSet(TrackedName);
+
+    /// <summary>Ajoute ou retire un skin des favoris ; vrai s'il y est maintenant.</summary>
+    public static bool ToggleWish(string skinId) => ToggleSet(WishlistName, skinId);
+
+    /// <summary>Ajoute ou retire un skin du skin tracker ; vrai s'il y est maintenant.</summary>
+    public static bool ToggleTracked(string skinId) => ToggleSet(TrackedName, skinId);
+
+    private static HashSet<string> ReadSet(string name)
     {
         try
         {
-            if (GameHttp.ReadCache(WishlistName) is { } text && JsonSerializer.Deserialize<List<string>>(text) is { } list)
+            if (GameHttp.ReadCache(name) is { } text && JsonSerializer.Deserialize<List<string>>(text) is { } list)
                 return new HashSet<string>(list, StringComparer.OrdinalIgnoreCase);
         }
         catch
@@ -240,12 +252,11 @@ public static class ValorantLoadoutService
         return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>Ajoute ou retire un skin des favoris ; vrai s'il y est maintenant.</summary>
-    public static bool ToggleWish(string skinId)
+    private static bool ToggleSet(string name, string skinId)
     {
-        var wish = Wishlist();
-        var now = wish.Add(skinId) || !wish.Remove(skinId);
-        GameHttp.WriteCache(WishlistName, JsonSerializer.Serialize(wish.ToList()));
+        var set = ReadSet(name);
+        var now = set.Add(skinId) || !set.Remove(skinId);
+        GameHttp.WriteCache(name, JsonSerializer.Serialize(set.ToList()));
         return now;
     }
 

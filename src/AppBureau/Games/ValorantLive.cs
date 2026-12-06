@@ -36,7 +36,7 @@ public sealed record ValorantLivePlayer(
 public sealed record ValorantLiveStats(int Games, int Total, bool Complete, double Kd, int Acs, int Hs, IReadOnlyList<int> Last);
 
 /// <summary>Un skin équipé par un joueur de la partie.</summary>
-public sealed record ValorantLiveSkin(string Name, string WeaponName, string? Image, string? TierColor);
+public sealed record ValorantLiveSkin(string SkinId, string Name, string WeaponName, string? Image, string? TierColor);
 
 /// <summary>Partie en cours : sélection d'agents (seule ton équipe est connue) ou partie lancée (les deux équipes).</summary>
 public sealed record ValorantLiveMatch(string MatchId, bool InAgentSelect, string MapName, string? MapImage, string QueueName,
@@ -365,18 +365,24 @@ public static class ValorantLiveService
 
     /// <summary>Skins équipés (hors standard) par un joueur de la partie en cours (core-game, ou pregame pour ton équipe).</summary>
     public static async Task<IReadOnlyList<ValorantLiveSkin>> SkinsAsync(string matchId, bool inAgentSelect, string puuid, string language,
+        CancellationToken ct) =>
+        (await AllSkinsAsync(matchId, inAgentSelect, language, ct)).GetValueOrDefault(puuid) ?? [];
+
+    /// <summary>Skins équipés (hors standard) de chaque joueur dont Riot donne le loadout, par puuid (une seule requête).</summary>
+    public static async Task<Dictionary<string, List<ValorantLiveSkin>>> AllSkinsAsync(string matchId, bool inAgentSelect, string language,
         CancellationToken ct)
     {
         var api = await ValorantStoreService.ConnectAsync(ct);
         var catalog = await ValorantWeaponCatalog.GetAsync(language, ct);
         using var doc = await api.GetAsync($"{api.Glz}/{(inAgentSelect ? "pregame" : "core-game")}/v1/matches/{matchId}/loadouts", ct);
-        var skins = new List<ValorantLiveSkin>();
+        var all = new Dictionary<string, List<ValorantLiveSkin>>();
         foreach (var entry in doc.RootElement.Arr("Loadouts"))
         {
             // core-game : { CharacterID, Loadout } ; pregame : le loadout directement.
             var loadout = entry.Obj("Loadout").ValueKind == JsonValueKind.Object ? entry.Obj("Loadout") : entry;
-            if (loadout.Str("Subject") != puuid)
+            if (loadout.Str("Subject") is not { } puuid)
                 continue;
+            var skins = all[puuid] = [];
             var items = loadout.Obj("Items");
             foreach (var weapon in catalog.Weapons)
             {
@@ -388,10 +394,10 @@ public static class ValorantLiveService
                     || string.Equals(skinId, weapon.DefaultSkinId, StringComparison.OrdinalIgnoreCase))
                     continue;
                 var chroma = sockets.Obj(ChromaSocket).Obj("Item").Str("ID");
-                skins.Add(new ValorantLiveSkin(skin.Name, weapon.Name, (chroma is null ? null : catalog.ChromaImage(chroma)) ?? skin.Image,
+                skins.Add(new ValorantLiveSkin(skin.Id, skin.Name, weapon.Name, (chroma is null ? null : catalog.ChromaImage(chroma)) ?? skin.Image,
                     catalog.Tier(skin.TierId).Color));
             }
         }
-        return skins;
+        return all;
     }
 }

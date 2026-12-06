@@ -1068,6 +1068,14 @@
                                             <TextBlock Text="{x:Bind Locker.FavoritesText, Mode=OneWay}" />
                                         </StackPanel>
                                     </Button>
+                                    <!-- Skin tracker : skins signalés dans le Tracker Live quand un allié les a équipés -->
+                                    <Button Style="{StaticResource AppToolbarButtonStyle}" Click="{x:Bind Locker.OpenTracked}"
+                                            l:Tr.ToolTip="Skins à repérer : signalés en rouge dans le Tracker Live quand un allié les a équipés">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE7B3;" FontSize="13" Foreground="#FFFF4655" />
+                                            <TextBlock Text="{x:Bind Locker.TrackedText, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </Button>
                                 </StackPanel>
 
                                 <!-- Casier comme dans le jeu : 4 colonnes d'armes par catégorie, skin équipé sur chaque arme. -->
@@ -1171,6 +1179,7 @@
                                             <ComboBoxItem l:Tr.Content="Tous" />
                                             <ComboBoxItem l:Tr.Content="Possédés" />
                                             <ComboBoxItem l:Tr.Content="Favoris" />
+                                            <ComboBoxItem l:Tr.Content="Skin tracker" />
                                         </ComboBox>
                                     </StackPanel>
                                     <ItemsRepeater ItemsSource="{x:Bind Locker.Skins}">
@@ -1197,6 +1206,8 @@
                                                 <Image Grid.Row="1" Source="{x:Bind Image}" Stretch="Uniform" Margin="6,0" Opacity="{x:Bind PictureOpacity}" />
                                                 <FontIcon Grid.Row="1" Glyph="&#xE735;" FontSize="14" Foreground="#FFF5D27A" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                                           Visibility="{x:Bind IsFavorite, Mode=OneWay}" l:Tr.ToolTip="Favori" />
+                                                <FontIcon Grid.Row="1" Glyph="&#xE7B3;" FontSize="14" Foreground="#FFFF4655" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                          Visibility="{x:Bind IsTracked, Mode=OneWay}" l:Tr.ToolTip="Dans le skin tracker" />
                                                 <Border Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="26" Height="26" CornerRadius="13"
                                                         Background="#B3000000" l:Tr.ToolTip="Voir le détail (variantes, animations)">
                                                     <FontIcon Glyph="&#xE71E;" FontSize="11" Foreground="White" />
@@ -1361,6 +1372,12 @@
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <FontIcon x:Name="FavoriteIcon" Glyph="&#xE734;" FontSize="12" />
                                             <TextBlock x:Name="FavoriteText" l:Tr.Text="Favori" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="TrackButton" Click="TrackButton_Click">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE7B3;" FontSize="12" Foreground="#FFFF4655" />
+                                            <TextBlock x:Name="TrackText" l:Tr.Text="Traquer" />
                                         </StackPanel>
                                     </Button>
                                     <TextBlock x:Name="EquipStatus" Style="{StaticResource AppCaptionStyle}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="320" />

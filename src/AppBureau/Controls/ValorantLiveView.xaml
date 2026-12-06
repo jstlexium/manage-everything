@@ -24,6 +24,9 @@
                 </Grid.ColumnDefinitions>
                 <Border Grid.ColumnSpan="2" Background="{x:Bind GlowBrush}" IsHitTestVisible="False" />
                 <Border Background="{x:Bind SideBrush}" />
+                <!-- Cadre rouge : allié avec un skin du skin tracker -->
+                <Border Grid.ColumnSpan="2" CornerRadius="8" BorderBrush="#FFFF4655" BorderThickness="2" IsHitTestVisible="False"
+                        Visibility="{x:Bind HasTracked, Mode=OneWay}" />
                 <StackPanel Grid.Column="1" Padding="0,0,10,0">
                 <Grid Height="62">
                 <Grid.ColumnDefinitions>
@@ -125,6 +128,18 @@
                     </StackPanel>
                 </Button>
                 </Grid>
+                <!-- Skin tracker : cet allié a équipé un skin traqué (casier) -->
+                <Border Visibility="{x:Bind HasTracked, Mode=OneWay}" Margin="10,0,0,10" Padding="8,4" CornerRadius="4"
+                        HorizontalAlignment="Left" Background="#33FF4655" BorderBrush="#FFFF4655" BorderThickness="1"
+                        l:Tr.ToolTip="Skin de ton skin tracker : demande-lui de te le prêter en partie">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE7B3;" FontSize="12" Foreground="#FFFF4655" />
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource AppTextPrimaryBrush}" TextTrimming="CharacterEllipsis">
+                            <Run l:Tr.Text="Skin traqué :" />
+                            <Run Text="{x:Bind TrackedText, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
                 <StackPanel Visibility="{x:Bind IsOpen, Mode=OneWay}" Padding="10,0,0,10" Spacing="6">
                     <ProgressRing Width="16" Height="16" HorizontalAlignment="Left" IsActive="{x:Bind SkinsLoading, Mode=OneWay}" />
                     <TextBlock Text="{x:Bind SkinsText, Mode=OneWay}" Style="{StaticResource AppCaptionStyle}" />

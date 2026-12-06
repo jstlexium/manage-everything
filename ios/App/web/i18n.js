@@ -85,6 +85,7 @@ const EN = {
   'Possédé': 'Owned', 'Non possédé': 'Not owned', 'Impossible d\'équiper : ': 'Could not equip: ',
   '★ Favori': '★ Favorite', '☆ Ajouter aux favoris': '☆ Add to favorites', 'Enregistrement…': 'Saving…',
   'Équiper': 'Equip', 'Tous': 'All', 'Possédés': 'Owned', 'Favoris': 'Favorites',
+  'Skin tracker': 'Skin tracker', '◎ Traquer': '◎ Track', '◉ Traqué (retirer)': '◉ Tracked (remove)', 'Skin traqué :': 'Tracked skin:',
   'Rechercher un skin': 'Search a skin', 'Aucun skin trouvé.': 'No skin found.', 'Tous les skins': 'All skins',
   '🔍 Tous les skins': '🔍 All skins', '← Retour': '← Back', 'Vide': 'Empty',
   'Choisis l\'emplacement à remplacer :': 'Pick the slot to replace:', 'Touche un objet pour l\'équiper.': 'Tap an item to equip it.',

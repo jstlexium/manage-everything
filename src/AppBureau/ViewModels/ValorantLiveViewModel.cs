@@ -110,6 +110,21 @@ public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match
             SkinsLoading = false;
         }
     }
+    // ---- Skin tracker : skins traqués (casier) que cet allié a équipés ----
+    private string _tracked = "";
+
+    public string TrackedText
+    {
+        get => _tracked;
+        set
+        {
+            if (SetProperty(ref _tracked, value))
+                OnPropertyChanged(nameof(HasTracked));
+        }
+    }
+
+    public bool HasTracked => _tracked.Length > 0;
+
     // Bande de gauche + lueur : couleur du joueur ou de son groupe (voir ValorantLiveViewModel.SideColors).
     public Brush SideBrush => new SolidColorBrush(side);
 
@@ -245,6 +260,8 @@ public sealed class ValorantLiveViewModel : ObservableObject
             Message = "";
             NeedsClient = false;
             Show(match);
+            if (match is not null)
+                await FindTrackedAsync(match, cts.Token);
         }
         catch (OperationCanceledException)
         {
@@ -276,7 +293,10 @@ public sealed class ValorantLiveViewModel : ObservableObject
         // Sélection d'agents : relu toutes les 4 s (un agent survolé peut changer) ; en partie, toutes les 20 s.
         _timer.Interval = TimeSpan.FromSeconds(match?.InAgentSelect == true ? 4 : 20);
         if (match?.MatchId != _match?.MatchId)
+        {
             _open.Clear();
+            _trackedHits = [];
+        }
         foreach (var item in Allies.Concat(Enemies))
             if (item.IsOpen)
                 _open.Add(item.Puuid);
@@ -297,6 +317,7 @@ public sealed class ValorantLiveViewModel : ObservableObject
             item.LoadStats();
             if (_open.Contains(p.Puuid))
                 item.SetOpen(true);
+            item.TrackedText = _trackedHits.GetValueOrDefault(p.Puuid) ?? "";
         }
 
         foreach (var name in new[]
@@ -305,6 +326,45 @@ public sealed class ValorantLiveViewModel : ObservableObject
                      nameof(StateText), nameof(QueueName), nameof(IdleText),
                  })
             OnPropertyChanged(name);
+    }
+
+    // Skin tracker : alliés (pas toi) qui ont équipé un skin traqué → « Vandal Prime, Phantom Oni ».
+    private Dictionary<string, string> _trackedHits = [];
+    private string? _trackedKey;
+
+    /// <summary>
+    /// Lit une fois par phase (sélection, puis partie) les skins équipés de toute la partie et signale les alliés
+    /// qui ont un skin du skin tracker. Pas d'appel si la liste est vide.
+    /// </summary>
+    private async Task FindTrackedAsync(ValorantLiveMatch match, CancellationToken ct)
+    {
+        var tracked = ValorantLoadoutService.Tracked();
+        // Relu aussi si la liste a changé pendant la partie.
+        var key = $"{match.MatchId}:{match.InAgentSelect}:{string.Join(",", tracked.Order())}";
+        if (key == _trackedKey)
+            return;
+        var hits = new Dictionary<string, string>();
+        if (tracked.Count > 0)
+        {
+            try
+            {
+                var all = await ValorantLiveService.AllSkinsAsync(match.MatchId, match.InAgentSelect, Loc.IsEnglish ? "en-US" : "fr-FR", ct);
+                foreach (var p in match.Players.Where(p => p.IsAlly && !p.IsMe))
+                    if (all.GetValueOrDefault(p.Puuid)?.Where(s => tracked.Contains(s.SkinId)).Select(s => s.Name).ToList() is { Count: > 0 } names)
+                        hits[p.Puuid] = string.Join(", ", names);
+            }
+            catch (Exception ex) when (ex is ValorantException or HttpRequestException or System.Text.Json.JsonException)
+            {
+                // Loadouts pas encore prêts (début de sélection) : réessayé à l'actualisation suivante.
+                return;
+            }
+        }
+        if (ct.IsCancellationRequested || _match?.MatchId != match.MatchId)
+            return;
+        _trackedKey = key;
+        _trackedHits = hits;
+        foreach (var item in Allies.Concat(Enemies))
+            item.TrackedText = hits.GetValueOrDefault(item.Puuid) ?? "";
     }
 
     // Groupes (2 joueurs ou plus), dans l'ordre : alliés en tons froids (violet, cyan, indigo),

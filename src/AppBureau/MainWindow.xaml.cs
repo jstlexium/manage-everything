@@ -116,6 +116,7 @@ public sealed partial class MainWindow : Window
 
     private void NavigateToSelection()
     {
+        _ = CheckForUpdateAsync(); // la barre est reproposée sur chaque page, pas seulement dans les Paramètres
         var key = ProfilesNav.IsChecked == true ? "Profiles"
             : FortniteNav.IsChecked == true ? "Fortnite"
             : ValorantNav.IsChecked == true ? "Valorant"
@@ -392,18 +393,27 @@ public sealed partial class MainWindow : Window
     // ======================= Mise à jour =======================
 
     private string? _updateUrl;
+    private (Version Version, string Url)? _knownUpdate;
+    private DateTime _lastUpdateCheck;
 
     private async Task CheckForUpdateAsync()
     {
         if (UpdateBar.IsOpen) // déjà proposée, ou téléchargement en cours
             return;
-        if (await Updater.CheckAsync() is { } update)
+        // GitHub sans compte : 60 requêtes/h. Une vérification toutes les 15 min au plus ; entre-temps on repropose la dernière trouvée.
+        if (_knownUpdate is null && DateTime.UtcNow - _lastUpdateCheck > TimeSpan.FromMinutes(15))
+        {
+            _lastUpdateCheck = DateTime.UtcNow;
+            _knownUpdate = await Updater.CheckAsync();
+        }
+        if (_knownUpdate is { } update)
             OfferUpdate(update.Version, update.Url);
     }
 
     /// <summary>Ouvre la barre « Mise à jour disponible » (lancement, retour du tray, bouton des Paramètres).</summary>
     internal void OfferUpdate(Version version, string url)
     {
+        _knownUpdate = (version, url);
         if (UpdateBar.IsOpen)
             return;
         _updateUrl = url;

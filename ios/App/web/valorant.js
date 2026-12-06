@@ -379,13 +379,19 @@ async function bundleSheet(cat, info, items, s) {
 // ======================= Casier =======================
 // Équiper = relire playerloadout puis le renvoyer modifié (PUT, même version), comme le salon du jeu : le jeu n'a pas besoin d'être lancé.
 const WISH = 'val-wish';
-const wishlist = () => { try { return new Set(JSON.parse(localStorage.getItem(WISH)) || []); } catch { return new Set(); } };
-function toggleWish(id) {
-  const w = wishlist();
+// Skin tracker : skins à repérer chez tes alliés dans le Tracker Live.
+const TRACK = 'val-track';
+const idSet = (key) => { try { return new Set(JSON.parse(localStorage.getItem(key)) || []); } catch { return new Set(); } };
+function toggleId(key, id) {
+  const w = idSet(key);
   if (w.has(id)) w.delete(id); else w.add(id);
-  try { localStorage.setItem(WISH, JSON.stringify([...w])); } catch { /* sans stockage */ }
+  try { localStorage.setItem(key, JSON.stringify([...w])); } catch { /* sans stockage */ }
   return w.has(id);
 }
+const wishlist = () => idSet(WISH);
+const toggleWish = (id) => toggleId(WISH, id);
+const tracked = () => idSet(TRACK);
+const toggleTracked = (id) => toggleId(TRACK, id);
 
 async function loadLocker(s) {
   const [levels, chromas] = await Promise.all([ownedSet(s, V.skinLevelType), ownedSet(s, V.chromaType)]);
@@ -420,7 +426,10 @@ function skinActions(cat, st, sk, changed) {
   const star = h('button.btn.ghost.small', {
     onclick: () => { star.textContent = tr(toggleWish(sk.id) ? '★ Favori' : '☆ Ajouter aux favoris'); changed(); },
   }, wishlist().has(sk.id) ? '★ Favori' : '☆ Ajouter aux favoris');
-  const out = [star];
+  const track = h('button.btn.ghost.small', {
+    onclick: () => { track.textContent = tr(toggleTracked(sk.id) ? '◉ Traqué (retirer)' : '◎ Traquer'); changed(); },
+  }, tracked().has(sk.id) ? '◉ Traqué (retirer)' : '◎ Traquer');
+  const out = [star, track];
   if (!isOwned(cat, st, sk)) return out;
   const chromas = sk.chromas.filter((c, i) => i === 0 || st.chromas.has(c.uuid.toLowerCase()));
   for (const c of chromas.length ? chromas : [null]) {
@@ -457,6 +466,7 @@ function lockerSkinTile(cat, st, sk, changed, back) {
     onclick: () => skinSheet(sk, skinActions(cat, st, sk, changed), back),
   },
   h('div.pic', img(sk.image)), on ? h('span.badge', 'Équipé') : null, wishlist().has(sk.id) ? h('span.star', '★') : null,
+  tracked().has(sk.id) ? h('span.track', '◉') : null,
   h('div.meta', h('div.name.ellipsis', sk.name),
     h('div.sub', !owned ? 'Non possédé' : sk.chromas.length > 1 ? `${chromaCount}/${sk.chromas.length} variantes` : 'Possédé')));
 }
@@ -467,9 +477,10 @@ function skinBrowser(cat, st, title, skins, draw, mode = 'all') {
   const grid = h('div.grid');
   const fill = () => {
     const wish = wishlist();
+    const track = tracked();
     const need = words(q);
     const list = skins
-      .filter((sk) => (mode !== 'owned' || isOwned(cat, st, sk)) && (mode !== 'wish' || wish.has(sk.id))
+      .filter((sk) => (mode !== 'owned' || isOwned(cat, st, sk)) && (mode !== 'wish' || wish.has(sk.id)) && (mode !== 'track' || track.has(sk.id))
         && need.every((w) => words(sk.name).some((x) => x.startsWith(w))))
       .sort((a, b) => isOwned(cat, st, b) - isOwned(cat, st, a) || (tierOf(cat, b).rank || 0) - (tierOf(cat, a).rank || 0)
         || a.name.localeCompare(b.name));
@@ -478,7 +489,7 @@ function skinBrowser(cat, st, title, skins, draw, mode = 'all') {
       : [h('p.muted', 'Aucun skin trouvé.')]));
   };
   const changed = () => { fill(); draw(); };
-  const seg = h('div.seg', [['all', 'Tous'], ['owned', 'Possédés'], ['wish', 'Favoris']].map(([v, l]) => {
+  const seg = h('div.seg', [['all', 'Tous'], ['owned', 'Possédés'], ['wish', 'Favoris'], ['track', 'Skin tracker']].map(([v, l]) => {
     const b = h('button' + (v === mode ? '.on' : ''), { onclick: () => { mode = v; for (const x of seg.children) x.classList.toggle('on', x === b); fill(); } }, l);
     return b;
   }));
@@ -513,7 +524,8 @@ function lockerPage(cat, st, cosmetics, draw) {
     card.wide ? h('div.hero', img(card.wide), h('div.over', h('div.name', st.s.player), title.name ? h('div.small', title.name) : null)) : null,
     h('div.actions', { style: { marginTop: '10px' } },
       h('button.btn.ghost.small', { onclick: () => skinBrowser(cat, st, 'Tous les skins', allSkins, draw) }, '🔍 Tous les skins'),
-      h('button.btn.ghost.small', { onclick: () => skinBrowser(cat, st, 'Favoris', allSkins, draw, 'wish') }, `★ Favoris (${wish.size})`)),
+      h('button.btn.ghost.small', { onclick: () => skinBrowser(cat, st, 'Favoris', allSkins, draw, 'wish') }, `★ Favoris (${wish.size})`),
+      h('button.btn.ghost.small', { onclick: () => skinBrowser(cat, st, 'Skin tracker', allSkins, draw, 'track') }, `◉ Skin tracker (${tracked().size})`)),
     h('h2', 'Équipement', h('span.muted', `${owned.length} skins possédés`)),
     h('div.grid', cat.weapons.map((w) => {
       const e = gunOf(st, w.id);
@@ -1159,6 +1171,18 @@ async function liveContent(s) {
       h('div.cell', h('div.v', { style: { color: peak && peak.color || 'inherit' } }, peak ? peak.name : '—'), h('div.k', 'Pic')), lastCell),
     progress, skins);
     if (liveOpen.has(p.Subject)) { el.classList.add('open'); open(); }
+    // Skin tracker : allié (pas toi) avec un skin traqué équipé → cadre rouge + « Skin traqué : … ».
+    const want = tracked();
+    if (ally && !me && want.size) {
+      liveLoadouts(s, inGame, id).then((all) => {
+        const items = all[p.Subject] || {};
+        const hits = cat.weapons.map((w) => (((items[w.id.toLowerCase()] || {}).Sockets || {})[SOCKET_SKIN] || {}).Item)
+          .map((it) => it && cat.skin[it.ID]).filter((sk) => sk && want.has(sk.id)).map((sk) => sk.name);
+        if (!hits.length) return;
+        el.classList.add('tracked');
+        el.insertBefore(h('div.trackhit', `${tr('Skin traqué :')} ${hits.join(', ')}`), skins);
+      }).catch(() => { /* loadouts pas encore prêts : réessayé à l'actualisation suivante */ });
+    }
     statsFor(s, c, p.Subject, ph).then((x) => {
       // Acte pas encore lu en entier (Riot limite le débit) : « 45/138 parties », complété aux actualisations suivantes.
       if (!x.complete && x.total) progress.textContent = tr('{0}/{1} parties').replace('{0}', x.games).replace('{1}', x.total);
