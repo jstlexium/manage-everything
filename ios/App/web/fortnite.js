@@ -18,6 +18,7 @@ function parseOffer(e) {
   if (!name || !main) return null;
   const type = bundle ? 'Pack' : track ? track.artist || 'Piste musicale' : ((main.type || {}).displayValue || '');
   const items = [...(e.brItems || []), ...(e.instruments || []), ...(e.cars || []), ...(e.legoKits || []), ...(e.tracks || [])].map((i) => ({
+    id: (i.id || '').toLowerCase(),
     name: i.name || i.title || '',
     type: (i.type && i.type.displayValue) || i.artist || '',
     kind: (i.type && i.type.value) || '',
@@ -62,7 +63,16 @@ async function renderFnShop(ctx) {
   }
   const reset = new Date();
   reset.setUTCHours(24, 0, 0, 0);
-  const out = [h('p.muted.small', 'Nouvelle boutique dans ', countdown(reset))];
+  const wish = fnWish();
+  const ids = new Set(wish.map((f) => f.id));
+  const favs = offers.filter((o) => o.items.some((i) => ids.has(i.id)));
+  const out = [h('p.muted.small', 'Nouvelle boutique dans ', countdown(reset)),
+    h('div.actions', h('button.btn.ghost.small', { onclick: () => fnTrackSheet() }, `★ Tracker un skin (${wish.length})`))];
+  // Favori tracké en vente aujourd'hui : gros encart en tête (comme Valorant).
+  if (favs.length) {
+    out.push(h('div.favshop', h('div.small', 'Un de tes favoris est en boutique'),
+      h('div.name', favs.map((o) => `${o.name} · ${fmt(o.price)} V-Bucks`).join(', '))));
+  }
   for (const [name, list] of sections) {
     out.push(h('h2', name), h('div.grid', list.map((o) =>
       h('button.tile', { onclick: () => offerSheet(o, vbuck) },
@@ -72,6 +82,68 @@ async function renderFnShop(ctx) {
           h('span.price', img(vbuck), fmt(o.price), o.regular > o.price ? h('s', fmt(o.regular)) : null))))));
   }
   return out;
+}
+
+// ---- Tracker un skin : favoris Fortnite (localStorage fn-wish), signalés quand ils reviennent dans la boutique ----
+const FN_WISH = 'fn-wish';
+function fnWish() {
+  try { return JSON.parse(localStorage.getItem(FN_WISH)) || []; } catch { return []; }
+}
+function fnToggle(f) {
+  const list = fnWish();
+  const i = list.findIndex((x) => x.id === f.id);
+  if (i >= 0) list.splice(i, 1); else list.push(f);
+  localStorage.setItem(FN_WISH, JSON.stringify(list));
+  syncFnWatch();
+  return i < 0;
+}
+/** Android, app fermée : ShopJob.kt relit la boutique toutes les heures → notification. */
+async function syncFnWatch() {
+  if (!window.android) return;
+  const favorites = {};
+  for (const f of fnWish()) favorites[f.id] = f.name;
+  try { await call('watchShop', { game: 'fortnite', data: JSON.stringify({ favorites }) }); } catch { /* ancienne app */ }
+}
+
+/** Recherche dans tous les cosmétiques (vide = favoris actuels) ; étoile = favori. */
+function fnTrackSheet() {
+  const status = h('p.muted.small');
+  const list = h('div');
+  let seq = 0;
+  const show = (items) => list.replaceChildren(...items.map((f) => {
+    const star = h('button.btn.ghost.small');
+    const paint = () => { star.textContent = fnWish().some((x) => x.id === f.id) ? '★' : '☆'; };
+    star.onclick = () => { fnToggle(f); paint(); };
+    paint();
+    return h('div.row', { style: { margin: '6px 0' } }, h('div', { style: { width: '44px', height: '44px', flex: 'none' } }, img(f.icon)),
+      h('div', { style: { flex: '1', minWidth: '0' } }, h('div.ellipsis', f.name), h('div.muted.small', f.type)), star);
+  }));
+  const favorites = () => {
+    const wish = fnWish();
+    status.textContent = tr(wish.length ? 'Tes favoris (signalés quand ils reviennent dans la boutique) :' : 'Aucun favori : cherche un skin, puis touche l\'étoile.');
+    show(wish);
+  };
+  const run = async (q) => {
+    const mine = ++seq;
+    if (!q.trim()) return favorites();
+    status.textContent = tr('Recherche…');
+    try {
+      const r = await http(`https://fortnite-api.com/v2/cosmetics/br/search/all?matchMethod=contains&language=${PREFS.lang}&searchLanguage=${PREFS.lang}&name=${encodeURIComponent(q.trim())}`);
+      if (mine !== seq) return;
+      const found = r.status === 404 ? [] : (JSON.parse(r.text).data || []).slice(0, 60).map((i) => ({
+        id: (i.id || '').toLowerCase(), name: i.name || '', type: (i.type && i.type.displayValue) || '',
+        icon: i.images && (i.images.smallIcon || i.images.icon),
+      })).filter((f) => f.id && f.name);
+      status.textContent = found.length ? tr(`${found.length} résultat${found.length > 1 ? "s" : ""}`) : tr('Aucun cosmétique trouvé.');
+      show(found);
+    } catch (e) {
+      if (mine === seq) status.textContent = tr('Recherche impossible : ') + errorText(e);
+    }
+  };
+  const search = h('input.search', { type: 'search', placeholder: tr('Rechercher un cosmétique'),
+    onkeydown: (e) => { if (e.key === 'Enter') run(e.target.value); }, oninput: (e) => { if (!e.target.value) favorites(); } });
+  favorites();
+  openSheet(h('h3', 'Tracker un skin'), search, status, list);
 }
 
 // Comme la fiche d'un skin Valorant : une scène + une barre (l'offre, puis chaque objet du pack) ; ▶ = vidéo lue dans l'app.
@@ -311,35 +383,92 @@ async function renderFnAccount(ctx) {
     throw e;
   }
   if (ctx.live()) ctx.extra.prepend(h('button.chip', { onclick: () => epicAccountSheet() }, s.name || device.name || 'Compte'));
-  const [vbucks, stats, ranks] = await Promise.all([epicVbucks().catch(() => null), epicStats(s.accountId).catch((e) => e), epicRanks(s.accountId).catch(() => [])]);
-  const out = [
-    h('div.card.pad.row',
-      h('div.grow', h('div', { style: { fontSize: '20px', fontWeight: 750 } }, s.name || device.name), h('div.small.muted', 'Compte Epic Games')),
+  // Tracker (façon Valorant) : recherche d'un autre joueur par pseudo Epic, gardé dans fn-tracker.
+  let target = null;
+  try { target = JSON.parse(localStorage.getItem('fn-tracker')); } catch { /* rien */ }
+  const msg = h('p.small.muted');
+  const input = h('input.search', { type: 'search', placeholder: tr("Pseudo d'un autre joueur"), value: target ? target.name : '' });
+  const search = async () => {
+    const name = input.value.trim();
+    if (!name) { localStorage.removeItem('fn-tracker'); refresh(); return; }
+    msg.textContent = tr('Recherche…');
+    try {
+      const a = await epicGet(`${EPIC.account}/public/account/displayName/${encodeURIComponent(name)}`);
+      localStorage.setItem('fn-tracker', JSON.stringify({ id: a.id, name: a.displayName || name }));
+      refresh();
+    } catch (e) { msg.textContent = tr('Aucun compte Epic avec ce pseudo.'); }
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
+  const me = !target || target.id === s.accountId;
+  const id = me ? s.accountId : target.id;
+  const name = me ? s.name || device.name : target.name;
+  const [vbucks, stats, ranks] = await Promise.all([me ? epicVbucks().catch(() => null) : null, epicStats(id).catch((e) => e), epicRanks(id).catch(() => [])]);
+  const out = [h('div.row', { style: { gap: '8px', marginBottom: '6px' } }, input, h('button.btn', { onclick: search }, 'Chercher'),
+    me ? null : h('button.btn.ghost', { onclick: () => { localStorage.removeItem('fn-tracker'); refresh(); } }, 'Moi')), msg];
+
+  // Profil : meilleur rang actuel (toutes files) et pic, comme la carte de rang Valorant.
+  const rankColor = (d) => d < 3 ? '#b07a4f' : d < 6 ? '#a8b4c0' : d < 9 ? '#e8b93a' : d < 12 ? '#4fc3c9' : d < 15 ? '#4f8cf0' : d === 15 ? '#c9c9d6' : d === 16 ? '#f07a3a' : '#b36bf0';
+  // Icônes officielles des divisions (wiki Fortnite sur Fandom) : Bronze I … Diamant III, Élite, Champion, Unreal.
+  const FN_RANK_ICONS = ['4/44/Bronze_I', '9/92/Bronze_II', '7/74/Bronze_III', 'c/c3/Silver_I', '1/1d/Silver_II', '0/0a/Silver_III',
+    '3/37/Gold_I', 'f/fb/Gold_II', 'c/cf/Gold_III', '2/2a/Platinum_I', '3/3e/Platinum_II', '3/30/Platinum_III',
+    '9/98/Diamond_I', 'd/db/Diamond_II', 'e/e1/Diamond_III', '2/2e/Elite', '2/2a/Champion', '6/6c/Unreal'];
+  const badge = (d, size) => d >= 0
+    ? h('img', { src: `https://static.wikia.nocookie.net/fortnite/images/${FN_RANK_ICONS[Math.min(d, 17)]}_-_Icon_-_Fortnite.png/revision/latest/scale-to-width-down/128`,
+      alt: '', style: { width: size + 'px', height: size + 'px', objectFit: 'contain', flex: 'none' } })
+    : h('div', { style: { width: size + 'px', height: size + 'px', borderRadius: '50%', flex: 'none', background: 'var(--panel2)' } });
+  const best = ranks.filter((r) => r.currentDivision >= 0).sort((x, y) => y.currentDivision - x.currentDivision || y.promotionProgress - x.promotionProgress)[0];
+  const peak = ranks.filter((r) => r.highestDivision >= 0).sort((x, y) => y.highestDivision - x.highestDivision)[0];
+  const all = Array.isArray(stats) && stats.find((m) => m.mode === 'Toutes');
+  const kd = (m) => (m.matches - m.wins > 0 ? m.kills / (m.matches - m.wins) : m.kills).toFixed(2);
+  const stat = (k, v, color) => h('div.stat', h('div.k', k), h('div.v', color ? { style: { color } } : null, v));
+  const progress = best ? Math.max(0, Math.min(1, best.promotionProgress || 0)) * 100 : 0;
+  out.push(h('div.card.pad',
+    h('div.row', h('div.grow', h('div', { style: { fontSize: '20px', fontWeight: 750 } }, name), h('div.small.muted', me ? 'Compte Epic Games' : 'Autre joueur')),
       vbucks != null ? h('span.chip', { style: { fontSize: '16px' } }, img('https://fortnite-api.com/images/vbuck.png'), fmt(vbucks)) : null),
-  ];
+    h('div.rank', { style: { marginTop: '12px' } }, badge(best ? best.currentDivision : -1, 56),
+      h('div.grow',
+        h('div', { style: { fontSize: '20px', fontWeight: 750, color: best ? rankColor(best.currentDivision) : 'inherit' } }, best ? fnDivision(best.currentDivision) : 'Non classé'),
+        best ? h('div.bar', { style: { margin: '4px 0' } }, h('div', { style: { width: progress + '%' } })) : null,
+        h('div.small.muted', best ? fnQueueName(best.rankingType) : 'Aucune partie classée'))),
+    h('div.grid', { style: { marginTop: '12px' } },
+      h('div.stat', h('div.k', 'Pic'), h('div.row', peak ? badge(peak.highestDivision, 26) : null,
+        h('div.v', { style: { fontSize: '15px' } }, peak ? fnDivision(peak.highestDivision) : '—'))),
+      all ? stat('Parties', fmt(all.matches)) : null,
+      all ? stat('Victoires %', (100 * all.wins / all.matches).toFixed(1) + ' %') : null,
+      all ? stat('K/D', kd(all)) : null)));
+
   if (ranks.length) {
-    out.push(h('h2', 'Classé'), h('div.list', ranks.map((r) => {
-      const progress = Math.max(0, Math.min(1, r.promotionProgress || 0)) * 100;
+    out.push(h('h2', 'Rang par file'), h('div.list', ranks.map((r) => {
+      const p = Math.max(0, Math.min(1, r.promotionProgress || 0)) * 100;
       return h('div.card.pad',
-        h('div.row', h('b.grow', fnQueueName(r.rankingType)), h('span', fnDivision(r.currentDivision))),
-        h('div.bar', { style: { margin: '8px 0 4px' } }, h('div', { style: { width: progress + '%' } })),
+        h('div.row', badge(r.currentDivision, 36), h('b.grow', fnQueueName(r.rankingType)),
+          h('span', { style: { color: rankColor(r.currentDivision), fontWeight: 650 } }, fnDivision(r.currentDivision))),
+        h('div.bar', { style: { margin: '8px 0 4px' } }, h('div', { style: { width: p + '%' } })),
         h('div.small.muted', r.currentDivision >= 17 && r.currentPlayerRanking ? `#${fmt(r.currentPlayerRanking)} Unreal`
-          : `${Math.round(progress)} % · meilleur : ${fnDivision(r.highestDivision)}`));
+          : `${Math.round(p)} % · meilleur : ${fnDivision(r.highestDivision)}`));
     })));
   }
-  out.push(h('h2', 'Stats Battle Royale', h('span.muted', 'depuis toujours')));
+  out.push(h('h2', 'Statistiques', h('span.muted', 'depuis toujours')));
   if (stats instanceof Error) out.push(errorBox(stats));
   else if (!stats.length) out.push(h('p.muted', 'Aucune partie trouvée.'));
   else {
-    out.push(h('div.list', stats.map((m) => h('div.card.pad',
-      h('b', m.mode),
+    out.push(h('div.grid',
+      stat('Parties', fmt(all.matches)),
+      stat('Victoires %', (100 * all.wins / all.matches).toFixed(1) + ' %'),
+      stat('Top 1', fmt(all.wins), '#f5c518'),
+      stat('K/D', kd(all)),
+      stat('Éliminations', fmt(all.kills)),
+      stat('Élim. / partie', (all.kills / all.matches).toFixed(1)),
+      stat('Heures', fmt(Math.round(all.minutes / 60)))));
+    out.push(h('h2', 'Par mode'), h('div.list', stats.filter((m) => m !== all).map((m) => h('div.card.pad',
+      h('div.row', h('b.grow', m.mode), h('span.muted', `${fmt(m.matches)} parties`)),
       h('div.grid3', { style: { marginTop: '8px' } },
-        h('div.stat', h('div.k', 'Parties'), h('div.v', fmt(m.matches))),
-        h('div.stat', h('div.k', 'Victoires'), h('div.v', fmt(m.wins))),
-        h('div.stat', h('div.k', '% victoire'), h('div.v', (100 * m.wins / m.matches).toFixed(1))),
-        h('div.stat', h('div.k', 'Éliminations'), h('div.v', fmt(m.kills))),
-        h('div.stat', h('div.k', 'K/D'), h('div.v', (m.matches - m.wins > 0 ? m.kills / (m.matches - m.wins) : m.kills).toFixed(2))),
-        h('div.stat', h('div.k', 'Heures'), h('div.v', fmt(Math.round(m.minutes / 60)))))))));
+        stat('Top 1', fmt(m.wins), '#f5c518'),
+        stat('% victoire', (100 * m.wins / m.matches).toFixed(1)),
+        stat('K/D', kd(m)),
+        stat('Éliminations', fmt(m.kills)),
+        stat('Élim. / partie', (m.kills / m.matches).toFixed(1)),
+        stat('Heures', fmt(Math.round(m.minutes / 60))))))));
   }
   out.push(h('div.center', { style: { marginTop: '20px' } },
     h('button.btn.ghost', { onclick: async () => { await epicDisconnect(); refresh(); } }, 'Se déconnecter')));
@@ -350,6 +479,6 @@ GAMES.push({
   id: 'fortnite', name: 'Fortnite', label: 'Fortnite', zoom: 0.65,
   tabs: [
     { id: 'shop', label: 'Boutique', render: renderFnShop },
-    { id: 'account', label: 'Mon compte', render: renderFnAccount },
+    { id: 'account', label: 'Tracker', render: renderFnAccount },
   ],
 });

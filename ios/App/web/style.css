@@ -59,6 +59,7 @@ main { padding: 4px 16px 24px; }
 
 h2 { margin: 18px 0 8px; font-size: 18px; display: flex; align-items: baseline; gap: 8px; }
 h2 .muted { font-size: 13px; font-weight: 500; }
+h2 img.mini { align-self: center; } /* icône centrée sur le titre (baseline la décale) */
 .muted { color: var(--dim); }
 .small { font-size: 13px; }
 .center { text-align: center; }

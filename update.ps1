@@ -55,8 +55,15 @@ if ($LASTEXITCODE -ne 0) { throw 'La release GitHub a échoué.' }
 try {
     $envFile = Join-Path $PSScriptRoot '..\..\discord-server\.env'
     $token = (Get-Content $envFile -Encoding UTF8 | ConvertFrom-StringData).DISCORD_TOKEN
+    # Changelog entier en puces : titre en gras, « - » → « • », lignes vides et Co-Authored-By retirées ; 2000 caractères max (Discord).
+    $lines = @(($Message -split "`r?`n") | Where-Object { $_.Trim() -and $_ -notmatch '^\s*Co-Authored-By:' })
+    $log = (@("**$($lines[0].Trim())**") + ($lines | Select-Object -Skip 1 | ForEach-Object { $_.Trim() -replace '^[-*]\s*', '• ' })) -join "`n"
+    $link = "https://github.com/jstlexium/manage-everything/releases/tag/v$version"
+    $head = "<@&1579097187722338374> 💻 **Nouvelle version PC : $version**`n"
+    $max = 2000 - $head.Length - $link.Length - 2
+    if ($log.Length -gt $max) { $log = $log.Substring(0, $max - 1) + '…' }
     $body = @{
-        content = "<@&1579097187722338374> 💻 **Nouvelle version PC : $version**`n$(($Message -split "`n")[0])`nhttps://github.com/jstlexium/manage-everything/releases/tag/v$version"
+        content = "$head$log`n$link"
         allowed_mentions = @{ roles = @('1579097187722338374') }
     } | ConvertTo-Json
     Invoke-RestMethod 'https://discord.com/api/v10/channels/1579098272298045541/messages' -Method Post `

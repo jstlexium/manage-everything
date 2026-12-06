@@ -35,10 +35,10 @@ async function renderSettings() {
       onclick: () => { setPref('theme', p.id); applyTheme(p.id); refresh(); },
     }, h('span.sw', { style: { background: p.accent, borderColor: p.bg } }), p.name)));
   return [
-    h('h2', img('icons/valorant.png', 'mini'), 'Riot Games'),
+    h('h2', img('icons/valorant.png', 'mini'), 'Valorant'),
     accountSwitcher(riotA.list.map((x) => ({ id: x.puuid, name: x.player, expired: x.puuid === riotA.active && !riot })), riotA.active,
       { use: (id) => Riot.use(id), add: () => Riot.add(), remove: (id) => Riot.remove(id) }, 'Ajouter un compte Riot'),
-    h('h2', img('icons/fortnite.png', 'mini'), 'Epic Games'),
+    h('h2', img('icons/epic.png', 'mini'), 'Epic Games'),
     accountSwitcher(epicA.list.map((x) => ({ id: x.accountId, name: x.name })), epicA.active,
       { use: epicUse, add: epicConnect, remove: epicDisconnect }, 'Ajouter un compte Epic'),
     h('p.small.muted', 'Les connexions se font sur les pages officielles : l\'app ne voit jamais tes mots de passe.'),

@@ -157,8 +157,10 @@ class MainActivity : Activity() {
                     reply(true, null)
                 }
                 // Favoris à surveiller en boutique (ShopJob) ; demande l'autorisation des notifications s'il y en a.
+                // game = "fortnite" : favoris Fortnite {favorites: {id: nom}}, fichier à part.
                 "watchShop" -> bg {
-                    ShopJob.watchFile(this@MainActivity).writeText(m.optString("data"))
+                    (if (m.optString("game") == "fortnite") ShopJob.fortniteFile(this@MainActivity) else ShopJob.watchFile(this@MainActivity))
+                        .writeText(m.optString("data"))
                     ShopJob.schedule(this@MainActivity)
                     val hasFavs = (JSONObject(m.optString("data")).optJSONObject("favorites")?.length() ?: 0) > 0
                     if (hasFavs && Build.VERSION.SDK_INT >= 33

@@ -28,16 +28,41 @@ public sealed class FortniteMatchItem(FortniteMatch m)
     public string When => m.Date == DateTimeOffset.MinValue ? "" : FortniteTrackerViewModel.Ago(m.Date);
     public string DateTooltip => m.Date.ToLocalTime().ToString("f", Loc.Culture);
 
-    public Brush ResultBrush => new SolidColorBrush(m.Won ? Color.FromArgb(255, 0xF5, 0xC5, 0x18)
+    private Color ResultColor => m.Won ? Color.FromArgb(255, 0xF5, 0xC5, 0x18)
         : m.Placement is > 0 and <= 10 ? Color.FromArgb(255, 0x3F, 0xC1, 0x7A)
-        : Color.FromArgb(255, 0x6B, 0x6B, 0x7A));
+        : Color.FromArgb(255, 0x6B, 0x6B, 0x7A);
+
+    public Brush ResultBrush => new SolidColorBrush(ResultColor);
+    public Brush ResultTint => new SolidColorBrush(ResultColor with { A = 0x1F });
 
     public override string ToString() => $"{ResultText}, {m.Kills} kills, {When}";
+}
+
+/// <summary>Un jour de l'historique : date, nombre de parties, top 1 // top 10, puis les totaux du jour.</summary>
+public sealed class FortniteDayGroup(DateTime day, IReadOnlyList<FortniteMatch> matches)
+{
+    public List<FortniteMatchItem> Matches { get; } = matches.Select(m => new FortniteMatchItem(m)).ToList();
+
+    public string DayText { get; } = (DateTime.Now.Date - day).Days switch
+    {
+        0 => Loc.T("Aujourd'hui"),
+        1 => Loc.T("Hier"),
+        _ => day.ToString(Loc.IsEnglish ? "MMM d" : "d MMM", Loc.Culture),
+    };
+
+    public string CountText { get; } = matches.Count.ToString(Loc.Culture);
+    public string WinsText { get; } = Loc.F("{0} TOP 1", matches.Count(m => m.Won));
+    public string Top10Text { get; } = Loc.F("{0} TOP 10", matches.Count(m => m.Placement is > 0 and <= 10));
+    public string Kills { get; } = matches.Sum(m => m.Kills).ToString(Loc.Culture);
+    public string Damage { get; } = GameFormat.Price(matches.Sum(m => m.DamageDealt));
+    public string Accuracy { get; } = (matches.Average(m => m.Accuracy) * 100).ToString("0", Loc.Culture) + " %";
+    public override string ToString() => $"{DayText} {CountText} {WinsText}";
 }
 
 /// <summary>Une ligne du tableau des stats (un mode de jeu).</summary>
 public sealed class FortniteModeItem(EpicModeStats s)
 {
+    public EpicModeStats Stats => s;
     public string Mode => Loc.T(s.Mode);
     public string Matches => GameFormat.Price(s.Matches);
     public string Wins => GameFormat.Price(s.Wins);
@@ -86,6 +111,18 @@ public sealed class FortniteRankItem(EpicRank r)
         _ => Loc.T("Unreal"),
     };
 
+    // Icônes officielles des divisions (wiki Fortnite sur Fandom), dans l'ordre : Bronze I … Diamant III, Élite, Champion, Unreal.
+    private static readonly string[] IconPaths =
+    [
+        "4/44/Bronze_I", "9/92/Bronze_II", "7/74/Bronze_III", "c/c3/Silver_I", "1/1d/Silver_II", "0/0a/Silver_III",
+        "3/37/Gold_I", "f/fb/Gold_II", "c/cf/Gold_III", "2/2a/Platinum_I", "3/3e/Platinum_II", "3/30/Platinum_III",
+        "9/98/Diamond_I", "d/db/Diamond_II", "e/e1/Diamond_III", "2/2e/Elite", "2/2a/Champion", "6/6c/Unreal",
+    ];
+
+    public static ImageSource? Icon(int division, int size) => division < 0 ? null : GameFormat.Image(
+        $"https://static.wikia.nocookie.net/fortnite/images/{IconPaths[Math.Min(division, 17)]}_-_Icon_-_Fortnite.png/revision/latest/scale-to-width-down/128", size);
+
+    public ImageSource? RankIcon => Icon(r.Division, 40);
     public string Rank => Name(r.Division);
     public string Best => Loc.F("Meilleur : {0}", Name(r.HighestDivision));
     public double Progress => Math.Clamp(r.Progress, 0, 1) * 100;
@@ -119,6 +156,7 @@ public sealed class FortniteTrackerViewModel : ObservableObject, IDisposable
 
     private readonly DispatcherQueueTimer _timer;
     private readonly List<FortniteMatch> _matches = [];
+    private List<string> _shownFiles = [];
     private CancellationTokenSource? _cts;
     private bool _started;
     private bool _isLoading;
@@ -136,7 +174,7 @@ public sealed class FortniteTrackerViewModel : ObservableObject, IDisposable
         LoadMatchCache();
     }
 
-    public ObservableCollection<FortniteMatchItem> Matches { get; } = [];
+    public ObservableCollection<FortniteDayGroup> Days { get; } = [];
     public ObservableCollection<FortniteModeItem> Modes { get; } = [];
     public ObservableCollection<FortniteRankItem> Ranks { get; } = [];
 
@@ -155,7 +193,11 @@ public sealed class FortniteTrackerViewModel : ObservableObject, IDisposable
     public string AccountName
     {
         get => _accountName;
-        private set => SetProperty(ref _accountName, value);
+        private set
+        {
+            if (SetProperty(ref _accountName, value))
+                OnPropertyChanged(nameof(HeroName));
+        }
     }
 
     /// <summary>Pseudo d'un autre joueur à chercher (vide = moi).</summary>
@@ -169,7 +211,11 @@ public sealed class FortniteTrackerViewModel : ObservableObject, IDisposable
     public string ShownPlayer
     {
         get => _shownPlayer;
-        private set => SetProperty(ref _shownPlayer, value);
+        private set
+        {
+            if (SetProperty(ref _shownPlayer, value))
+                OnPropertyChanged(nameof(HeroName));
+        }
     }
 
     public bool IsLoading
@@ -191,8 +237,36 @@ public sealed class FortniteTrackerViewModel : ObservableObject, IDisposable
     public bool HasMessage => _message.Length > 0;
     public bool HasModes => Modes.Count > 0;
     public bool HasRanks => Ranks.Count > 0;
-    public bool HasMatches => Matches.Count > 0;
-    public bool NoMatches => Matches.Count == 0;
+    public bool HasMatches => _matches.Count > 0;
+    public bool NoMatches => _matches.Count == 0;
+
+    // ---- Profil (bandeau, comme la carrière Valorant) : meilleur rang actuel et pic, toutes files confondues ----
+    private EpicRank? _best;
+    private EpicRank? _peak;
+    public string HeroName => _shownPlayer.Length > 0 ? _shownPlayer : _accountName.Length > 0 ? _accountName : Loc.T("Tracker Fortnite");
+    public string RankName => _best is { } r ? FortniteRankItem.Name(r.Division) : Loc.T("Non classé");
+    public string RankQueue => _best is { } r ? new FortniteRankItem(r).Queue : Loc.T("Aucune partie classée");
+    public string RankDetail => _best is { } r ? new FortniteRankItem(r).ProgressText : "";
+    public double RankProgress => _best is { } r ? Math.Clamp(r.Progress, 0, 1) * 100 : 0;
+    public Brush RankBrush => _best is { } r ? new FortniteRankItem(r).Color : new SolidColorBrush(Color.FromArgb(255, 0x9A, 0x9A, 0xA8));
+    public ImageSource? RankIcon => FortniteRankItem.Icon(_best?.Division ?? -1, 84);
+    public bool HasPeak => _peak is not null;
+    public string PeakName => _peak is { } r ? FortniteRankItem.Name(r.HighestDivision) : "";
+    public string PeakQueue => _peak is { } r ? new FortniteRankItem(r).Queue : "";
+    public Brush? PeakBrush => _peak is { } r ? new FortniteRankItem(r with { Division = r.HighestDivision }).Color : null;
+    public ImageSource? PeakIcon => FortniteRankItem.Icon(_peak?.HighestDivision ?? -1, 46);
+
+    // ---- Statistiques depuis toujours (tous modes additionnés) ----
+    private int Sum(Func<EpicModeStats, int> f) => Modes.Sum(m => f(m.Stats));
+    public string TotalMatches => GameFormat.Price(Sum(s => s.Matches));
+    public string TotalHours => Loc.F("{0} h de jeu", GameFormat.Price(Sum(s => s.Minutes) / 60));
+    public double TotalWinRate => Sum(s => s.Matches) is > 0 and var n ? 100.0 * Sum(s => s.Wins) / n : 0;
+    public string TotalWinRateText => TotalWinRate.ToString("0.0", Loc.Culture) + " %";
+    public string TotalWins => GameFormat.Price(Sum(s => s.Wins));
+    public string TotalKd => (Sum(s => s.Matches - s.Wins) is > 0 and var d ? (double)Sum(s => s.Kills) / d : Sum(s => s.Kills)).ToString("0.00", Loc.Culture);
+    public string TotalKills => GameFormat.Price(Sum(s => s.Kills));
+    public string TotalKillsPerMatch => (Sum(s => s.Matches) is > 0 and var n ? (double)Sum(s => s.Kills) / n : 0).ToString("0.0", Loc.Culture);
+    public string TotalTop10 => GameFormat.Price(Sum(s => s.Top10));
 
     // ---- Résumé des dernières parties (20 au plus) ----
     public ObservableCollection<StatTile> Tiles { get; } = [];
@@ -269,6 +343,7 @@ public sealed class FortniteTrackerViewModel : ObservableObject, IDisposable
         ShownPlayer = "";
         Modes.Clear();
         Ranks.Clear();
+        _best = _peak = null;
         Message = "";
         RaiseEpic();
         EpicConnectionChanged?.Invoke();
@@ -313,6 +388,8 @@ public sealed class FortniteTrackerViewModel : ObservableObject, IDisposable
             Ranks.Clear();
             foreach (var r in ranks)
                 Ranks.Add(new FortniteRankItem(r));
+            _best = ranks.Where(r => r.Division >= 0).MaxBy(r => (r.Division, r.Progress));
+            _peak = ranks.Where(r => r.HighestDivision >= 0).MaxBy(r => r.HighestDivision);
             if (stats.Count == 0)
                 Message = Loc.F("Aucune stat Battle Royale pour {0} (stats privées ou aucune partie).", name);
             RaiseEpic();
@@ -352,8 +429,11 @@ public sealed class FortniteTrackerViewModel : ObservableObject, IDisposable
 
     private void RaiseEpic()
     {
-        OnPropertyChanged(nameof(HasModes));
-        OnPropertyChanged(nameof(HasRanks));
+        foreach (var name in new[] { nameof(HasModes), nameof(HasRanks), nameof(HeroName), nameof(RankName), nameof(RankQueue),
+                     nameof(RankDetail), nameof(RankProgress), nameof(RankBrush), nameof(RankIcon), nameof(PeakIcon), nameof(HasPeak), nameof(PeakName), nameof(PeakQueue),
+                     nameof(PeakBrush), nameof(TotalMatches), nameof(TotalHours), nameof(TotalWinRate), nameof(TotalWinRateText),
+                     nameof(TotalWins), nameof(TotalKd), nameof(TotalKills), nameof(TotalKillsPerMatch), nameof(TotalTop10) })
+            OnPropertyChanged(name);
     }
 
     // ======================= Replays =======================
@@ -391,11 +471,12 @@ public sealed class FortniteTrackerViewModel : ObservableObject, IDisposable
             }
         }
 
-        if (Matches.Count == _matches.Count && Matches.Select(i => i.Match.File).SequenceEqual(_matches.Select(m => m.File)))
+        if (_shownFiles.SequenceEqual(_matches.Select(m => m.File)))
             return;
-        Matches.Clear();
-        foreach (var m in _matches)
-            Matches.Add(new FortniteMatchItem(m));
+        _shownFiles = _matches.Select(m => m.File).ToList();
+        Days.Clear();
+        foreach (var day in _matches.GroupBy(m => m.Date.ToLocalTime().Date))
+            Days.Add(new FortniteDayGroup(day.Key, day.ToList()));
         UpdateTiles();
         foreach (var name in new[] { nameof(HasMatches), nameof(NoMatches), nameof(RecentTitle) })
             OnPropertyChanged(name);

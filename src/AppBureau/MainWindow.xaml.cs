@@ -83,6 +83,10 @@ public sealed partial class MainWindow : Window
                 string.Join("\n", hits.Select(s => $"{s.Name} · {ViewModels.GameFormat.Price(s.Price)} VP")));
             _ = Games.DiscordAlerts.NotifyAsync(store, hits);
         };
+        // Cosmétique tracké revenu dans la boutique Fortnite.
+        Games.FortniteFavorites.FavoritesInShop += hits =>
+            _tray.Notify(Loc.T("Favori Fortnite en boutique"),
+                string.Join("\n", hits.Select(o => $"{o.Name} · {ViewModels.GameFormat.Price(o.FinalPrice)} V-Bucks")));
 
         // Menu : nom du profil actif à côté de « Profils ».
         ProfileStore.ActiveChanged += UpdateProfileBadge;

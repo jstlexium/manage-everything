@@ -44,6 +44,7 @@ class ShopJob : JobService() {
         private const val VP = "85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741"
 
         fun watchFile(ctx: Context) = File(File(ctx.filesDir, "data"), "shop-watch.json")
+        fun fortniteFile(ctx: Context) = File(File(ctx.filesDir, "data"), "fortnite-watch.json")
 
         /** Vérification horaire, gardée après un redémarrage du téléphone. */
         fun schedule(ctx: Context) {
@@ -57,6 +58,7 @@ class ShopJob : JobService() {
         }
 
         fun check(ctx: Context) {
+            try { checkFortnite(ctx) } catch (_: Exception) { }
             val f = watchFile(ctx)
             if (!f.exists()) return
             val w = JSONObject(f.readText())
@@ -109,11 +111,32 @@ class ShopJob : JobService() {
             }
         }
 
-        private fun notify(ctx: Context, title: String, text: String) {
+        /** Favoris Fortnite (ids de cosmétiques, minuscules) dans la boutique du jour, commune à tous : pas de compte. */
+        private fun checkFortnite(ctx: Context) {
+            val f = fortniteFile(ctx)
+            if (!f.exists()) return
+            val favs = JSONObject(f.readText()).optJSONObject("favorites") ?: return
+            if (favs.length() == 0) return
+            val shop = JSONObject(post("https://fortnite-api.com/v2/shop", emptyMap(), null)).optJSONObject("data") ?: return
+            val hits = shop.optJSONArray("entries").objects().mapNotNull { e ->
+                val names = e.optJSONArray("brItems").objects().mapNotNull { favs.optString(it.optString("id").lowercase()).ifEmpty { null } }
+                if (names.isEmpty()) null else "${names.distinct().joinToString(", ")} · ${e.optInt("finalPrice")} V-Bucks"
+            }.distinct()
+            if (hits.isEmpty()) return
+
+            // Une fois par jour de boutique et par liste trouvée.
+            val key = "${shop.optString("date").take(10)}:${hits.sorted()}"
+            val prefs = ctx.getSharedPreferences("shop", Context.MODE_PRIVATE)
+            if (prefs.getString("notified-fn", null) == key) return
+            prefs.edit().putString("notified-fn", key).apply()
+            notify(ctx, "Favori Fortnite en boutique", hits.joinToString("\n"), 2)
+        }
+
+        private fun notify(ctx: Context, title: String, text: String, id: Int = 1) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel("shop", "Favoris en boutique", NotificationManager.IMPORTANCE_DEFAULT))
             val open = PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-            nm.notify(1, Notification.Builder(ctx, "shop")
+            nm.notify(id, Notification.Builder(ctx, "shop")
                 .setSmallIcon(android.R.drawable.btn_star_big_on)
                 .setContentTitle(title)
                 .setContentText(text)

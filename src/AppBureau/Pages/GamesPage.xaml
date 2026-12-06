@@ -403,6 +403,14 @@
                         </ComboBox>
                         <StackPanel x:Name="ShopStatus" Grid.Row="1" Grid.Column="2" Orientation="Horizontal" Spacing="8"
                                     VerticalAlignment="Center" Margin="6,0,0,0">
+                            <!-- Tracker un skin : favoris signalés quand ils reviennent dans la boutique. -->
+                            <Button Style="{StaticResource AppToolbarButtonStyle}" Click="FortniteTrackSkin_Click"
+                                    l:Tr.ToolTip="Choisis des cosmétiques en favori : tu es prévenu quand l'un d'eux revient dans la boutique">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE734;" FontSize="13" />
+                                    <TextBlock Text="{x:Bind Fortnite.TrackText, Mode=OneWay}" />
+                                </StackPanel>
+                            </Button>
                             <ProgressRing Width="14" Height="14" IsActive="{x:Bind Fortnite.IsLoading, Mode=OneWay}"
                                           Visibility="{x:Bind Fortnite.IsLoading, Mode=OneWay}" />
                             <TextBlock Text="{x:Bind Fortnite.Status, Mode=OneWay}" FontSize="12" TextTrimming="CharacterEllipsis"
@@ -436,6 +444,25 @@
                               ItemContainerStyle="{StaticResource ShopContainerStyle}"
                               SelectionMode="None" IsItemClickEnabled="True" ItemClick="ShopGrid_ItemClick"
                               Padding="16,8,6,16">
+                        <!-- Favori tracké en vente aujourd'hui. -->
+                        <GridView.Header>
+                            <Border Padding="14,10,18,10" Margin="0,6,10,4" CornerRadius="10" Background="#33F5D27A" BorderBrush="#FFF5D27A" BorderThickness="2"
+                                    Visibility="{x:Bind Fortnite.HasFavorites, Mode=OneWay}">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE735;" FontSize="26" VerticalAlignment="Center" Foreground="#FFF5D27A" />
+                                    <StackPanel Grid.Column="1" Spacing="1">
+                                        <TextBlock l:Tr.Text="UN DE TES FAVORIS EST EN BOUTIQUE" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40"
+                                                   Foreground="#FFF5D27A" />
+                                        <TextBlock Text="{x:Bind Fortnite.FavoritesText, Mode=OneWay}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"
+                                                   Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </GridView.Header>
                         <GridView.GroupStyle>
                             <GroupStyle HidesIfEmpty="True">
                                 <GroupStyle.HeaderTemplate>
@@ -480,62 +507,117 @@
                         </Border>
                     </ScrollViewer>
 
-                    <!-- Tracker : dernières parties (replays de ce PC), rang et stats Epic (compte connecté) -->
+                    <!-- Tracker (façon carrière Valorant) : recherche, profil + rang, stats depuis toujours (Epic), historique des replays de ce PC -->
                     <ScrollViewer x:Name="FortniteAccountPanel" Grid.Row="1" Visibility="Collapsed">
-                        <StackPanel MaxWidth="1040" Padding="24,20" Spacing="16">
-                            <!-- En-tête : compte Epic, recherche d'un autre joueur -->
-                            <Border Style="{StaticResource AppPanelStyle}" Padding="20,16">
-                                <Grid ColumnSpacing="16" RowSpacing="12">
+                        <StackPanel MaxWidth="1040" Padding="24,16,24,20" Spacing="14">
+                            <!-- Recherche d'un joueur (compte Epic connecté) -->
+                            <Grid ColumnSpacing="8" Visibility="{x:Bind FortniteTracker.IsConnected, Mode=OneWay}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox l:Tr.Placeholder="Pseudo d'un autre joueur" KeyDown="TrackerPlayer_KeyDown"
+                                         Text="{x:Bind FortniteTracker.Player, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <Button Grid.Column="1" Style="{StaticResource AppToolbarAccentButtonStyle}" Click="{x:Bind FortniteTracker.Search}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE721;" FontSize="13" />
+                                        <TextBlock l:Tr.Text="Chercher" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Grid.Column="2" Style="{StaticResource AppToolbarButtonStyle}" Click="{x:Bind FortniteTracker.ShowMe}" l:Tr.Content="Moi" />
+                                <ProgressRing Grid.Column="3" Width="18" Height="18" IsActive="{x:Bind FortniteTracker.IsLoading, Mode=OneWay}" />
+                            </Grid>
+
+                            <!-- Pas connecté : les replays s'affichent quand même -->
+                            <Border Style="{StaticResource AppPanelStyle}" Padding="20,14" Visibility="{x:Bind FortniteTracker.NeedsConnection, Mode=OneWay}">
+                                <Grid ColumnSpacing="16">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource AppIconTileStyle}" Width="44" Height="44" CornerRadius="12" VerticalAlignment="Center">
-                                        <FontIcon Glyph="&#xE9D2;" FontSize="20" Foreground="{ThemeResource AppAccentBrush}" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock l:Tr.Text="Tracker Fortnite" FontSize="16" FontWeight="SemiBold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                                        <TextBlock FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" TextTrimming="CharacterEllipsis"
-                                                   Visibility="{x:Bind FortniteTracker.IsConnected, Mode=OneWay}">
-                                            <Run l:Tr.Text="Connecté :" /> <Run Text="{x:Bind FortniteTracker.AccountName, Mode=OneWay}" FontWeight="SemiBold" />
-                                        </TextBlock>
-                                        <TextBlock FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" TextWrapping="Wrap"
-                                                   Visibility="{x:Bind FortniteTracker.NeedsConnection, Mode=OneWay}"
-                                                   l:Tr.Text="Tes dernières parties s'affichent déjà. Connecte ton compte Epic pour ton rang, tes stats depuis toujours et tes V-Bucks dans la boutique." />
-                                    </StackPanel>
-                                    <Button Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource AppToolbarAccentButtonStyle}"
-                                            Click="ConnectEpic_Click" Visibility="{x:Bind FortniteTracker.NeedsConnection, Mode=OneWay}">
+                                    <TextBlock FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               l:Tr.Text="Tes dernières parties s'affichent déjà. Connecte ton compte Epic pour ton rang, tes stats depuis toujours et tes V-Bucks dans la boutique." />
+                                    <Button Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource AppToolbarAccentButtonStyle}" Click="ConnectEpic_Click">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <FontIcon Glyph="&#xE77B;" FontSize="13" />
                                             <TextBlock l:Tr.Text="Connecter Epic Games" />
                                         </StackPanel>
                                     </Button>
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
-                                                Visibility="{x:Bind FortniteTracker.IsConnected, Mode=OneWay}">
-                                        <TextBox Width="200" l:Tr.Placeholder="Pseudo d'un autre joueur" KeyDown="TrackerPlayer_KeyDown"
-                                                 Text="{x:Bind FortniteTracker.Player, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                        <Button Style="{StaticResource AppToolbarAccentButtonStyle}" Click="{x:Bind FortniteTracker.Search}" l:Tr.ToolTip="Chercher">
-                                            <FontIcon Glyph="&#xE721;" FontSize="13" />
-                                        </Button>
-                                        <Button Style="{StaticResource AppToolbarButtonStyle}" Click="{x:Bind FortniteTracker.ShowMe}" l:Tr.Content="Moi" />
-                                        <ProgressRing Width="18" Height="18" IsActive="{x:Bind FortniteTracker.IsLoading, Mode=OneWay}" />
-                                        <HyperlinkButton l:Tr.Content="Déconnecter" Click="{x:Bind FortniteTracker.Disconnect}" />
-                                    </StackPanel>
                                 </Grid>
                             </Border>
 
                             <InfoBar IsOpen="{x:Bind FortniteTracker.HasMessage, Mode=OneWay}" IsClosable="False" Severity="Warning"
                                      Message="{x:Bind FortniteTracker.Message, Mode=OneWay}" />
 
-                            <!-- Rangs classés -->
-                            <StackPanel Spacing="8" Visibility="{x:Bind FortniteTracker.HasRanks, Mode=OneWay}">
-                                <TextBlock Style="{StaticResource AppSectionLabelStyle}">
-                                    <Run l:Tr.Text="CLASSÉ" /> <Run Text="·" /> <Run Text="{x:Bind FortniteTracker.ShownPlayer, Mode=OneWay}" />
-                                </TextBlock>
+                            <!-- Profil : nom à gauche, meilleur rang actuel et pic à droite (toutes files classées) -->
+                            <Grid Height="168" CornerRadius="12">
+                                <Grid.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#FF1A1040" Offset="0" />
+                                        <GradientStop Color="#FF24307A" Offset="0.6" />
+                                        <GradientStop Color="#FF0E5FA8" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Grid.Background>
+                                <Grid Padding="22,18" ColumnSpacing="24">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Spacing="4">
+                                        <TextBlock Text="{x:Bind FortniteTracker.HeroName, Mode=OneWay}" FontSize="26" FontWeight="Bold" Foreground="White"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind FortniteTracker.IsConnected, Mode=OneWay}">
+                                            <TextBlock FontSize="12" VerticalAlignment="Center" Foreground="#CCFFFFFF">
+                                                <Run l:Tr.Text="Connecté :" /> <Run Text="{x:Bind FortniteTracker.AccountName, Mode=OneWay}" FontWeight="SemiBold" />
+                                            </TextBlock>
+                                            <HyperlinkButton l:Tr.Content="Déconnecter" Click="{x:Bind FortniteTracker.Disconnect}" Foreground="#99FFFFFF" FontSize="12" Padding="4,0" />
+                                        </StackPanel>
+                                        <TextBlock Text="{x:Bind FortniteTracker.TotalHours, Mode=OneWay}" FontSize="12" Foreground="#99FFFFFF"
+                                                   Visibility="{x:Bind FortniteTracker.HasModes, Mode=OneWay}" />
+                                    </StackPanel>
+
+                                    <!-- Rang actuel -->
+                                    <Grid Grid.Column="1" ColumnSpacing="14" VerticalAlignment="Center" Visibility="{x:Bind FortniteTracker.IsConnected, Mode=OneWay}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Image Source="{x:Bind FortniteTracker.RankIcon, Mode=OneWay}" Width="84" Height="84" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Width="170">
+                                            <TextBlock l:Tr.Text="RANG ACTUEL" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="#99FFFFFF" />
+                                            <TextBlock Text="{x:Bind FortniteTracker.RankName, Mode=OneWay}" FontSize="22" FontWeight="Bold"
+                                                       Foreground="{x:Bind FortniteTracker.RankBrush, Mode=OneWay}" />
+                                            <ProgressBar Value="{x:Bind FortniteTracker.RankProgress, Mode=OneWay}" Maximum="100" MinHeight="4"
+                                                         Foreground="{x:Bind FortniteTracker.RankBrush, Mode=OneWay}" Visibility="{x:Bind FortniteTracker.HasRanks, Mode=OneWay}" />
+                                            <TextBlock Text="{x:Bind FortniteTracker.RankQueue, Mode=OneWay}" FontSize="11" Foreground="#CCFFFFFF" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{x:Bind FortniteTracker.RankDetail, Mode=OneWay}" FontSize="11" Foreground="#99FFFFFF" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- Pic de rang -->
+                                    <Border Grid.Column="2" Padding="14,10" CornerRadius="10" Background="#26FFFFFF" VerticalAlignment="Center"
+                                            Visibility="{x:Bind FortniteTracker.HasPeak, Mode=OneWay}">
+                                        <StackPanel Spacing="4" HorizontalAlignment="Center" Width="120">
+                                            <TextBlock l:Tr.Text="PIC" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="#99FFFFFF" HorizontalAlignment="Center" />
+                                            <Image Source="{x:Bind FortniteTracker.PeakIcon, Mode=OneWay}" Width="46" Height="46" />
+                                            <TextBlock Text="{x:Bind FortniteTracker.PeakName, Mode=OneWay}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                                       Foreground="{x:Bind FortniteTracker.PeakBrush, Mode=OneWay}" />
+                                            <TextBlock Text="{x:Bind FortniteTracker.PeakQueue, Mode=OneWay}" FontSize="10" HorizontalAlignment="Center" TextAlignment="Center"
+                                                       TextWrapping="Wrap" Foreground="#99FFFFFF" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Grid>
+
+                            <!-- Rang par file classée -->
+                            <StackPanel Spacing="10" Visibility="{x:Bind FortniteTracker.HasRanks, Mode=OneWay}">
+                                <TextBlock Style="{StaticResource AppSectionLabelStyle}" Foreground="{ThemeResource AppTextPrimaryBrush}" l:Tr.Text="RANG PAR FILE" />
                                 <ItemsRepeater ItemsSource="{x:Bind FortniteTracker.Ranks}">
                                     <ItemsRepeater.Layout>
-                                        <UniformGridLayout MinItemWidth="230" MinColumnSpacing="10" MinRowSpacing="10" ItemsStretch="Fill" />
+                                        <UniformGridLayout MinItemWidth="230" MinColumnSpacing="8" MinRowSpacing="8" ItemsStretch="Fill" />
                                     </ItemsRepeater.Layout>
                                     <ItemsRepeater.ItemTemplate>
                                         <DataTemplate x:DataType="vm:FortniteRankItem">
@@ -545,13 +627,11 @@
                                                     <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
-                                                <Border Width="40" Height="40" CornerRadius="20" Background="{x:Bind Color}" VerticalAlignment="Center">
-                                                    <FontIcon Glyph="&#xE734;" FontSize="18" Foreground="#E6101018" />
-                                                </Border>
+                                                <Image Source="{x:Bind RankIcon}" Width="48" Height="48" VerticalAlignment="Center" />
                                                 <StackPanel Grid.Column="1" Spacing="3">
                                                     <TextBlock Text="{x:Bind Queue}" FontSize="11" Foreground="{ThemeResource AppTextTertiaryBrush}" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{x:Bind Rank}" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                                                    <ProgressBar Maximum="100" Value="{x:Bind Progress}" />
+                                                    <TextBlock Text="{x:Bind Rank}" FontSize="18" FontWeight="Bold" Foreground="{x:Bind Color}" />
+                                                    <ProgressBar Maximum="100" Value="{x:Bind Progress}" Foreground="{x:Bind Color}" />
                                                     <TextBlock FontSize="11" Foreground="{ThemeResource AppTextTertiaryBrush}" TextTrimming="CharacterEllipsis">
                                                         <Run Text="{x:Bind ProgressText}" /> <Run Text="·" /> <Run Text="{x:Bind Best}" />
                                                     </TextBlock>
@@ -562,93 +642,64 @@
                                 </ItemsRepeater>
                             </StackPanel>
 
-                            <!-- Dernières parties (replays de ce PC) -->
-                            <StackPanel Spacing="8">
-                                <TextBlock Style="{StaticResource AppSectionLabelStyle}" l:Tr.Text="TES DERNIÈRES PARTIES (CE PC)" />
-                                <ItemsRepeater Visibility="{x:Bind FortniteTracker.HasMatches, Mode=OneWay}" ItemsSource="{x:Bind FortniteTracker.Tiles}">
-                                    <ItemsRepeater.Layout>
-                                        <UniformGridLayout MinItemWidth="112" MinColumnSpacing="8" MinRowSpacing="8" ItemsStretch="Fill" />
-                                    </ItemsRepeater.Layout>
-                                    <ItemsRepeater.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:StatTile">
-                                            <Border Padding="12,10" CornerRadius="10" Background="{ThemeResource AppCardBrush}"
-                                                    BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1">
-                                                <StackPanel Spacing="2">
-                                                    <TextBlock Text="{x:Bind Value}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                                                    <TextBlock Text="{x:Bind Label}" FontSize="10" FontWeight="SemiBold" CharacterSpacing="40"
-                                                               TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsRepeater.ItemTemplate>
-                                </ItemsRepeater>
-                                <TextBlock Text="{x:Bind FortniteTracker.RecentTitle, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource AppTextTertiaryBrush}"
-                                           Visibility="{x:Bind FortniteTracker.HasMatches, Mode=OneWay}" />
-                                <ItemsRepeater ItemsSource="{x:Bind FortniteTracker.Matches}">
-                                    <ItemsRepeater.Layout>
-                                        <StackLayout Spacing="6" />
-                                    </ItemsRepeater.Layout>
-                                    <ItemsRepeater.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:FortniteMatchItem">
-                                            <Grid Height="60" CornerRadius="8" Background="{ThemeResource AppCardBrush}" ColumnSpacing="14" Padding="0,0,16,0"
-                                                  BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1"
-                                                  AutomationProperties.Name="{x:Bind}" ToolTipService.ToolTip="{x:Bind DateTooltip}">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="4" />
-                                                    <ColumnDefinition Width="92" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="130" />
-                                                </Grid.ColumnDefinitions>
-                                                <Border Background="{x:Bind ResultBrush}" />
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
-                                                    <TextBlock FontSize="20" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}">
-                                                        <Run Text="{x:Bind PlacementText}" /><Run Text=" " /><Run Text="{x:Bind PlayersText}" FontSize="11" FontWeight="Normal" Foreground="{ThemeResource AppTextTertiaryBrush}" />
-                                                    </TextBlock>
-                                                    <TextBlock Text="{x:Bind ResultText}" FontSize="10" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{x:Bind ResultBrush}" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                                    <TextBlock Text="{x:Bind Kills}" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                                                    <TextBlock l:Tr.Text="ÉLIM." FontSize="10" Foreground="{ThemeResource AppTextTertiaryBrush}" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="3" VerticalAlignment="Center">
-                                                    <TextBlock Text="{x:Bind Damage}" FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                                                    <TextBlock l:Tr.Text="DÉGÂTS" FontSize="10" Foreground="{ThemeResource AppTextTertiaryBrush}" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="4" VerticalAlignment="Center">
-                                                    <TextBlock Text="{x:Bind DamageTaken}" FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                                                    <TextBlock l:Tr.Text="SUBIS" FontSize="10" Foreground="{ThemeResource AppTextTertiaryBrush}" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="5" VerticalAlignment="Center">
-                                                    <TextBlock Text="{x:Bind Accuracy}" FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                                                    <TextBlock l:Tr.Text="PRÉCISION" FontSize="10" Foreground="{ThemeResource AppTextTertiaryBrush}" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="6" VerticalAlignment="Center">
-                                                    <TextBlock Text="{x:Bind Materials}" FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                                                    <TextBlock l:Tr.Text="MATÉRIAUX" FontSize="10" Foreground="{ThemeResource AppTextTertiaryBrush}" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="7" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                                    <TextBlock Text="{x:Bind When}" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                                                    <TextBlock Text="{x:Bind Duration}" FontSize="11" HorizontalAlignment="Right" Foreground="{ThemeResource AppTextTertiaryBrush}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsRepeater.ItemTemplate>
-                                </ItemsRepeater>
-                                <TextBlock Visibility="{x:Bind FortniteTracker.NoMatches, Mode=OneWay}" Foreground="{ThemeResource AppTextSecondaryBrush}"
-                                           l:Tr.Text="Aucune partie trouvée pour l'instant : joue une partie de Battle Royale, elle apparaîtra ici à la fin." TextWrapping="Wrap" />
-                                <TextBlock Style="{StaticResource AppCaptionStyle}" TextWrapping="Wrap" Text="{x:Bind FortniteTracker.ReplayHint}" />
-                            </StackPanel>
-
-                            <!-- Stats depuis toujours (Epic) -->
-                            <StackPanel Spacing="8" Visibility="{x:Bind FortniteTracker.HasModes, Mode=OneWay}">
-                                <TextBlock Style="{StaticResource AppSectionLabelStyle}">
-                                    <Run l:Tr.Text="DEPUIS TOUJOURS" /> <Run Text="·" /> <Run Text="{x:Bind FortniteTracker.ShownPlayer, Mode=OneWay}" />
+                            <!-- Statistiques depuis toujours (Epic, tous modes) -->
+                            <StackPanel Spacing="10" Visibility="{x:Bind FortniteTracker.HasModes, Mode=OneWay}">
+                                <TextBlock Style="{StaticResource AppSectionLabelStyle}" Foreground="{ThemeResource AppTextPrimaryBrush}">
+                                    <Run l:Tr.Text="STATISTIQUES" /> <Run Text="·" /> <Run l:Tr.Text="DEPUIS TOUJOURS" />
                                 </TextBlock>
-                                <Grid ColumnSpacing="8" Padding="12,0">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Padding="14,10" CornerRadius="10" Background="{ThemeResource AppCardBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock l:Tr.Text="PARTIES" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                            <TextBlock Text="{x:Bind FortniteTracker.TotalMatches, Mode=OneWay}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="1" Padding="14,10" CornerRadius="10" Background="{ThemeResource AppCardBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock l:Tr.Text="VICTOIRES" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                            <TextBlock Text="{x:Bind FortniteTracker.TotalWinRateText, Mode=OneWay}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                            <ProgressBar Value="{x:Bind FortniteTracker.TotalWinRate, Mode=OneWay}" Maximum="100" MinHeight="4" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="2" Padding="14,10" CornerRadius="10" Background="{ThemeResource AppCardBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="TOP 1" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                            <TextBlock Text="{x:Bind FortniteTracker.TotalWins, Mode=OneWay}" FontSize="22" FontWeight="Bold" Foreground="#FFF5C518" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="3" Padding="14,10" CornerRadius="10" Background="{ThemeResource AppCardBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="K/D" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                            <TextBlock Text="{x:Bind FortniteTracker.TotalKd, Mode=OneWay}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="4" Padding="14,10" CornerRadius="10" Background="{ThemeResource AppCardBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock l:Tr.Text="ÉLIMINATIONS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                            <TextBlock Text="{x:Bind FortniteTracker.TotalKills, Mode=OneWay}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                            <TextBlock FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}">
+                                                <Run Text="{x:Bind FortniteTracker.TotalKillsPerMatch, Mode=OneWay}" /> <Run l:Tr.Text="par partie" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="5" Padding="14,10" CornerRadius="10" Background="{ThemeResource AppCardBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="TOP 10" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                            <TextBlock Text="{x:Bind FortniteTracker.TotalTop10, Mode=OneWay}" FontSize="22" FontWeight="Bold" Foreground="#FF3FC17A" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <!-- Par mode -->
+                                <Grid ColumnSpacing="8" Padding="12,4,12,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="1.4*" />
                                         <ColumnDefinition Width="*" />
@@ -701,6 +752,134 @@
                                         </DataTemplate>
                                     </ItemsRepeater.ItemTemplate>
                                 </ItemsRepeater>
+                            </StackPanel>
+
+                            <!-- Historique des parties (replays de ce PC), groupé par jour -->
+                            <StackPanel Spacing="10" Margin="0,6,0,0">
+                                <TextBlock Style="{StaticResource AppSectionLabelStyle}" Foreground="{ThemeResource AppTextPrimaryBrush}" l:Tr.Text="HISTORIQUE DES PARTIES (CE PC)" />
+                                <ItemsRepeater Visibility="{x:Bind FortniteTracker.HasMatches, Mode=OneWay}" ItemsSource="{x:Bind FortniteTracker.Tiles}">
+                                    <ItemsRepeater.Layout>
+                                        <UniformGridLayout MinItemWidth="112" MinColumnSpacing="8" MinRowSpacing="8" ItemsStretch="Fill" />
+                                    </ItemsRepeater.Layout>
+                                    <ItemsRepeater.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:StatTile">
+                                            <Border Padding="12,10" CornerRadius="10" Background="{ThemeResource AppCardBrush}"
+                                                    BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock Text="{x:Bind Label}" FontSize="10" FontWeight="SemiBold" CharacterSpacing="40"
+                                                               TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                                    <TextBlock Text="{x:Bind Value}" FontSize="20" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsRepeater.ItemTemplate>
+                                </ItemsRepeater>
+                                <TextBlock Text="{x:Bind FortniteTracker.RecentTitle, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource AppTextTertiaryBrush}"
+                                           Visibility="{x:Bind FortniteTracker.HasMatches, Mode=OneWay}" />
+                                <ItemsRepeater ItemsSource="{x:Bind FortniteTracker.Days}">
+                                    <ItemsRepeater.Layout>
+                                        <StackLayout Spacing="14" />
+                                    </ItemsRepeater.Layout>
+                                    <ItemsRepeater.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:FortniteDayGroup">
+                                            <StackPanel Spacing="6" AutomationProperties.Name="{x:Bind}">
+                                                <!-- Jour : date, nombre de parties, top 1 // top 10, totaux alignés sur les colonnes des lignes -->
+                                                <Grid Padding="4,4,16,0">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="70" />
+                                                        <ColumnDefinition Width="90" />
+                                                        <ColumnDefinition Width="70" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{x:Bind DayText}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                                    <Border Grid.Column="1" Margin="10,0,0,0" Padding="6,0,6,1" CornerRadius="4" VerticalAlignment="Center"
+                                                            BorderBrush="{ThemeResource AppTextTertiaryBrush}" BorderThickness="1">
+                                                        <TextBlock Text="{x:Bind CountText}" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                                    </Border>
+                                                    <TextBlock Grid.Column="2" Margin="24,0,0,0" FontSize="14" FontWeight="Bold" VerticalAlignment="Center">
+                                                        <Run Text="{x:Bind WinsText}" Foreground="#FFF5C518" /><Run Text="  //  " Foreground="{ThemeResource AppTextTertiaryBrush}" /><Run Text="{x:Bind Top10Text}" Foreground="#FF3FC17A" />
+                                                    </TextBlock>
+                                                    <StackPanel Grid.Column="3" Spacing="1">
+                                                        <TextBlock l:Tr.Text="ÉLIM." FontSize="10" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                                        <TextBlock Text="{x:Bind Kills}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="4" Spacing="1">
+                                                        <TextBlock l:Tr.Text="DÉGÂTS" FontSize="10" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                                        <TextBlock Text="{x:Bind Damage}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="5" Spacing="1">
+                                                        <TextBlock l:Tr.Text="PRÉCISION" FontSize="10" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                                        <TextBlock Text="{x:Bind Accuracy}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                                <ItemsRepeater ItemsSource="{x:Bind Matches}">
+                                                    <ItemsRepeater.Layout>
+                                                        <StackLayout Spacing="6" />
+                                                    </ItemsRepeater.Layout>
+                                                    <ItemsRepeater.ItemTemplate>
+                                                        <!-- Une partie : fond teinté du résultat, bande à gauche, libellés au-dessus des valeurs -->
+                                                        <DataTemplate x:DataType="vm:FortniteMatchItem">
+                                                            <Grid Height="62" CornerRadius="8" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1"
+                                                                  Background="{ThemeResource AppCardBrush}" AutomationProperties.Name="{x:Bind}" ToolTipService.ToolTip="{x:Bind DateTooltip}">
+                                                                <Border Background="{x:Bind ResultTint}" />
+                                                                <Grid Padding="0,0,16,0">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="4" />
+                                                                        <ColumnDefinition Width="*" />
+                                                                        <ColumnDefinition Width="70" />
+                                                                        <ColumnDefinition Width="90" />
+                                                                        <ColumnDefinition Width="70" />
+                                                                        <ColumnDefinition Width="80" />
+                                                                        <ColumnDefinition Width="80" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <Border Background="{x:Bind ResultBrush}" />
+                                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1" Margin="14,0,0,0">
+                                                                        <TextBlock FontSize="11" Foreground="{ThemeResource AppTextTertiaryBrush}" TextTrimming="CharacterEllipsis">
+                                                                            <Run Text="{x:Bind When}" /> <Run Text="·" /> <Run Text="{x:Bind Duration}" />
+                                                                        </TextBlock>
+                                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                            <TextBlock FontSize="18" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}">
+                                                                                <Run Text="{x:Bind PlacementText}" /><Run Text=" " /><Run Text="{x:Bind PlayersText}" FontSize="11" FontWeight="Normal" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                                                            </TextBlock>
+                                                                            <Border Padding="6,1,6,2" CornerRadius="4" VerticalAlignment="Center" BorderBrush="{x:Bind ResultBrush}" BorderThickness="1">
+                                                                                <TextBlock Text="{x:Bind ResultText}" FontSize="10" FontWeight="SemiBold" Foreground="{x:Bind ResultBrush}" />
+                                                                            </Border>
+                                                                        </StackPanel>
+                                                                    </StackPanel>
+                                                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                                                                        <TextBlock l:Tr.Text="ÉLIM." FontSize="10" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                                                        <TextBlock Text="{x:Bind Kills}" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{x:Bind ResultBrush}" />
+                                                                    </StackPanel>
+                                                                    <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="1">
+                                                                        <TextBlock l:Tr.Text="DÉGÂTS" FontSize="10" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                                                        <TextBlock Text="{x:Bind Damage}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                                                    </StackPanel>
+                                                                    <StackPanel Grid.Column="4" VerticalAlignment="Center" Spacing="1">
+                                                                        <TextBlock l:Tr.Text="PRÉCISION" FontSize="10" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                                                        <TextBlock Text="{x:Bind Accuracy}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                                                    </StackPanel>
+                                                                    <StackPanel Grid.Column="5" VerticalAlignment="Center" Spacing="1">
+                                                                        <TextBlock l:Tr.Text="SUBIS" FontSize="10" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                                                        <TextBlock Text="{x:Bind DamageTaken}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                                                    </StackPanel>
+                                                                    <StackPanel Grid.Column="6" VerticalAlignment="Center" Spacing="1">
+                                                                        <TextBlock l:Tr.Text="MATÉRIAUX" FontSize="10" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                                                                        <TextBlock Text="{x:Bind Materials}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                                                    </StackPanel>
+                                                                </Grid>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsRepeater.ItemTemplate>
+                                                </ItemsRepeater>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsRepeater.ItemTemplate>
+                                </ItemsRepeater>
+                                <TextBlock Visibility="{x:Bind FortniteTracker.NoMatches, Mode=OneWay}" Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                           l:Tr.Text="Aucune partie trouvée pour l'instant : joue une partie de Battle Royale, elle apparaîtra ici à la fin." TextWrapping="Wrap" />
+                                <TextBlock Style="{StaticResource AppCaptionStyle}" TextWrapping="Wrap" Text="{x:Bind FortniteTracker.ReplayHint}" />
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
@@ -907,6 +1086,15 @@
                                             Visibility="{x:Bind Valorant.NeedsClient, Mode=OneWay}" />
                                 </InfoBar.ActionButton>
                             </InfoBar>
+
+                            <!-- Tracker un skin = l'ajouter aux favoris (catalogue du casier) : signalé quand il arrive dans la boutique. -->
+                            <Button Style="{StaticResource AppToolbarButtonStyle}" Click="ValorantTrackSkin_Click"
+                                    l:Tr.ToolTip="Choisis des skins en favori : tu es prévenu quand l'un d'eux arrive dans ta boutique">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE734;" FontSize="13" />
+                                    <TextBlock l:Tr.Text="Tracker un skin" />
+                                </StackPanel>
+                            </Button>
 
                             <!-- Favori du casier en vente aujourd'hui (offres du jour ou marché nocturne). -->
                             <Border Padding="14,10,18,10" CornerRadius="10" Background="#33F5D27A" BorderBrush="#FFF5D27A" BorderThickness="2"

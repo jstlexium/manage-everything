@@ -208,6 +208,7 @@ public sealed class FortniteViewModel : ObservableObject, IDisposable
                 ? Loc.F("Hors ligne : boutique du {0}", day)
                 : Loc.Plural(shop.Offers.Count, "{0} offre", "{0} offres");
             Rebuild();
+            FortniteFavorites.Notify(shop);
         }
         catch (OperationCanceledException)
         {
@@ -257,6 +258,33 @@ public sealed class FortniteViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Sections));
         OnPropertyChanged(nameof(IsEmpty));
         SectionsChanged?.Invoke();
+        RefreshFavorites();
+    }
+
+    // ---- Favoris (« Tracker un skin ») ----
+    private string _favoritesText = "";
+
+    /// <summary>Favoris en vente aujourd'hui (« Renegade Raider · 1 200 V-Bucks »), vide sinon.</summary>
+    public string FavoritesText
+    {
+        get => _favoritesText;
+        private set
+        {
+            if (SetProperty(ref _favoritesText, value))
+                OnPropertyChanged(nameof(HasFavorites));
+        }
+    }
+
+    public bool HasFavorites => _favoritesText.Length > 0;
+
+    public string TrackText => Loc.F("Tracker un skin ({0})", FortniteFavorites.All().Count);
+
+    /// <summary>Relu après un changement de favoris.</summary>
+    public void RefreshFavorites()
+    {
+        FavoritesText = _shop is null ? "" : string.Join(", ",
+            FortniteFavorites.InShop(_shop).Select(o => $"{o.Name} · {GameFormat.Price(o.FinalPrice)} V-Bucks"));
+        OnPropertyChanged(nameof(TrackText));
     }
 
     private void Tick()

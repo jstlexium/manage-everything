@@ -51,6 +51,88 @@ public sealed record FortniteItemInfo(string Name, string Type, string? Icon, st
 {
     /// <summary>Type brut (« outfit », « emote »…), pour choisir la vidéo principale.</summary>
     public string Kind { get; init; } = "";
+
+    /// <summary>Identifiant du cosmétique (« Character_… »), pour les favoris.</summary>
+    public string Id { get; init; } = "";
+}
+
+/// <summary>Cosmétique Fortnite tracké : signalé quand il revient dans la boutique.</summary>
+public sealed record FortniteFavorite(string Id, string Name, string Type, string? Icon);
+
+/// <summary>
+/// Favoris Fortnite (« Tracker un skin ») : liste locale, comparée à chaque lecture de la boutique.
+/// La boutique est la même pour tout le monde : un favori dans un pack compte aussi.
+/// </summary>
+public static class FortniteFavorites
+{
+    private const string FileName = "fortnite-favorites.json";
+    private const string SearchUrl = "https://fortnite-api.com/v2/cosmetics/br/search/all?matchMethod=contains";
+
+    public static List<FortniteFavorite> All()
+    {
+        try
+        {
+            if (GameHttp.ReadCache(FileName) is { } text && JsonSerializer.Deserialize<List<FortniteFavorite>>(text) is { } list)
+                return list;
+        }
+        catch
+        {
+        }
+        return [];
+    }
+
+    public static bool Contains(string id) => All().Any(f => string.Equals(f.Id, id, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Ajoute ou retire ; vrai s'il est tracké maintenant.</summary>
+    public static bool Toggle(FortniteFavorite favorite)
+    {
+        var list = All();
+        var removed = list.RemoveAll(f => string.Equals(f.Id, favorite.Id, StringComparison.OrdinalIgnoreCase)) > 0;
+        if (!removed)
+            list.Add(favorite);
+        GameHttp.WriteCache(FileName, JsonSerializer.Serialize(list));
+        return !removed;
+    }
+
+    /// <summary>Cosmétiques Battle Royale dont le nom contient <paramref name="name"/> (fortnite-api.com, 60 au plus).</summary>
+    public static async Task<List<FortniteFavorite>> SearchAsync(string name, string language, CancellationToken ct)
+    {
+        var url = $"{SearchUrl}&language={language}&searchLanguage={language}&name={Uri.EscapeDataString(name)}";
+        using var response = await GameHttp.Client.GetAsync(url, ct);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return []; // aucun résultat
+        response.EnsureSuccessStatusCode();
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        return doc.RootElement.Arr("data")
+            .Select(i => new FortniteFavorite(i.Str("id") ?? "", i.Str("name") ?? "", i.Obj("type").Str("displayValue") ?? "",
+                i.Obj("images").Str("smallIcon") ?? i.Obj("images").Str("icon")))
+            .Where(f => f.Id.Length > 0 && f.Name.Length > 0)
+            .Take(60)
+            .ToList();
+    }
+
+    /// <summary>Offres de la boutique qui contiennent un favori.</summary>
+    public static List<FortniteOffer> InShop(FortniteShop shop)
+    {
+        var ids = All().Select(f => f.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return ids.Count == 0 ? [] : shop.Offers.Where(o => o.Items.Any(i => ids.Contains(i.Id))).ToList();
+    }
+
+    /// <summary>Un favori vient d'arriver dans la boutique (une fois par offre et par jour).</summary>
+    public static event Action<List<FortniteOffer>>? FavoritesInShop;
+
+    public static void Notify(FortniteShop shop)
+    {
+        var hits = InShop(shop);
+        var keys = hits.Select(o => $"fn:{shop.Date:yyyyMMdd}:{o.Id}").ToList();
+        var seen = AppSettings.Current.FavoritesNotified;
+        if (keys.All(seen.Contains))
+            return;
+        seen.RemoveAll(k => k.StartsWith("fn:"));
+        seen.AddRange(keys);
+        AppSettings.Current.Save();
+        FavoritesInShop?.Invoke(hits);
+    }
 }
 
 public sealed record FortniteShop(DateTimeOffset Date, string? VbuckIcon, IReadOnlyList<FortniteOffer> Offers, bool FromCache);
@@ -196,6 +278,7 @@ public static class FortniteShopService
         item.Str("showcaseVideo") is { Length: > 0 } video ? video : null)
     {
         Kind = item.Obj("type").Str("value") ?? "",
+        Id = item.Str("id") ?? "",
     };
 
     private static string? PickImage(JsonElement e, JsonElement br, JsonElement track, JsonElement instrument,

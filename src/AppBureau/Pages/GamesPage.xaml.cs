@@ -209,6 +209,13 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         }
     }
 
+    /// <summary>Boutique → catalogue du casier (favoris, sinon tous les skins) pour choisir les skins à tracker.</summary>
+    private void ValorantTrackSkin_Click(object sender, RoutedEventArgs e)
+    {
+        ValorantSections.SelectedItem = ValorantSections.Items.First(i => i.Tag as string == "locker");
+        Locker.OpenFavorites();
+    }
+
     // ---- Tracker : carrière d'un joueur cherché par son Riot ID ----
 
     private const string TrackerNote = "Joueurs de ta région seulement. Le casier d'un autre joueur n'est pas lisible : Riot le refuse (ses skins équipés se voient dans Tracker Live, en partie avec lui).";
@@ -291,6 +298,107 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         await Windows.System.Launcher.LaunchUriAsync(new Uri("https://fortnitedb.com/"));
 
     // ======================= Fiche d'un objet =======================
+
+    /// <summary>« Tracker un skin » : recherche dans tous les cosmétiques (vide = favoris actuels), étoile = favori.</summary>
+    private async void FortniteTrackSkin_Click(object sender, RoutedEventArgs e)
+    {
+        var list = new StackPanel { Spacing = 4 };
+        var status = new TextBlock { FontSize = 12, Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AppTextTertiaryBrush"] };
+        var search = new AutoSuggestBox { PlaceholderText = Loc.T("Rechercher un cosmétique (Entrée)"), QueryIcon = new SymbolIcon(Symbol.Find) };
+        CancellationTokenSource? cts = null;
+
+        void Show(IEnumerable<FortniteFavorite> items)
+        {
+            list.Children.Clear();
+            foreach (var f in items)
+            {
+                var star = new FontIcon { FontSize = 16 };
+                void Paint()
+                {
+                    var on = FortniteFavorites.Contains(f.Id);
+                    star.Glyph = on ? "" : "";
+                    star.Foreground = on ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xF5, 0xD2, 0x7A))
+                        : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AppTextSecondaryBrush"];
+                }
+                Paint();
+                var button = new Button { Content = star, Padding = new Thickness(8), VerticalAlignment = VerticalAlignment.Center };
+                ToolTipService.SetToolTip(button, Loc.T("Favori"));
+                button.Click += (_, _) => { FortniteFavorites.Toggle(f); Paint(); Fortnite.RefreshFavorites(); };
+
+                var row = new Grid { ColumnSpacing = 10 };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.Children.Add(new Image { Source = GameFormat.Image(f.Icon, 48), Width = 44, Height = 44 });
+                var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                text.Children.Add(new TextBlock { Text = f.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+                text.Children.Add(new TextBlock { Text = f.Type, FontSize = 12, Foreground = status.Foreground });
+                Grid.SetColumn(text, 1);
+                Grid.SetColumn(button, 2);
+                row.Children.Add(text);
+                row.Children.Add(button);
+                list.Children.Add(row);
+            }
+        }
+
+        void ShowFavorites()
+        {
+            var favorites = FortniteFavorites.All();
+            status.Text = favorites.Count == 0
+                ? Loc.T("Aucun favori : cherche un skin, puis touche l'étoile.")
+                : Loc.T("Tes favoris (signalés quand ils reviennent dans la boutique) :");
+            Show(favorites);
+        }
+
+        search.QuerySubmitted += async (_, args) =>
+        {
+            cts?.Cancel();
+            var query = args.QueryText.Trim();
+            if (query.Length == 0)
+            {
+                ShowFavorites();
+                return;
+            }
+            var mine = cts = new CancellationTokenSource();
+            status.Text = Loc.T("Recherche…");
+            try
+            {
+                var found = await FortniteFavorites.SearchAsync(query, Loc.IsEnglish ? "en" : "fr", mine.Token);
+                if (mine.IsCancellationRequested)
+                    return;
+                status.Text = found.Count == 0 ? Loc.T("Aucun cosmétique trouvé.") : Loc.Plural(found.Count, "{0} résultat", "{0} résultats");
+                Show(found);
+            }
+            catch (Exception ex) when (!mine.IsCancellationRequested)
+            {
+                status.Text = Loc.F("Recherche impossible : {0}", ex.Message);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        };
+        search.TextChanged += (_, args) =>
+        {
+            if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput && search.Text.Length == 0)
+                ShowFavorites();
+        };
+        ShowFavorites();
+
+        var content = new StackPanel { Spacing = 10, Width = 440 };
+        content.Children.Add(search);
+        content.Children.Add(status);
+        content.Children.Add(new ScrollViewer { Content = list, MaxHeight = 420 });
+        await new ContentDialog
+        {
+            RequestedTheme = AppTheme.Current,
+            XamlRoot = XamlRoot,
+            Title = Loc.T("Tracker un skin"),
+            Content = content,
+            CloseButtonText = Loc.T("Fermer"),
+        }.ShowAsync();
+        cts?.Cancel();
+        Fortnite.RefreshFavorites();
+    }
 
     private void ShopGrid_ItemClick(object sender, ItemClickEventArgs e)
     {

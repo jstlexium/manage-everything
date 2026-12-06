@@ -300,6 +300,14 @@ async function renderStore(ctx) {
     const wish = wishlist();
     const night = ((store.BonusStore || {}).BonusStoreOffers || []).map((o) => [offerItem(o.Offer || {}), cost(o.DiscountCosts)]);
     const favs = [...daily, ...night].map(([id, price]) => [cat.level[(id || '').toLowerCase()], price]).filter(([sk]) => sk && wish.has(sk.id));
+    // Tracker un skin = l'ajouter aux favoris (catalogue du casier) : signalé quand il arrive dans la boutique.
+    out.push(h('div.actions', { style: { marginTop: '10px' } }, h('button.btn.ghost.small', {
+      onclick: async () => {
+        try {
+          skinBrowser(cat, await loadLocker(s), 'Favoris', Object.values(cat.skin).filter((sk) => !sk.random && sk.image), () => {}, 'wish');
+        } catch (e) { alert(errorText(e)); }
+      },
+    }, `★ Tracker un skin (${wish.size})`)));
     if (favs.length) {
       out.push(h('div.favshop', h('div.small', 'Un de tes favoris est en boutique'),
         h('div.name', favs.map(([sk, price]) => `${sk.name} · ${fmt(price)} VP`).join(', '))));
