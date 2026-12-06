@@ -61,9 +61,12 @@ jobs:
         run: |
           [ -n "$DISCORD_TOKEN" ] || exit 0
           ROLE=1579119377050107956
+          # Changelog entier, une ligne par puce (comme update.ps1) : titre en gras, « - » → « • », vides et Co-Authored-By retirés.
+          # %s collait toutes les lignes du sujet en une seule. Lien entre <> : pas d'aperçu GitHub qui répète le texte.
+          LOG=$(git log -1 --pretty=%B | grep -iv '^co-authored-by:' | sed '/^[[:space:]]*$/d; s/^[[:space:]]*[-*][[:space:]]*/• /' | sed '1s/.*/**&**/')
           jq -n --arg c "<@&$ROLE> 📱 **Nouvelle version APK : $APP_VERSION**
-          $(git log -1 --pretty=%s)
-          https://github.com/$GITHUB_REPOSITORY/releases/tag/android-v$APP_VERSION" --arg r "$ROLE" \
+          ${LOG:0:1700}
+          <https://github.com/$GITHUB_REPOSITORY/releases/tag/android-v$APP_VERSION>" --arg r "$ROLE" \
             '{content: $c, allowed_mentions: {roles: [$r]}}' \
           | curl -fsS -X POST https://discord.com/api/v10/channels/1579098272298045541/messages \
               -H "Authorization: Bot $DISCORD_TOKEN" -H 'Content-Type: application/json' \

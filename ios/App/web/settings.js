@@ -94,9 +94,10 @@ function discordSection() {
   const id = h('input.search', { type: 'text', inputMode: 'numeric', placeholder: tr('Ton ID Discord'), value: d.id || '' });
   const code = h('input.search', { type: 'text', inputMode: 'numeric', maxLength: 6, placeholder: tr('Code') });
   const run = (fn) => async (e) => {
-    e.currentTarget.disabled = true;
+    const btn = e.currentTarget; // null après un await : le garder avant
+    btn.disabled = true;
     try { await fn(); } catch (err) { alert(errorText(err)); }
-    e.currentTarget.disabled = false;
+    btn.disabled = false;
   };
   return [h('h2', 'Discord'), status, id,
     h('div.actions',

@@ -69,6 +69,8 @@ class MainActivity : Activity() {
         web.settings.domStorageEnabled = true
         web.settings.mediaPlaybackRequiresUserGesture = false
         web.addJavascriptInterface(Bridge(), "android")
+        // Sans WebChromeClient, alert() ne s'affiche pas (messages « Code envoyé », erreurs…).
+        web.webChromeClient = android.webkit.WebChromeClient()
         web.webViewClient = object : WebViewClient() {
             // Liens hors de l'app : navigateur, comme une WebView sans client.
             override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {

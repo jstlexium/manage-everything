@@ -58,7 +58,7 @@ try {
     # Changelog entier en puces : titre en gras, « - » → « • », lignes vides et Co-Authored-By retirées ; 2000 caractères max (Discord).
     $lines = @(($Message -split "`r?`n") | Where-Object { $_.Trim() -and $_ -notmatch '^\s*Co-Authored-By:' })
     $log = (@("**$($lines[0].Trim())**") + ($lines | Select-Object -Skip 1 | ForEach-Object { $_.Trim() -replace '^[-*]\s*', '• ' })) -join "`n"
-    $link = "https://github.com/jstlexium/manage-everything/releases/tag/v$version"
+    $link = "<https://github.com/jstlexium/manage-everything/releases/tag/v$version>"  # <> : pas d'aperçu qui répète le texte
     $head = "<@&1579097187722338374> 💻 **Nouvelle version PC : $version**`n"
     $max = 2000 - $head.Length - $link.Length - 2
     if ($log.Length -gt $max) { $log = $log.Substring(0, $max - 1) + '…' }
