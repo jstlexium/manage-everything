@@ -65,3 +65,15 @@ jobs:
           | curl -fsS -X POST https://discord.com/api/v10/channels/1579098272298045541/messages \
               -H "Authorization: Bot $DISCORD_TOKEN" -H 'Content-Type: application/json' \
               -A 'DiscordBot (https://github.com/jstlexium/manage-everything, 1.0)' -d @- > /dev/null
+      # Met à jour le lien APK du message fixe du salon Téléchargement (remplace l'ancien tag android-v… par le nouveau).
+      - name: Lien du salon Téléchargement
+        continue-on-error: true
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+        run: |
+          [ -n "$DISCORD_TOKEN" ] || exit 0
+          URL=https://discord.com/api/v10/channels/1579098275204567083/messages/1579129053041139812
+          A=(-H "Authorization: Bot $DISCORD_TOKEN" -A 'DiscordBot (https://github.com/jstlexium/manage-everything, 1.0)')
+          curl -fsS "${A[@]}" "$URL" \
+          | jq --arg v "android-v$APP_VERSION" '{content: (.content | gsub("android-v[0-9.]+"; $v))}' \
+          | curl -fsS -X PATCH "${A[@]}" -H 'Content-Type: application/json' "$URL" -d @- > /dev/null
