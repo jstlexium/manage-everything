@@ -104,7 +104,7 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     public ObservableCollection<GameEntry> Games { get; }
 
-    // Le menu latéral (Divers) passe la clé du jeu ; null (changement de langue) garde le dernier.
+    // Le menu latéral (Jeux) passe la clé du jeu ; null (changement de langue) garde le dernier.
     protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
         if (e.Parameter is string game)

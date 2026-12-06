@@ -312,7 +312,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- ===================== Liste des jeux ===================== -->
-            <!-- Cachée : le jeu se choisit dans le menu latéral (Divers). Gardée pour la sélection en code. -->
+            <!-- Cachée : le jeu se choisit dans le menu latéral (Jeux). Gardée pour la sélection en code. -->
             <Border Style="{StaticResource AppPanelStyle}" Visibility="Collapsed">
                 <Grid>
                     <Grid.RowDefinitions>

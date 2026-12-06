@@ -96,6 +96,12 @@ class MainActivity : Activity() {
                     try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(m.optString("url")))) } catch (_: Exception) { }
                     reply(true, null)
                 }
+                // Jeux mobiles installés (ids des onglets) ; paquets déclarés dans <queries> du manifeste.
+                "installedGames" -> reply(JSONArray(listOf(
+                    "fortnite" to "com.epicgames.fortnite",
+                    "wuwa" to "com.kurogame.wutheringwaves.global",
+                    "zzz" to "com.HoYoverse.Nap",
+                ).filter { (_, pkg) -> try { packageManager.getPackageInfo(pkg, 0); true } catch (_: Exception) { false } }.map { it.first }), null)
                 "version" -> reply(packageManager.getPackageInfo(packageName, 0).versionName, null)
                 "installApk" -> pool.execute { installApk(m.optString("url"), reply) }
                 "video" -> main.post {

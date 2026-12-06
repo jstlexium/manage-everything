@@ -59,6 +59,7 @@ const PREFS = (() => {
   return {
     lang: p.lang === 'en' ? 'en' : 'fr', theme: PALETTES.some((x) => x.id === theme) ? theme : 'ambre',
     games: Array.isArray(p.games) ? p.games : ['valorant', 'fortnite'], // onglets du bas affichés (Réglages toujours)
+    scanned: !!p.scanned, // vrai une fois games rempli par le scan des jeux installés (premier lancement)
   };
 })();
 const LOCALE = PREFS.lang === 'en' ? 'en-GB' : 'fr-FR';
@@ -345,7 +346,15 @@ async function refresh(force = false) {
   }
 }
 
-function start() {
+async function start() {
+  // Premier lancement : jeux installés sur le téléphone (Android). Valorant n'a pas de version mobile : toujours gardé.
+  if (!PREFS.scanned) {
+    try {
+      const apps = await call('installedGames');
+      if (Array.isArray(apps)) setPref('games', ['valorant', ...apps]);
+    } catch { /* iOS : la liste des applis installées n'est pas lisible, défaut gardé */ }
+    setPref('scanned', true);
+  }
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem('nav')) || []; } catch { /* rien */ }
   go(saved[0], saved[1]);

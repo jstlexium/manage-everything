@@ -97,7 +97,7 @@
                 <TextBlock Margin="4,0" Style="{StaticResource AppCaptionStyle}" TextWrapping="Wrap"
                            l:Tr.Text="Les connexions se font sur les pages officielles (Riot Client, page Epic) : l'app ne voit jamais tes mots de passe." />
 
-                <!-- Jeux du menu Divers : décochés = cachés du menu et de la recherche. -->
+                <!-- Jeux du menu Jeux : décochés = cachés du menu et de la recherche. -->
                 <Border Style="{StaticResource AppPanelStyle}">
                     <StackPanel>
                         <Grid Style="{StaticResource AppPanelHeaderStyle}">

@@ -3,6 +3,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Mise à jour dans l'app : installer l'APK téléchargé depuis les releases GitHub. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Premier lancement : savoir quels jeux mobiles sont installés (Android 11+). -->
+    <queries>
+        <package android:name="com.epicgames.fortnite" />
+        <package android:name="com.kurogame.wutheringwaves.global" />
+        <package android:name="com.HoYoverse.Nap" />
+    </queries>
     <application
         android:label="Manage Everything"
         android:icon="@mipmap/ic_launcher"

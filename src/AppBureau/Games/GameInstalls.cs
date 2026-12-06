@@ -6,6 +6,13 @@ namespace AppBureau.Games;
 /// <summary>Exe des jeux installés sur ce PC (pour leur icône dans la liste des jeux).</summary>
 internal static class GameInstalls
 {
+    /// <summary>Routes (<see cref="Shell.AppSettings.GameRoutes"/>) des jeux installés sur ce PC.</summary>
+    public static List<string> InstalledRoutes() =>
+    [
+        .. new (string Route, Func<string?> Exe)[] { ("Fortnite", FortniteExe), ("Valorant", ValorantExe), ("Wuwa", WuwaExe), ("Zzz", ZzzExe) }
+            .Where(g => g.Exe() is not null).Select(g => g.Route),
+    ];
+
     public static string? FortniteExe()
     {
         var folders = new List<string>();

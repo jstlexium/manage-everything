@@ -140,7 +140,7 @@
                     <TextBlock l:Tr.Text="Optimisation" />
                 </RadioButton>
 
-                <TextBlock x:Name="GamesHeader" l:Tr.Text="DIVERS" Style="{StaticResource AppSidebarGroupStyle}" />
+                <TextBlock x:Name="GamesHeader" l:Tr.Text="JEUX" Style="{StaticResource AppSidebarGroupStyle}" />
                 <!-- Un jeu par entrée : toutes ouvrent GamesPage sur ce jeu. Icône du jeu installé à la place du glyphe
                      (LoadGameIconsAsync vide le Tag ; la marge -12 reprend l'écart de la colonne du glyphe). -->
                 <RadioButton x:Name="FortniteNav" l:Tr.Name="Fortnite" GroupName="Nav" Tag="&#xE7FC;"

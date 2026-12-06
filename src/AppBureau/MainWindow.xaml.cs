@@ -23,7 +23,7 @@ public sealed partial class MainWindow : Window
         ["Wallpaper"] = (typeof(WallpaperPage), 6),
         ["Apps"] = (typeof(AppsPage), 7),
         ["Optimization"] = (typeof(OptimizationPage), 8),
-        // Jeux (menu Divers) : même page, la clé en minuscules choisit le jeu.
+        // Jeux (menu Jeux) : même page, la clé en minuscules choisit le jeu.
         ["Fortnite"] = (typeof(GamesPage), 9),
         ["Valorant"] = (typeof(GamesPage), 10),
         ["Wuwa"] = (typeof(GamesPage), 11),
@@ -86,6 +86,13 @@ public sealed partial class MainWindow : Window
         _clock.Start();
         Status.Start();
 
+        // Premier lancement : menu Jeux = jeux installés (les autres se cochent dans les Paramètres).
+        if (!AppSettings.Current.GamesScanned)
+        {
+            AppSettings.Current.ShownGames = Games.GameInstalls.InstalledRoutes();
+            AppSettings.Current.GamesScanned = true;
+            AppSettings.Current.Save();
+        }
         ApplyShownGames();
         // « --page Network » au lancement ouvre directement cette page.
         Select(startPage is not null && !AppSettings.Current.IsHiddenGame(startPage) ? startPage : "Profiles");
@@ -148,7 +155,7 @@ public sealed partial class MainWindow : Window
         ContentFrame.Navigate(route.Page, game, transition);
     }
 
-    /// <summary>Menu Divers : seulement les jeux cochés dans les Paramètres (titre caché s'il n'en reste aucun).</summary>
+    /// <summary>Menu Jeux : seulement les jeux cochés dans les Paramètres (titre caché s'il n'en reste aucun).</summary>
     internal void ApplyShownGames()
     {
         var navs = new[] { FortniteNav, ValorantNav, WuwaNav, ZzzNav };
@@ -157,7 +164,7 @@ public sealed partial class MainWindow : Window
         GamesHeader.Visibility = AppSettings.Current.ShownGames.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>Menu Divers : icône de chaque jeu installé à la place du glyphe manette.</summary>
+    /// <summary>Menu Jeux : icône de chaque jeu installé à la place du glyphe manette.</summary>
     private async Task LoadGameIconsAsync()
     {
         foreach (var (nav, icon, exe) in new[]
