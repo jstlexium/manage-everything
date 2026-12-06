@@ -56,7 +56,10 @@ const PREFS = (() => {
   let p = {};
   try { p = JSON.parse(localStorage.getItem('prefs')) || {}; } catch { /* défaut */ }
   const theme = p.theme === 'light' ? 'clair' : p.theme; // ancien réglage sombre / clair
-  return { lang: p.lang === 'en' ? 'en' : 'fr', theme: PALETTES.some((x) => x.id === theme) ? theme : 'ambre' };
+  return {
+    lang: p.lang === 'en' ? 'en' : 'fr', theme: PALETTES.some((x) => x.id === theme) ? theme : 'ambre',
+    games: Array.isArray(p.games) ? p.games : ['valorant', 'fortnite'], // onglets du bas affichés (Réglages toujours)
+  };
 })();
 const LOCALE = PREFS.lang === 'en' ? 'en-GB' : 'fr-FR';
 applyTheme(PREFS.theme);
@@ -280,8 +283,12 @@ const GAMES = [];
 const state = { game: null, tab: null, token: 0 };
 const $ = (id) => document.getElementById(id);
 
+/** Onglets du bas : les jeux cochés dans les Réglages, puis les Réglages. */
+const shownGames = () => GAMES.filter((g) => g.id === 'settings' || PREFS.games.includes(g.id));
+
 function go(gameId, tabId) {
-  const game = GAMES.find((g) => g.id === gameId) || GAMES[0];
+  const list = shownGames();
+  const game = list.find((g) => g.id === gameId) || list[0];
   const tab = game.tabs.find((t) => t.id === tabId) || game.tabs[0];
   state.game = game;
   state.tab = tab;
@@ -291,7 +298,7 @@ function go(gameId, tabId) {
 }
 
 function renderTabs() {
-  $('tabs').replaceChildren(...GAMES.map((g) =>
+  $('tabs').replaceChildren(...shownGames().map((g) =>
     h('button' + (g === state.game ? '.on' : ''), { onclick: () => go(g.id) }, h('span.ic', g.glyph || img('icons/' + g.id + '.png')), g.label)));
   $('sub').replaceChildren(...(state.game.tabs.length > 1 ? state.game.tabs : []).map((t) =>
     h('button' + (t === state.tab ? '.on' : ''), { onclick: () => go(state.game.id, t.id) }, t.label)));

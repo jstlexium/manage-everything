@@ -36,6 +36,14 @@ public sealed partial class SettingsPage : Page
                 },
             });
         ThemeChoice.SelectedIndex = Array.IndexOf(AppPalettes.All, AppPalettes.Current);
+        string[] gameNames = ["Fortnite", "Valorant", "Wuthering Waves", "Zenless Zone Zero"];
+        for (var i = 0; i < gameNames.Length; i++)
+        {
+            var box = new CheckBox { Content = gameNames[i], Tag = AppSettings.GameRoutes[i], IsChecked = AppSettings.Current.ShownGames.Contains(AppSettings.GameRoutes[i]) };
+            box.Checked += GameChoice_Changed;
+            box.Unchecked += GameChoice_Changed;
+            GameChoices.Children.Add(box);
+        }
         UpdateEpic();
         VersionText.Text = Loc.F("Version installée : {0}", Updater.Current);
         _ready = true;
@@ -116,6 +124,16 @@ public sealed partial class SettingsPage : Page
         }
         UpdateBusy.IsActive = false;
         CheckUpdateButton.IsEnabled = true;
+    }
+
+    // ---- Jeux affichés ----
+
+    private void GameChoice_Changed(object sender, RoutedEventArgs e)
+    {
+        AppSettings.Current.ShownGames = GameChoices.Children.OfType<CheckBox>()
+            .Where(b => b.IsChecked == true).Select(b => (string)b.Tag).ToList();
+        AppSettings.Current.Save();
+        MainWindow.Instance?.ApplyShownGames();
     }
 
     // ---- Langue et thème ----

@@ -26,6 +26,15 @@ public sealed class AppSettings
     /// <summary>Carrière Valorant : vrai = historique et rangs console (Xbox / PlayStation), sinon PC.</summary>
     public bool ValorantConsole { get; set; }
 
+    /// <summary>Routes des jeux du menu Divers, dans l'ordre du menu.</summary>
+    public static readonly string[] GameRoutes = ["Fortnite", "Valorant", "Wuwa", "Zzz"];
+
+    /// <summary>Jeux affichés dans le menu Divers (et la recherche) ; les autres sont cachés.</summary>
+    public List<string> ShownGames { get; set; } = ["Fortnite", "Valorant"];
+
+    /// <summary>Vrai si la route est un jeu que l'utilisateur a caché.</summary>
+    public bool IsHiddenGame(string? route) => route is not null && GameRoutes.Contains(route) && !ShownGames.Contains(route);
+
     /// <summary>Cartes du marché nocturne déjà retournées (« puuid:marché:skin »).</summary>
     public List<string> NightRevealed { get; set; } = [];
 

@@ -86,8 +86,9 @@ public sealed partial class MainWindow : Window
         _clock.Start();
         Status.Start();
 
+        ApplyShownGames();
         // « --page Network » au lancement ouvre directement cette page.
-        Select(startPage ?? "Profiles");
+        Select(startPage is not null && !AppSettings.Current.IsHiddenGame(startPage) ? startPage : "Profiles");
 
         _ = CheckForUpdateAsync();
         _ = LoadGameIconsAsync();
@@ -145,6 +146,15 @@ public sealed partial class MainWindow : Window
 
         _currentIndex = route.Index;
         ContentFrame.Navigate(route.Page, game, transition);
+    }
+
+    /// <summary>Menu Divers : seulement les jeux cochés dans les Paramètres (titre caché s'il n'en reste aucun).</summary>
+    internal void ApplyShownGames()
+    {
+        var navs = new[] { FortniteNav, ValorantNav, WuwaNav, ZzzNav };
+        for (var i = 0; i < navs.Length; i++)
+            navs[i].Visibility = AppSettings.Current.ShownGames.Contains(AppSettings.GameRoutes[i]) ? Visibility.Visible : Visibility.Collapsed;
+        GamesHeader.Visibility = AppSettings.Current.ShownGames.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Menu Divers : icône de chaque jeu installé à la place du glyphe manette.</summary>
@@ -241,7 +251,7 @@ public sealed partial class MainWindow : Window
         var query = text.Trim();
         var results = query.Length == 0
             ? SearchEntry.All.Where(e => e.Route is not null && e.Category == Loc.T("Page")).ToList()
-            : SearchEntry.All.Where(e => e.Matches(query)).ToList();
+            : SearchEntry.All.Where(e => e.Matches(query) && !AppSettings.Current.IsHiddenGame(e.Route)).ToList();
         SearchBox.ItemsSource = results.Count > 0
             ? results
             : [new SearchEntry(Loc.T("Aucun résultat"), Loc.F("Rien ne correspond à « {0} »", query), "", "")];
@@ -256,7 +266,7 @@ public sealed partial class MainWindow : Window
     private async void SearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
         var entry = args.ChosenSuggestion as SearchEntry
-            ?? SearchEntry.All.FirstOrDefault(e => args.QueryText.Trim().Length > 0 && e.Matches(args.QueryText.Trim()));
+            ?? SearchEntry.All.FirstOrDefault(e => args.QueryText.Trim().Length > 0 && e.Matches(args.QueryText.Trim()) && !AppSettings.Current.IsHiddenGame(e.Route));
         if (entry is null || (entry.Route is null && entry.SettingsUri is null))
             return;
 

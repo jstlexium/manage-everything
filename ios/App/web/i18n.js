@@ -18,6 +18,7 @@ const EN = {
   'Riot limite le nombre de demandes : réessaie dans une minute.': 'Riot is rate limiting: try again in a minute.',
   'Ces infos sont privées.': 'This info is private.', 'Connexion Epic refusée.': 'Epic sign-in refused.',
   // Réglages
+  'Jeux affichés': 'Shown games', 'Seuls les jeux choisis apparaissent en bas de l\'écran.': 'Only the chosen games appear at the bottom of the screen.',
   'Langue': 'Language', 'Thème': 'Theme', 'Sombre': 'Dark', 'Clair': 'Light', 'Français': 'Français', 'English': 'English',
   'Ambre': 'Amber', 'Noir': 'Black', 'Nuit': 'Night', 'Citron': 'Lime', 'Lavande': 'Lavender', 'Papier': 'Paper',
   'Les noms des skins, cartes et objets suivent aussi la langue choisie.': 'Skin, map and item names follow the chosen language too.',

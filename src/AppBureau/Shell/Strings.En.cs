@@ -466,6 +466,7 @@ public static class Strings
         ["SYSTÈME"] = "SYSTEM",
         ["RÉGLAGES"] = "SETTINGS",
         ["DIVERS"] = "MISC",
+        ["JEUX AFFICHÉS"] = "SHOWN GAMES",
         ["Sans fenêtre ni icône · les composants de Windows ne sont pas listés"] = "No window or icon · Windows components aren't listed",
         ["Sans nom"] = "Untitled",
         ["Sans son"] = "Muted",

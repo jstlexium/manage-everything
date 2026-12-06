@@ -42,6 +42,16 @@ async function renderSettings() {
     accountSwitcher(epicA.list.map((x) => ({ id: x.accountId, name: x.name })), epicA.active,
       { use: epicUse, add: epicConnect, remove: epicDisconnect }, 'Ajouter un compte Epic'),
     h('p.small.muted', 'Les connexions se font sur les pages officielles : l\'app ne voit jamais tes mots de passe.'),
+    h('h2', 'Jeux affichés'),
+    h('div.seg', GAMES.filter((g) => g.id !== 'settings').map((g) =>
+      h('button' + (PREFS.games.includes(g.id) ? '.on' : ''), {
+        onclick: () => {
+          setPref('games', PREFS.games.includes(g.id) ? PREFS.games.filter((x) => x !== g.id) : [...PREFS.games, g.id]);
+          renderTabs();
+          refresh();
+        },
+      }, g.label))),
+    h('p.small.muted', 'Seuls les jeux choisis apparaissent en bas de l\'écran.'),
     h('h2', 'Langue'),
     choice('lang', [['fr', 'Français'], ['en', 'English']]),
     h('p.small.muted', 'Les noms des skins, cartes et objets suivent aussi la langue choisie.'),
