@@ -118,9 +118,9 @@ public sealed partial class SettingsPage : Page
                 MainWindow.Instance?.OfferUpdate(latest, url);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            UpdateStatus.Text = Loc.T("Impossible de joindre GitHub (hors ligne ?).");
+            UpdateStatus.Text = Loc.F("Impossible de joindre GitHub : {0}", ex.Message);
         }
         UpdateBusy.IsActive = false;
         CheckUpdateButton.IsEnabled = true;

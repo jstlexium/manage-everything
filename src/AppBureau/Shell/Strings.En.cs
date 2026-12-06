@@ -719,7 +719,7 @@ public static class Strings
         ["À jour (dernière version : {0})"] = "Up to date (latest version: {0})",
         ["Version {0} publiée, mais sans setup à télécharger."] = "Version {0} is published, but has no setup to download.",
         ["Version {0} disponible."] = "Version {0} available.",
-        ["Impossible de joindre GitHub (hors ligne ?)."] = "Can't reach GitHub (offline?).",
+        ["Impossible de joindre GitHub : {0}"] = "Can't reach GitHub: {0}",
     });
 
     /// <summary>Clé telle que la cherche <see cref="Loc.T"/> : espaces insécables remplacées.</summary>

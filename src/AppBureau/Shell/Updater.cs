@@ -55,6 +55,32 @@ internal static class Updater
     /// <summary>Dernière release GitHub et lien de son setup (null si absent). Lève une exception si GitHub est injoignable.</summary>
     public static async Task<(Version Version, string? Url)> LatestAsync()
     {
+        try
+        {
+            return await LatestFromApiAsync();
+        }
+        catch
+        {
+            // API limitée à 60 requêtes/h par IP (box ou 4G partagée…) : la page web n'a pas cette limite.
+            return await LatestFromWebAsync();
+        }
+    }
+
+    /// <summary>github.com/…/releases/latest redirige vers …/releases/tag/v1.3 ; le setup a un lien fixe dans cette release.</summary>
+    private static async Task<(Version Version, string? Url)> LatestFromWebAsync()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var response = await Http.SendAsync(new HttpRequestMessage(HttpMethod.Head,
+            "https://github.com/jstlexium/manage-everything/releases/latest"), cts.Token);
+        response.EnsureSuccessStatusCode();
+        var tag = response.RequestMessage?.RequestUri?.Segments.Last() ?? "";
+        if (!Version.TryParse(tag.TrimStart('v'), out var latest))
+            throw new InvalidDataException("Tag de release illisible.");
+        return (Short(latest), $"https://github.com/jstlexium/manage-everything/releases/download/{tag}/{SetupName}");
+    }
+
+    private static async Task<(Version Version, string? Url)> LatestFromApiAsync()
+    {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         await using var stream = await Http.GetStreamAsync(LatestRelease, cts.Token);
         using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cts.Token);
