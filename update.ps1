@@ -18,7 +18,7 @@ if (Test-Path $versionFile) {
     [int[]]$p = (Get-Content $versionFile -Raw).Trim().Split('.')
     $version = switch ($Bump) {
         'major' { "$($p[0] + 1).0" }
-        'minor' { "$($p[0]).$($p[1] + 1)" }
+        'minor' { if ($p[1] -ge 9) { "$($p[0] + 1).0" } else { "$($p[0]).$($p[1] + 1)" } }  # 1.9 → 2.0, jamais 1.10
         'patch' { "$($p[0]).$($p[1]).$($p[2] + 1)" }  # $p[2] absent = $null, + 1 = 1
     }
 } else { $version = '1.0' }
