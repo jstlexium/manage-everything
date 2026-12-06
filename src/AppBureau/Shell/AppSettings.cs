@@ -44,6 +44,13 @@ public sealed class AppSettings
     /// <summary>Cartes du marché nocturne déjà retournées (« puuid:marché:skin »).</summary>
     public List<string> NightRevealed { get; set; } = [];
 
+    /// <summary>Favoris en boutique déjà signalés (« puuid:fin de l'offre:skin »).</summary>
+    public List<string> FavoritesNotified { get; set; } = [];
+
+    /// <summary>Compte Discord lié (MP des favoris en boutique) et jeton du relais (ne permet que d'écrire à ce compte).</summary>
+    public string? DiscordId { get; set; }
+    public string? DiscordToken { get; set; }
+
     public static AppSettings Current { get; } = Load();
 
     private static AppSettings Load()

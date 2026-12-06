@@ -227,17 +227,31 @@ public static class ValorantLoadoutService
         ("flex", "03a572de-4234-31ed-d344-ababa488f981", "Flex", "flex"),
     ];
 
-    // Skin tracker : skins à repérer chez tes alliés dans le Tracker Live.
+    // Ancien « skin tracker » (liste séparée), fusionné dans les favoris une fois au lancement.
     private const string TrackedName = "valorant-tracked.json";
 
+    static ValorantLoadoutService()
+    {
+        var old = ReadSet(TrackedName);
+        if (old.Count == 0)
+            return;
+        var wish = ReadSet(WishlistName);
+        wish.UnionWith(old);
+        // Une exception ici rendrait la classe inutilisable (TypeInitializationException) : réessayé au lancement suivant.
+        try
+        {
+            GameHttp.WriteCache(WishlistName, JsonSerializer.Serialize(wish.ToList()));
+            GameHttp.WriteCache(TrackedName, "[]");
+        }
+        catch
+        {
+        }
+    }
+
     public static HashSet<string> Wishlist() => ReadSet(WishlistName);
-    public static HashSet<string> Tracked() => ReadSet(TrackedName);
 
     /// <summary>Ajoute ou retire un skin des favoris ; vrai s'il y est maintenant.</summary>
     public static bool ToggleWish(string skinId) => ToggleSet(WishlistName, skinId);
-
-    /// <summary>Ajoute ou retire un skin du skin tracker ; vrai s'il y est maintenant.</summary>
-    public static bool ToggleTracked(string skinId) => ToggleSet(TrackedName, skinId);
 
     private static HashSet<string> ReadSet(string name)
     {

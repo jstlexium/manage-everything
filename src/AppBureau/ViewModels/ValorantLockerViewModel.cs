@@ -6,10 +6,9 @@ using Windows.UI;
 namespace AppBureau.ViewModels;
 
 /// <summary>Un skin du catalogue (vignette du casier) : possédé ou non, favori ou non.</summary>
-public sealed class ValorantOwnedSkinItem(ValorantOwnedSkin skin, bool favorite = false, bool tracked = false) : ObservableObject
+public sealed class ValorantOwnedSkinItem(ValorantOwnedSkin skin, bool favorite = false) : ObservableObject
 {
     private bool _favorite = favorite;
-    private bool _tracked = tracked;
 
     public bool IsOwned => Skin.LevelsOwned > 0;
     public double PictureOpacity => IsOwned ? 1 : 0.5;
@@ -19,13 +18,6 @@ public sealed class ValorantOwnedSkinItem(ValorantOwnedSkin skin, bool favorite 
     {
         get => _favorite;
         set => SetProperty(ref _favorite, value);
-    }
-
-    /// <summary>Dans le skin tracker : signalé dans le Tracker Live quand un allié l'a équipé.</summary>
-    public bool IsTracked
-    {
-        get => _tracked;
-        set => SetProperty(ref _tracked, value);
     }
 
     private ImageSource? _image;
@@ -147,7 +139,7 @@ public sealed class ValorantLockerViewModel : ObservableObject
         }
     }
 
-    /// <summary>0 Tous, 1 Possédés, 2 Favoris, 3 Skin tracker.</summary>
+    /// <summary>0 Tous, 1 Possédés, 2 Favoris.</summary>
     public int BrowseFilter
     {
         get => _browseFilter;
@@ -159,7 +151,6 @@ public sealed class ValorantLockerViewModel : ObservableObject
     }
 
     public string FavoritesText => Loc.F("Favoris ({0})", ValorantLoadoutService.Wishlist().Count);
-    public string TrackedText => Loc.F("Skin tracker ({0})", ValorantLoadoutService.Tracked().Count);
 
     /// <summary>Arme dont on regarde les skins (null = vue du casier).</summary>
     public ValorantLoadoutItem? SelectedWeapon
@@ -358,7 +349,7 @@ public sealed class ValorantLockerViewModel : ObservableObject
         Browse(weapon.WeaponName, weapon.Slot.WeaponId, 0);
     }
 
-    /// <summary>Tous les skins du jeu (recherche), filtrés : 0 tous, 2 favoris, 3 skin tracker.</summary>
+    /// <summary>Tous les skins du jeu (recherche), filtrés : 0 tous, 2 favoris.</summary>
     public void OpenAll(int filter)
     {
         SelectedWeapon = null;
@@ -366,8 +357,8 @@ public sealed class ValorantLockerViewModel : ObservableObject
     }
 
     public void OpenAllSkins() => OpenAll(0);
-    public void OpenFavorites() => OpenAll(2);
-    public void OpenTracked() => OpenAll(3);
+    // Aucun favori : ouvre sur « Tous » pour en choisir.
+    public void OpenFavorites() => OpenAll(ValorantLoadoutService.Wishlist().Count > 0 ? 2 : 0);
 
     private void Browse(string title, string? weaponId, int filter)
     {
@@ -389,7 +380,6 @@ public sealed class ValorantLockerViewModel : ObservableObject
             return;
         var owned = _all.ToDictionary(s => s.Skin.SkinId, StringComparer.OrdinalIgnoreCase);
         var wish = ValorantLoadoutService.Wishlist();
-        var tracked = ValorantLoadoutService.Tracked();
         var words = _search.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var list = new List<ValorantOwnedSkinItem>();
         foreach (var skin in _catalog.Skins)
@@ -400,19 +390,19 @@ public sealed class ValorantLockerViewModel : ObservableObject
                 continue;
             ValorantOwnedSkinItem item;
             if (owned.TryGetValue(skin.Id, out var mine))
-                item = new ValorantOwnedSkinItem(mine.Skin, wish.Contains(skin.Id), tracked.Contains(skin.Id));
+                item = new ValorantOwnedSkinItem(mine.Skin, wish.Contains(skin.Id));
             else if (string.Equals(_catalog.Weapon(skin.WeaponId).DefaultSkinId, skin.Id, StringComparison.OrdinalIgnoreCase)
                      && ValorantLockerService.StandardSkin(_locker, _catalog, skin.WeaponId) is { } standard)
-                item = new ValorantOwnedSkinItem(standard, wish.Contains(skin.Id), tracked.Contains(skin.Id));
+                item = new ValorantOwnedSkinItem(standard, wish.Contains(skin.Id));
             else
             {
                 var weapon = _catalog.Weapon(skin.WeaponId);
                 var tier = _catalog.Tier(skin.TierId);
                 item = new ValorantOwnedSkinItem(new ValorantOwnedSkin(skin.Id, skin.Name, skin.WeaponId, weapon.Name, weapon.Order, skin.Image,
                     tier.Icon, tier.Color, tier.Rank, 0, skin.Levels.Count, 0, Math.Max(1, skin.Chromas.Count), false,
-                    skin.Levels.FirstOrDefault()), wish.Contains(skin.Id), tracked.Contains(skin.Id));
+                    skin.Levels.FirstOrDefault()), wish.Contains(skin.Id));
             }
-            if (_browseFilter == 1 && !item.IsOwned || _browseFilter == 2 && !item.IsFavorite || _browseFilter == 3 && !item.IsTracked)
+            if (_browseFilter == 1 && !item.IsOwned || _browseFilter == 2 && !item.IsFavorite)
                 continue;
             list.Add(item);
         }
@@ -436,7 +426,7 @@ public sealed class ValorantLockerViewModel : ObservableObject
     private void RaiseViews()
     {
         foreach (var name in new[] { nameof(IsWeaponOpen), nameof(IsWeaponClosed), nameof(WeaponTitle), nameof(WeaponCount),
-                     nameof(IsCosmeticOpen), nameof(CosmeticTitle), nameof(FavoritesText), nameof(TrackedText) })
+                     nameof(IsCosmeticOpen), nameof(CosmeticTitle), nameof(FavoritesText) })
             OnPropertyChanged(name);
     }
 
@@ -446,15 +436,6 @@ public sealed class ValorantLockerViewModel : ObservableObject
         item.IsFavorite = ValorantLoadoutService.ToggleWish(item.Skin.SkinId);
         OnPropertyChanged(nameof(FavoritesText));
         if (_browseFilter == 2)
-            ApplyBrowse();
-    }
-
-    /// <summary>Ajoute ou retire un skin du skin tracker.</summary>
-    public void ToggleTracked(ValorantOwnedSkinItem item)
-    {
-        item.IsTracked = ValorantLoadoutService.ToggleTracked(item.Skin.SkinId);
-        OnPropertyChanged(nameof(TrackedText));
-        if (_browseFilter == 3)
             ApplyBrowse();
     }
 

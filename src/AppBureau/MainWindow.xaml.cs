@@ -76,6 +76,14 @@ public sealed partial class MainWindow : Window
         _tray.ProfileRequested += ApplyProfileFromTray;
         AppWindow.Closing += OnClosing;
 
+        // Favori du casier arrivé dans la boutique Valorant d'un compte.
+        Games.ValorantStoreService.FavoritesInShop += (store, hits) =>
+        {
+            _tray.Notify(Loc.F("Favori en boutique : {0}", store.Player.Split('#')[0]),
+                string.Join("\n", hits.Select(s => $"{s.Name} · {ViewModels.GameFormat.Price(s.Price)} VP")));
+            _ = Games.DiscordAlerts.NotifyAsync(store, hits);
+        };
+
         // Menu : nom du profil actif à côté de « Profils ».
         ProfileStore.ActiveChanged += UpdateProfileBadge;
         Loc.Changed += UpdateProfileBadge;

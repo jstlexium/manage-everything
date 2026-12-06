@@ -1,0 +1,10 @@
+name = "manage-everything-discord"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Limite des demandes de code (1 / 2 min par ID). Id rempli après « wrangler kv namespace create LIMITS ».
+[[kv_namespaces]]
+binding = "LIMITS"
+id = "4818224f782f436eac693bbd80b5bfe0"
+
+# Secrets (jamais dans ce fichier) : wrangler secret put DISCORD_TOKEN, wrangler secret put LINK_SECRET

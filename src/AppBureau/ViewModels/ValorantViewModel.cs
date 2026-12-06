@@ -129,6 +129,10 @@ public sealed class ValorantViewModel : ObservableObject, IDisposable
     public bool HasWallet => _store?.ValorantPoints is not null;
     public bool HasAccounts => Accounts.Count > 0;
 
+    /// <summary>Favoris du casier en vente dans la boutique affichée : « Vandal Prime · 1 775 VP, … ».</summary>
+    public string FavoritesText { get; private set; } = "";
+    public bool HasFavorites => FavoritesText.Length > 0 && !IsExpired;
+
     /// <summary>Ce que l'app fait en ce moment avec le Riot Client (bascule, attente de connexion), vide sinon.</summary>
     public string Activity
     {
@@ -504,6 +508,7 @@ public sealed class ValorantViewModel : ObservableObject, IDisposable
         else
         {
             _store = null;
+            FavoritesText = "";
             Daily.Clear();
             Bundles.Clear();
             NightMarket.Clear();
@@ -527,13 +532,14 @@ public sealed class ValorantViewModel : ObservableObject, IDisposable
             foreach (var skin in store.NightMarket)
                 NightMarket.Add(new ValorantSkinItem(skin, hidden: !AppSettings.Current.NightRevealed.Contains(market + skin.Id)));
         }
+        FavoritesText = string.Join(", ", ValorantStoreService.Favorites(store).Select(s => $"{s.Name} · {GameFormat.Price(s.Price)} VP"));
         RaiseStoreChanged();
         Tick();
     }
 
     private void RaiseStoreChanged()
     {
-        foreach (var name in new[] { nameof(HasStore), nameof(HasNoStore), nameof(HasBundles), nameof(HasNightMarket),
+        foreach (var name in new[] { nameof(HasStore), nameof(HasNoStore), nameof(HasBundles), nameof(HasNightMarket), nameof(FavoritesText), nameof(HasFavorites),
                      nameof(HasWallet), nameof(IsExpired), nameof(VpText), nameof(RadianiteText), nameof(KingdomText) })
             OnPropertyChanged(name);
     }

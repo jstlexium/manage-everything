@@ -45,6 +45,7 @@ public sealed partial class SettingsPage : Page
             GameChoices.Children.Add(box);
         }
         UpdateEpic();
+        UpdateDiscord();
         VersionText.Text = Loc.F("Version installée : {0}", Updater.Current);
         _ready = true;
 
@@ -91,6 +92,50 @@ public sealed partial class SettingsPage : Page
     {
         await EpicAccountService.DisconnectAsync();
         UpdateEpic();
+    }
+
+    // ---- Discord ----
+
+    private void UpdateDiscord(string? message = null)
+    {
+        var linked = DiscordAlerts.IsLinked;
+        DiscordStatus.Text = message ?? (linked
+            ? Loc.F("Lié (ID {0}) : le bot t'envoie un MP quand un de tes favoris Valorant est en boutique.", AppSettings.Current.DiscordId ?? "")
+            : Loc.T("Reçois un MP du bot quand un favori Valorant arrive en boutique. Il faut être sur le serveur Discord Manage Everything. ID : Discord → Paramètres → Avancés → Mode développeur, puis clic droit sur ton profil → Copier l'identifiant."));
+        DiscordLinkPanel.Visibility = linked ? Visibility.Collapsed : Visibility.Visible;
+        DiscordUnlinkButton.Visibility = linked ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void DiscordCode_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await DiscordAlerts.SendCodeAsync(DiscordIdBox.Text.Trim());
+            UpdateDiscord(Loc.T("Code envoyé en MP par le bot Manage Everything : tape-le à côté."));
+        }
+        catch (Exception ex)
+        {
+            UpdateDiscord(ex.Message);
+        }
+    }
+
+    private async void DiscordVerify_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await DiscordAlerts.VerifyAsync(DiscordIdBox.Text.Trim(), DiscordCodeBox.Text);
+            UpdateDiscord();
+        }
+        catch (Exception ex)
+        {
+            UpdateDiscord(ex.Message);
+        }
+    }
+
+    private void DiscordUnlink_Click(object sender, RoutedEventArgs e)
+    {
+        DiscordAlerts.Unlink();
+        UpdateDiscord();
     }
 
     // ---- Mise à jour ----

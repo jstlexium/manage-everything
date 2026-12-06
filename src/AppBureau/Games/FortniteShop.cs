@@ -64,6 +64,9 @@ public static class FortniteShopService
 {
     private const string Url = "https://fortnite-api.com/v2/shop?language=";
 
+    /// <summary>Durée de validité du cache, et intervalle de relecture tant que l'appli reste ouverte.</summary>
+    public static readonly TimeSpan CacheLifetime = TimeSpan.FromHours(1);
+
     /// <summary>Prochain changement de boutique : minuit UTC.</summary>
     public static DateTimeOffset NextReset(DateTimeOffset now) =>
         new DateTimeOffset(now.UtcDateTime.Date.AddDays(1), TimeSpan.Zero);
@@ -77,7 +80,9 @@ public static class FortniteShopService
         var cacheName = $"fortnite-shop-{language}.json";
         var today = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
 
-        if (!force && GameHttp.ReadCache(cacheName) is { } cached && TryParse(cached, true) is { } fromDisk && fromDisk.Date >= today)
+        // Juste après minuit, l'API sert une boutique incomplète (packs sans leurs objets) : cache gardé 1 h seulement.
+        var fresh = DateTime.UtcNow - File.GetLastWriteTimeUtc(GameHttp.CachePath(cacheName)) < CacheLifetime;
+        if (!force && fresh && GameHttp.ReadCache(cacheName) is { } cached && TryParse(cached, true) is { } fromDisk && fromDisk.Date >= today)
             return fromDisk;
 
         try

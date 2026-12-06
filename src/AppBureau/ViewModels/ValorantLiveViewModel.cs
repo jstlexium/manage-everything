@@ -110,7 +110,7 @@ public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match
             SkinsLoading = false;
         }
     }
-    // ---- Skin tracker : skins traqués (casier) que cet allié a équipés ----
+    // ---- Favoris (casier) que cet allié a équipés ----
     private string _tracked = "";
 
     public string TrackedText
@@ -328,17 +328,17 @@ public sealed class ValorantLiveViewModel : ObservableObject
             OnPropertyChanged(name);
     }
 
-    // Skin tracker : alliés (pas toi) qui ont équipé un skin traqué → « Vandal Prime, Phantom Oni ».
+    // Favoris : alliés (pas toi) qui ont équipé un skin en favori → « Vandal Prime, Phantom Oni ».
     private Dictionary<string, string> _trackedHits = [];
     private string? _trackedKey;
 
     /// <summary>
     /// Lit une fois par phase (sélection, puis partie) les skins équipés de toute la partie et signale les alliés
-    /// qui ont un skin du skin tracker. Pas d'appel si la liste est vide.
+    /// qui ont un skin en favori. Pas d'appel si la liste est vide.
     /// </summary>
     private async Task FindTrackedAsync(ValorantLiveMatch match, CancellationToken ct)
     {
-        var tracked = ValorantLoadoutService.Tracked();
+        var tracked = ValorantLoadoutService.Wishlist();
         // Relu aussi si la liste a changé pendant la partie.
         var key = $"{match.MatchId}:{match.InAgentSelect}:{string.Join(",", tracked.Order())}";
         if (key == _trackedKey)

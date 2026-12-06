@@ -7,8 +7,9 @@ using System.Text.RegularExpressions;
 
 namespace AppBureau.Games;
 
+/// <summary>Offre de skin : <paramref name="Id"/> = niveau (ce que Riot vend), <paramref name="SkinId"/> = skin (favoris).</summary>
 public sealed record ValorantSkin(string Id, string Name, string? ImageUrl, int Price, int BasePrice, int DiscountPercent,
-    string? TierIcon, string? TierColor);
+    string? TierIcon, string? TierColor, string? SkinId = null);
 
 /// <summary>Objet d'un pack, tel que la boutique le donne (type, identifiant, prix à l'unité).</summary>
 public sealed record ValorantBundleItemRef(string Type, string Id, int Price);
@@ -107,8 +108,36 @@ public static class ValorantStoreService
     public static void Forget(string puuid) =>
         SaveAccounts(LoadAccounts().Where(s => s.Puuid != puuid));
 
-    private static void Remember(ValorantStorefront store) =>
+    private static void Remember(ValorantStorefront store)
+    {
         SaveAccounts(LoadAccounts().Where(s => s.Puuid != store.Puuid).Prepend(store));
+        NotifyFavorites(store);
+    }
+
+    /// <summary>Favoris (casier) en vente dans cette boutique : offres du jour et marché nocturne ouvert.</summary>
+    public static List<ValorantSkin> Favorites(ValorantStorefront store)
+    {
+        var wish = ValorantLoadoutService.Wishlist();
+        var night = store.NightMarketEndsAt > DateTimeOffset.UtcNow ? store.NightMarket : [];
+        return store.Daily.Concat(night).Where(s => s.SkinId is not null && wish.Contains(s.SkinId)).ToList();
+    }
+
+    /// <summary>Un favori vient d'arriver dans la boutique d'un compte (une fois par offre) : (boutique, favoris en vente).</summary>
+    public static event Action<ValorantStorefront, List<ValorantSkin>>? FavoritesInShop;
+
+    private static void NotifyFavorites(ValorantStorefront store)
+    {
+        var hits = Favorites(store);
+        // Clé par offre : compte, fin de l'offre arrondie à l'heure (recalculée à chaque lecture), skin.
+        var keys = hits.Select(s => $"{store.Puuid}:{Math.Round(store.DailyEndsAt.ToUnixTimeSeconds() / 3600.0)}:{s.Id}").ToList();
+        var seen = AppSettings.Current.FavoritesNotified;
+        if (keys.All(seen.Contains))
+            return;
+        seen.RemoveAll(k => k.StartsWith(store.Puuid + ":"));
+        seen.AddRange(keys);
+        AppSettings.Current.Save();
+        FavoritesInShop?.Invoke(store, hits);
+    }
 
     private static void SaveAccounts(IEnumerable<ValorantStorefront> stores) =>
         GameHttp.WriteCache(CacheName, JsonSerializer.Serialize(stores.ToList(), CacheJson));
@@ -473,7 +502,7 @@ public static class ValorantStoreService
 internal sealed class ValorantCatalog
 {
     private static readonly Dictionary<string, ValorantCatalog> Loaded = [];
-    private readonly Dictionary<string, (string Name, string? Icon, string? Tier)> _levels = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string Name, string? Icon, string? Tier, string? SkinId)> _levels = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string? Icon, string? Color)> _tiers = new(StringComparer.OrdinalIgnoreCase);
 
     public static async Task<ValorantCatalog> GetAsync(string language, CancellationToken ct)
@@ -508,7 +537,7 @@ internal sealed class ValorantCatalog
                 var tier = skin.Str("contentTierUuid");
                 foreach (var level in skin.Arr("levels"))
                     if (level.Str("uuid") is { } id)
-                        catalog._levels[id] = (skinName, level.Str("displayIcon") ?? skinIcon, tier);
+                        catalog._levels[id] = (skinName, level.Str("displayIcon") ?? skinIcon, tier, skin.Str("uuid"));
             }
         }
 
@@ -532,7 +561,7 @@ internal sealed class ValorantCatalog
         if (_levels.TryGetValue(levelId, out var level))
         {
             var tier = level.Tier is { } t && _tiers.TryGetValue(t, out var info) ? info : default;
-            return new ValorantSkin(levelId, level.Name, level.Icon, price, basePrice, discount, tier.Icon, tier.Color);
+            return new ValorantSkin(levelId, level.Name, level.Icon, price, basePrice, discount, tier.Icon, tier.Color, level.SkinId);
         }
         return new ValorantSkin(levelId, Loc.T("Skin inconnu"), null, price, basePrice, discount, null, null);
     }

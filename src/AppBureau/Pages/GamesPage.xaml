@@ -908,6 +908,24 @@
                                 </InfoBar.ActionButton>
                             </InfoBar>
 
+                            <!-- Favori du casier en vente aujourd'hui (offres du jour ou marché nocturne). -->
+                            <Border Padding="14,10,18,10" CornerRadius="10" Background="#33F5D27A" BorderBrush="#FFF5D27A" BorderThickness="2"
+                                    Visibility="{x:Bind Valorant.HasFavorites, Mode=OneWay}">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE735;" FontSize="26" VerticalAlignment="Center" Foreground="#FFF5D27A" />
+                                    <StackPanel Grid.Column="1" Spacing="1">
+                                        <TextBlock l:Tr.Text="UN DE TES FAVORIS EST EN BOUTIQUE" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40"
+                                                   Foreground="#FFF5D27A" />
+                                        <TextBlock Text="{x:Bind Valorant.FavoritesText, Mode=OneWay}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"
+                                                   Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
                             <!-- Réinitialisations : offres du jour et marché nocturne, en grand. -->
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions>
@@ -1062,18 +1080,12 @@
                                             <TextBlock l:Tr.Text="Tous les skins" />
                                         </StackPanel>
                                     </Button>
-                                    <Button Style="{StaticResource AppToolbarButtonStyle}" Click="{x:Bind Locker.OpenFavorites}">
+                                    <!-- Favoris : signalés dans la boutique et dans le Tracker Live quand un allié les a équipés -->
+                                    <Button Style="{StaticResource AppToolbarButtonStyle}" Click="{x:Bind Locker.OpenFavorites}"
+                                            l:Tr.ToolTip="Signalés quand ils sont dans ta boutique, et dans le Tracker Live quand un allié les a équipés">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <FontIcon Glyph="&#xE734;" FontSize="13" />
                                             <TextBlock Text="{x:Bind Locker.FavoritesText, Mode=OneWay}" />
-                                        </StackPanel>
-                                    </Button>
-                                    <!-- Skin tracker : skins signalés dans le Tracker Live quand un allié les a équipés -->
-                                    <Button Style="{StaticResource AppToolbarButtonStyle}" Click="{x:Bind Locker.OpenTracked}"
-                                            l:Tr.ToolTip="Skins à repérer : signalés en rouge dans le Tracker Live quand un allié les a équipés">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <FontIcon Glyph="&#xE7B3;" FontSize="13" Foreground="#FFFF4655" />
-                                            <TextBlock Text="{x:Bind Locker.TrackedText, Mode=OneWay}" />
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
@@ -1179,7 +1191,6 @@
                                             <ComboBoxItem l:Tr.Content="Tous" />
                                             <ComboBoxItem l:Tr.Content="Possédés" />
                                             <ComboBoxItem l:Tr.Content="Favoris" />
-                                            <ComboBoxItem l:Tr.Content="Skin tracker" />
                                         </ComboBox>
                                     </StackPanel>
                                     <ItemsRepeater ItemsSource="{x:Bind Locker.Skins}">
@@ -1205,10 +1216,7 @@
                                                 </Grid>
                                                 <Image Grid.Row="1" Source="{x:Bind Image}" Stretch="Uniform" Margin="6,0" Opacity="{x:Bind PictureOpacity}" />
                                                 <FontIcon Grid.Row="1" Glyph="&#xE735;" FontSize="14" Foreground="#FFF5D27A" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                                          Visibility="{x:Bind IsFavorite, Mode=OneWay}" l:Tr.ToolTip="Favori" />
-                                                <FontIcon Grid.Row="1" Glyph="&#xE7B3;" FontSize="14" Foreground="#FFFF4655" HorizontalAlignment="Left" VerticalAlignment="Top"
-                                                          Visibility="{x:Bind IsTracked, Mode=OneWay}" l:Tr.ToolTip="Dans le skin tracker" />
-                                                <Border Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="26" Height="26" CornerRadius="13"
+                                                          Visibility="{x:Bind IsFavorite, Mode=OneWay}" l:Tr.ToolTip="Favori" />                                                <Border Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="26" Height="26" CornerRadius="13"
                                                         Background="#B3000000" l:Tr.ToolTip="Voir le détail (variantes, animations)">
                                                     <FontIcon Glyph="&#xE71E;" FontSize="11" Foreground="White" />
                                                 </Border>
@@ -1373,14 +1381,7 @@
                                             <FontIcon x:Name="FavoriteIcon" Glyph="&#xE734;" FontSize="12" />
                                             <TextBlock x:Name="FavoriteText" l:Tr.Text="Favori" />
                                         </StackPanel>
-                                    </Button>
-                                    <Button x:Name="TrackButton" Click="TrackButton_Click">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <FontIcon Glyph="&#xE7B3;" FontSize="12" Foreground="#FFFF4655" />
-                                            <TextBlock x:Name="TrackText" l:Tr.Text="Traquer" />
-                                        </StackPanel>
-                                    </Button>
-                                    <TextBlock x:Name="EquipStatus" Style="{StaticResource AppCaptionStyle}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="320" />
+                                    </Button>                                    <TextBlock x:Name="EquipStatus" Style="{StaticResource AppCaptionStyle}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="320" />
                                 </StackPanel>
                                 <HyperlinkButton x:Name="YouTubeLink" Padding="0" Margin="0,2,0,0" Click="YouTubeLink_Click">
                                     <StackPanel Orientation="Horizontal" Spacing="6">

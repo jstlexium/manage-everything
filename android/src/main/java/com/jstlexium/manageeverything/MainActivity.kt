@@ -108,6 +108,17 @@ class MainActivity : Activity() {
                     showVideo(m.optString("html"))
                     reply(true, null)
                 }
+                // Favoris à surveiller en boutique (ShopJob) ; demande l'autorisation des notifications s'il y en a.
+                "watchShop" -> pool.execute {
+                    ShopJob.watchFile(this@MainActivity).writeText(m.optString("data"))
+                    ShopJob.schedule(this@MainActivity)
+                    val hasFavs = (JSONObject(m.optString("data")).optJSONObject("favorites")?.length() ?: 0) > 0
+                    if (hasFavs && Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        main.post { requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 2) }
+                    }
+                    reply(true, null)
+                }
                 "riotAuth" -> main.post { Auth(riot = true, silent = !m.optBoolean("interactive"), reply).start() }
                 "epicLogin" -> main.post { Auth(riot = false, silent = false, reply).start() }
                 // shortcut: Android ne sait pas trier les cookies par site : efface tout sauf Riot (remis après) ; à affiner si gênant.

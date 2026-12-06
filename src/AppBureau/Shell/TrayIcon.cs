@@ -65,6 +65,16 @@ public sealed class TrayIcon : IDisposable
         Shell_NotifyIcon(NimAdd, ref data);
     }
 
+    /// <summary>Notification Windows (bulle de l'icône). Un clic dessus ouvre l'app.</summary>
+    public void Notify(string title, string text)
+    {
+        var data = NewData(NifInfo);
+        data.InfoTitle = title.Length > 63 ? title[..63] : title;
+        data.Info = text.Length > 255 ? text[..255] : text;
+        data.InfoFlags = NiifInfo;
+        Shell_NotifyIcon(NimModify, ref data);
+    }
+
     private NotifyIconData NewData(uint flags) => new()
     {
         Size = (uint)Marshal.SizeOf<NotifyIconData>(),
@@ -85,6 +95,7 @@ public sealed class TrayIcon : IDisposable
             switch ((uint)lParam.ToInt64() & 0xFFFF)
             {
                 case WmLButtonUp:
+                case NinBalloonUserClick:
                     OpenRequested?.Invoke();
                     break;
                 case WmRButtonUp:
@@ -172,9 +183,9 @@ public sealed class TrayIcon : IDisposable
 
     // ---- Win32 ----
 
-    private const uint NimAdd = 0, NimDelete = 2;
-    private const uint NifMessage = 0x1, NifIcon = 0x2, NifTip = 0x4;
-    private const uint WmLButtonUp = 0x202, WmRButtonUp = 0x205;
+    private const uint NimAdd = 0, NimModify = 1, NimDelete = 2;
+    private const uint NifMessage = 0x1, NifIcon = 0x2, NifTip = 0x4, NifInfo = 0x10, NiifInfo = 0x1;
+    private const uint WmLButtonUp = 0x202, WmRButtonUp = 0x205, NinBalloonUserClick = 0x405;
     private const uint MfString = 0x0, MfSeparator = 0x800, MfChecked = 0x8, MfPopup = 0x10;
     private const uint TpmReturnCmd = 0x100, TpmRightButton = 0x2;
     private const uint ImageIcon = 1, LrLoadFromFile = 0x10;

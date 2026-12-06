@@ -199,8 +199,9 @@ public sealed class FortniteViewModel : ObservableObject, IDisposable
             _nextReset = FortniteShopService.NextReset(DateTimeOffset.UtcNow);
 
             // Juste après minuit, l'API peut encore servir la boutique de la veille : on réessaie dans 2 minutes.
+            // Ensuite relecture toutes les heures : l'API complète la boutique du jour après coup (objets des packs).
             var today = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
-            _retryAt = shop.Date < today ? DateTimeOffset.UtcNow.AddMinutes(2) : DateTimeOffset.MaxValue;
+            _retryAt = DateTimeOffset.UtcNow + (shop.Date < today ? TimeSpan.FromMinutes(2) : FortniteShopService.CacheLifetime);
 
             var day = shop.Date.ToLocalTime().ToString(Loc.IsEnglish ? "dddd, MMMM d" : "dddd d MMMM", Loc.Culture);
             Status = shop.FromCache && shop.Date < today

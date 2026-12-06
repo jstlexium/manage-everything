@@ -42,6 +42,7 @@ async function renderSettings() {
     accountSwitcher(epicA.list.map((x) => ({ id: x.accountId, name: x.name })), epicA.active,
       { use: epicUse, add: epicConnect, remove: epicDisconnect }, 'Ajouter un compte Epic'),
     h('p.small.muted', 'Les connexions se font sur les pages officielles : l\'app ne voit jamais tes mots de passe.'),
+    window.android ? discordSection() : null,
     h('h2', 'Jeux affichés'),
     h('div.seg', GAMES.filter((g) => g.id !== 'settings').map((g) =>
       h('button' + (PREFS.games.includes(g.id) ? '.on' : ''), {
@@ -61,6 +62,39 @@ async function renderSettings() {
     h('p.small.muted', 'Clair'),
     themes(true),
   ];
+}
+
+/** Favoris Valorant en boutique : la notification part toujours ; ici, en plus, un MP du bot Discord (compte lié par un code). */
+function discordSection() {
+  const d = discordLink();
+  const status = h('p.small.muted', d.token
+    ? `Lié (ID ${d.id}) : le bot t'envoie aussi un MP quand un favori Valorant est en boutique.`
+    : 'Ton téléphone te prévient quand un favori Valorant arrive en boutique. En plus, le bot Discord peut t\'envoyer un MP : il faut être sur le serveur Discord Manage Everything. ID : Discord → Paramètres → Avancés → Mode développeur, puis appui long sur ton profil → Copier l\'identifiant.');
+  const done = async (msg) => { await syncWatch(); refresh(); if (msg) alert(tr(msg)); };
+  if (d.token) {
+    return [h('h2', 'Discord'), status,
+      h('button.btn.ghost', { onclick: () => { localStorage.removeItem('discord'); done(); } }, 'Délier')];
+  }
+  const id = h('input.search', { type: 'text', inputMode: 'numeric', placeholder: tr('Ton ID Discord'), value: d.id || '' });
+  const code = h('input.search', { type: 'text', inputMode: 'numeric', maxLength: 6, placeholder: tr('Code') });
+  const run = (fn) => async (e) => {
+    e.currentTarget.disabled = true;
+    try { await fn(); } catch (err) { alert(errorText(err)); }
+    e.currentTarget.disabled = false;
+  };
+  return [h('h2', 'Discord'), status, id,
+    h('div.actions',
+      h('button.btn.ghost', { onclick: run(async () => {
+        await relay('/link', { discordId: id.value.trim() });
+        localStorage.setItem('discord', JSON.stringify({ id: id.value.trim() }));
+        alert(tr('Code envoyé en MP par le bot Manage Everything : tape-le ci-dessous.'));
+      }) }, 'Recevoir le code')),
+    code,
+    h('button.btn', { onclick: run(async () => {
+      const x = await relay('/verify', { discordId: id.value.trim(), code: code.value.trim() });
+      localStorage.setItem('discord', JSON.stringify({ id: id.value.trim(), token: x.token }));
+      await done();
+    }) }, 'Valider')];
 }
 
 GAMES.push({ id: 'settings', name: 'Réglages', label: 'Réglages', glyph: '⚙', tabs: [{ id: 'main', label: 'Réglages', render: renderSettings }] });

@@ -67,6 +67,7 @@ const Riot = {
     a.list = a.list.filter((x) => x.puuid !== this.s.puuid).concat({ puuid: this.s.puuid, player: this.s.player, cookies });
     a.active = this.s.puuid;
     await this.save(a);
+    syncWatch();
     return this.s;
   },
 
@@ -295,6 +296,14 @@ async function renderStore(ctx) {
     const panel = store.SkinsPanelLayout || {};
     const daily = (panel.SingleItemStoreOffers || []).map((o) => [offerItem(o), cost(o.Cost)]);
     if (!daily.length) for (const id of panel.SingleItemOffers || []) daily.push([id, 0]);
+    // Favori du casier en vente (offres du jour ou marché nocturne) : gros encart en tête.
+    const wish = wishlist();
+    const night = ((store.BonusStore || {}).BonusStoreOffers || []).map((o) => [offerItem(o.Offer || {}), cost(o.DiscountCosts)]);
+    const favs = [...daily, ...night].map(([id, price]) => [cat.level[(id || '').toLowerCase()], price]).filter(([sk]) => sk && wish.has(sk.id));
+    if (favs.length) {
+      out.push(h('div.favshop', h('div.small', 'Un de tes favoris est en boutique'),
+        h('div.name', favs.map(([sk, price]) => `${sk.name} · ${fmt(price)} VP`).join(', '))));
+    }
     out.push(h('h2', 'Offres du jour', h('span.muted', 'fin dans ', countdown(now + Math.max(60, panel.SingleItemOffersRemainingDurationInSeconds || 0) * 1000))),
       h('div.grid', daily.map(([id, price]) => skinTile(cat, id, price))));
 
@@ -378,9 +387,8 @@ async function bundleSheet(cat, info, items, s) {
 
 // ======================= Casier =======================
 // Équiper = relire playerloadout puis le renvoyer modifié (PUT, même version), comme le salon du jeu : le jeu n'a pas besoin d'être lancé.
+// Favoris : signalés dans la boutique et dans le Tracker Live (allié qui en a un équipé).
 const WISH = 'val-wish';
-// Skin tracker : skins à repérer chez tes alliés dans le Tracker Live.
-const TRACK = 'val-track';
 const idSet = (key) => { try { return new Set(JSON.parse(localStorage.getItem(key)) || []); } catch { return new Set(); } };
 function toggleId(key, id) {
   const w = idSet(key);
@@ -388,10 +396,44 @@ function toggleId(key, id) {
   try { localStorage.setItem(key, JSON.stringify([...w])); } catch { /* sans stockage */ }
   return w.has(id);
 }
+// Ancien « skin tracker » (val-track), fusionné une fois dans les favoris.
+try {
+  const old = idSet('val-track');
+  if (old.size) {
+    localStorage.setItem(WISH, JSON.stringify([...new Set([...idSet(WISH), ...old])]));
+    localStorage.removeItem('val-track');
+  }
+} catch { /* sans stockage */ }
 const wishlist = () => idSet(WISH);
-const toggleWish = (id) => toggleId(WISH, id);
-const tracked = () => idSet(TRACK);
-const toggleTracked = (id) => toggleId(TRACK, id);
+const toggleWish = (id) => { const on = toggleId(WISH, id); syncWatch(); return on; };
+
+// ---- Android, app fermée : le téléphone vérifie la boutique toutes les heures (ShopJob.kt) → notification + MP Discord ----
+// Relais Discord (dossier discord-relay du dépôt) : le token du bot y reste.
+// shortcut: URL fixe du Worker, à changer ici (et dans DiscordAlerts.cs) si le relais est redéployé ailleurs.
+const RELAY = 'https://manage-everything-discord.manageeverything.workers.dev';
+const discordLink = () => { try { return JSON.parse(localStorage.getItem('discord')) || {}; } catch { return {}; } };
+/** Envoie au natif le compte ouvert, ses favoris (par niveau de skin : ce que Riot vend) et la liaison Discord. */
+async function syncWatch() {
+  if (!window.android || !Riot.s) return;
+  try {
+    const s = Riot.s;
+    const cat = await vCatalog();
+    const favorites = {};
+    for (const id of wishlist()) for (const l of (cat.skin[id] || { levels: [] }).levels) favorites[l.uuid.toLowerCase()] = cat.skin[id].name;
+    const d = discordLink();
+    await call('watchShop', { data: JSON.stringify({
+      puuid: s.puuid, player: s.player, pd: s.pd, clientVersion: s.headers['X-Riot-ClientVersion'],
+      favorites, discordId: d.id || '', discordToken: d.token || '', relay: RELAY,
+    }) });
+  } catch { /* ancienne app sans « watchShop » ou hors ligne : réessayé à la prochaine connexion */ }
+}
+async function relay(path, body) {
+  const r = await http(RELAY + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let x = {};
+  try { x = JSON.parse(r.text); } catch { /* page d'erreur */ }
+  if (r.status >= 400) throw new Error(x.error || `Relais Discord : erreur ${r.status}`);
+  return x;
+}
 
 async function loadLocker(s) {
   const [levels, chromas] = await Promise.all([ownedSet(s, V.skinLevelType), ownedSet(s, V.chromaType)]);
@@ -426,10 +468,7 @@ function skinActions(cat, st, sk, changed) {
   const star = h('button.btn.ghost.small', {
     onclick: () => { star.textContent = tr(toggleWish(sk.id) ? '★ Favori' : '☆ Ajouter aux favoris'); changed(); },
   }, wishlist().has(sk.id) ? '★ Favori' : '☆ Ajouter aux favoris');
-  const track = h('button.btn.ghost.small', {
-    onclick: () => { track.textContent = tr(toggleTracked(sk.id) ? '◉ Traqué (retirer)' : '◎ Traquer'); changed(); },
-  }, tracked().has(sk.id) ? '◉ Traqué (retirer)' : '◎ Traquer');
-  const out = [star, track];
+  const out = [star];
   if (!isOwned(cat, st, sk)) return out;
   const chromas = sk.chromas.filter((c, i) => i === 0 || st.chromas.has(c.uuid.toLowerCase()));
   for (const c of chromas.length ? chromas : [null]) {
@@ -466,7 +505,6 @@ function lockerSkinTile(cat, st, sk, changed, back) {
     onclick: () => skinSheet(sk, skinActions(cat, st, sk, changed), back),
   },
   h('div.pic', img(sk.image)), on ? h('span.badge', 'Équipé') : null, wishlist().has(sk.id) ? h('span.star', '★') : null,
-  tracked().has(sk.id) ? h('span.track', '◉') : null,
   h('div.meta', h('div.name.ellipsis', sk.name),
     h('div.sub', !owned ? 'Non possédé' : sk.chromas.length > 1 ? `${chromaCount}/${sk.chromas.length} variantes` : 'Possédé')));
 }
@@ -474,13 +512,14 @@ function lockerSkinTile(cat, st, sk, changed, back) {
 /** Catalogue de skins (une arme ou toutes) : recherche, filtre Tous / Possédés / Favoris, fiche avec aperçu vidéo. */
 function skinBrowser(cat, st, title, skins, draw, mode = 'all') {
   let q = '';
+  // Aucun favori : ouvre sur « Tous » pour en choisir.
+  if (mode === 'wish' && !wishlist().size) mode = 'all';
   const grid = h('div.grid');
   const fill = () => {
     const wish = wishlist();
-    const track = tracked();
     const need = words(q);
     const list = skins
-      .filter((sk) => (mode !== 'owned' || isOwned(cat, st, sk)) && (mode !== 'wish' || wish.has(sk.id)) && (mode !== 'track' || track.has(sk.id))
+      .filter((sk) => (mode !== 'owned' || isOwned(cat, st, sk)) && (mode !== 'wish' || wish.has(sk.id))
         && need.every((w) => words(sk.name).some((x) => x.startsWith(w))))
       .sort((a, b) => isOwned(cat, st, b) - isOwned(cat, st, a) || (tierOf(cat, b).rank || 0) - (tierOf(cat, a).rank || 0)
         || a.name.localeCompare(b.name));
@@ -489,7 +528,7 @@ function skinBrowser(cat, st, title, skins, draw, mode = 'all') {
       : [h('p.muted', 'Aucun skin trouvé.')]));
   };
   const changed = () => { fill(); draw(); };
-  const seg = h('div.seg', [['all', 'Tous'], ['owned', 'Possédés'], ['wish', 'Favoris'], ['track', 'Skin tracker']].map(([v, l]) => {
+  const seg = h('div.seg', [['all', 'Tous'], ['owned', 'Possédés'], ['wish', 'Favoris']].map(([v, l]) => {
     const b = h('button' + (v === mode ? '.on' : ''), { onclick: () => { mode = v; for (const x of seg.children) x.classList.toggle('on', x === b); fill(); } }, l);
     return b;
   }));
@@ -524,8 +563,7 @@ function lockerPage(cat, st, cosmetics, draw) {
     card.wide ? h('div.hero', img(card.wide), h('div.over', h('div.name', st.s.player), title.name ? h('div.small', title.name) : null)) : null,
     h('div.actions', { style: { marginTop: '10px' } },
       h('button.btn.ghost.small', { onclick: () => skinBrowser(cat, st, 'Tous les skins', allSkins, draw) }, '🔍 Tous les skins'),
-      h('button.btn.ghost.small', { onclick: () => skinBrowser(cat, st, 'Favoris', allSkins, draw, 'wish') }, `★ Favoris (${wish.size})`),
-      h('button.btn.ghost.small', { onclick: () => skinBrowser(cat, st, 'Skin tracker', allSkins, draw, 'track') }, `◉ Skin tracker (${tracked().size})`)),
+      h('button.btn.ghost.small', { onclick: () => skinBrowser(cat, st, 'Favoris', allSkins, draw, 'wish') }, `★ Favoris (${wish.size})`)),
     h('h2', 'Équipement', h('span.muted', `${owned.length} skins possédés`)),
     h('div.grid', cat.weapons.map((w) => {
       const e = gunOf(st, w.id);
@@ -1171,8 +1209,8 @@ async function liveContent(s) {
       h('div.cell', h('div.v', { style: { color: peak && peak.color || 'inherit' } }, peak ? peak.name : '—'), h('div.k', 'Pic')), lastCell),
     progress, skins);
     if (liveOpen.has(p.Subject)) { el.classList.add('open'); open(); }
-    // Skin tracker : allié (pas toi) avec un skin traqué équipé → cadre rouge + « Skin traqué : … ».
-    const want = tracked();
+    // Favoris : allié (pas toi) avec un skin en favori équipé → onglet « Skin favori : … ».
+    const want = wishlist();
     if (ally && !me && want.size) {
       liveLoadouts(s, inGame, id).then((all) => {
         const items = all[p.Subject] || {};
@@ -1180,7 +1218,7 @@ async function liveContent(s) {
           .map((it) => it && cat.skin[it.ID]).filter((sk) => sk && want.has(sk.id)).map((sk) => sk.name);
         if (!hits.length) return;
         el.classList.add('tracked');
-        el.insertBefore(h('div.trackhit', `${tr('Skin traqué :')} ${hits.join(', ')}`), skins);
+        el.insertBefore(h('div.trackhit', `${tr('Skin favori :')} ${hits.join(', ')}`), skins);
       }).catch(() => { /* loadouts pas encore prêts : réessayé à l'actualisation suivante */ });
     }
     statsFor(s, c, p.Subject, ph).then((x) => {
