@@ -44,10 +44,11 @@ jobs:
       - name: Publier l'APK
         env:
           GH_TOKEN: ${{ github.token }}
+        # Notes = message du commit (une ligne = un point du pop-up « Nouveautés » de l'app), sans Co-Authored-By.
         run: |
+          git log -1 --pretty=%B | grep -iv '^co-authored-by:' > notes.md
           gh release create "android-v$APP_VERSION" ManageEverything.apk --latest=false --target "$GITHUB_SHA" \
-            --title "Manage Everything Android $APP_VERSION" \
-            --notes "APK de la version Android (jeux seulement). Télécharger ManageEverything.apk ci-dessous sur le téléphone et l'ouvrir pour l'installer. $(git log -1 --pretty=%s)"
+            --title "Manage Everything Android $APP_VERSION" --notes-file notes.md
           gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^android-v' | grep -vx "android-v$APP_VERSION" \
             | xargs -r -n1 gh release delete --yes --cleanup-tag
       # Annonce dans le salon Changelog du Discord (ping « Notif APK »). Sans le secret DISCORD_TOKEN : rien.

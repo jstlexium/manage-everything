@@ -72,11 +72,24 @@ const newer = (a, b) => {
   for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
   return false;
 };
+const GH_HEADERS = { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ManageEverything-Android' } };
+// Premier lancement d'une nouvelle version : nouveautés (notes de sa release GitHub, une ligne = un point), une seule fois.
+async function showChangelog(current) {
+  if (localStorage.getItem('last-version') === current) return;
+  const rel = parseOk(await http(`https://api.github.com/repos/jstlexium/manage-everything/releases/tags/android-v${current}`, GH_HEADERS));
+  const notes = (rel.body || '').split('\n').map((l) => l.trim().replace(/^[-*•]\s*/, '')).filter(Boolean);
+  localStorage.setItem('last-version', current);
+  if (!notes.length) return;
+  openSheet(h('h3', `Nouveautés de la version ${current}`),
+    h('ul.changelog', notes.map((n) => h('li', n))),
+    h('button.btn', { onclick: closeSheet }, 'OK'));
+  return true;
+}
 async function checkAndroidUpdate() {
   const current = await call('version').catch(() => null);
   if (!current || !/^\d/.test(current)) return; // build local « dev » : rien à comparer
-  const releases = parseOk(await http('https://api.github.com/repos/jstlexium/manage-everything/releases?per_page=20',
-    { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ManageEverything-Android' } }));
+  if (await showChangelog(current).catch(() => false)) return; // hors ligne : réessayé au prochain lancement
+  const releases = parseOk(await http('https://api.github.com/repos/jstlexium/manage-everything/releases?per_page=20', GH_HEADERS));
   const last = releases.find((r) => (r.tag_name || '').startsWith('android-v'));
   const apk = last && (last.assets || []).find((a) => a.name.endsWith('.apk'));
   const latest = last && last.tag_name.slice('android-v'.length);

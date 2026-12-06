@@ -115,6 +115,7 @@ const RULES = [
   [/^(\d+) % · meilleur : (.*)$/, (m, p, d) => `${p} % · best: ${tr(d)}`],
   [/^(Bronze|Argent|Or|Platine|Diamant) (\d)$/, (m, t, n) => `${tr(t)} ${n}`],
   [/^Version (.+) (installée : (.+))$/, 'Version $1 (installed: $2)'],
+  [/^Nouveautés de la version (.+)$/, "What's new in version $1"],
   [/^Version (.*)$/, 'Version $1'], [/^Source : wiki (.*) \(Fandom\), heures du serveur Europe\.$/, 'Source: $1 wiki (Fandom), Europe server times.'],
   [/^(Personnage|Arme|Agent|W-Engine) ·$/, (m, k) => `${tr(k)} ·`], [/^(5★|4★|S|A) · (.*)$/, (m, r, k) => `${r} · ${tr(k)}`],
   [/^(.*) · (\d+ \w+\.?)$/, (m, q, d) => `${tr(q)} · ${d}`],
