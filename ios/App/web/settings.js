@@ -43,6 +43,7 @@ async function renderSettings() {
       { use: epicUse, add: epicConnect, remove: epicDisconnect }, 'Ajouter un compte Epic'),
     h('p.small.muted', 'Les connexions se font sur les pages officielles : l\'app ne voit jamais tes mots de passe.'),
     window.android ? discordSection() : null,
+    window.android ? await appSection() : null,
     h('h2', 'Jeux affichés'),
     h('div.seg', GAMES.filter((g) => g.id !== 'settings').map((g) =>
       h('button' + (PREFS.games.includes(g.id) ? '.on' : ''), {
@@ -62,6 +63,21 @@ async function renderSettings() {
     h('p.small.muted', 'Clair'),
     themes(true),
   ];
+}
+
+/** Android : version installée et recherche de mise à jour à la main (même chemin que la vérification au lancement). */
+async function appSection() {
+  const version = await call('version').catch(() => null);
+  const btn = h('button.btn.ghost', {
+    onclick: async () => {
+      btn.disabled = true;
+      btn.textContent = tr('Recherche…');
+      try { await checkAndroidUpdate(true); } catch (e) { alert(errorText(e)); }
+      btn.disabled = false;
+      btn.textContent = tr('Rechercher une mise à jour');
+    },
+  }, 'Rechercher une mise à jour');
+  return [h('h2', 'Application'), h('p.small.muted', `Version installée : ${version || '?'}`), btn];
 }
 
 /** Favoris Valorant en boutique : la notification part toujours ; ici, en plus, un MP du bot Discord (compte lié par un code). */
@@ -119,15 +135,22 @@ async function showChangelog(current) {
     h('button.btn', { onclick: closeSheet }, 'OK'));
   return true;
 }
-async function checkAndroidUpdate() {
+// manual : bouton des Réglages ; dit aussi « à jour », et les erreurs remontent à l'appelant.
+async function checkAndroidUpdate(manual = false) {
   const current = await call('version').catch(() => null);
-  if (!current || !/^\d/.test(current)) return; // build local « dev » : rien à comparer
-  if (await showChangelog(current).catch(() => false)) return; // hors ligne : réessayé au prochain lancement
+  if (!current || !/^\d/.test(current)) { // build local « dev » : rien à comparer
+    if (manual) alert(tr('Version de développement : pas de mise à jour.'));
+    return;
+  }
+  if (!manual && await showChangelog(current).catch(() => false)) return; // hors ligne : réessayé au prochain lancement
   const releases = parseOk(await http('https://api.github.com/repos/jstlexium/manage-everything/releases?per_page=20', GH_HEADERS));
   const last = releases.find((r) => (r.tag_name || '').startsWith('android-v'));
   const apk = last && (last.assets || []).find((a) => a.name.endsWith('.apk'));
   const latest = last && last.tag_name.slice('android-v'.length);
-  if (!apk || !newer(latest, current)) return;
+  if (!apk || !newer(latest, current)) {
+    if (manual) alert(tr('Tu as déjà la dernière version.'));
+    return;
+  }
   const btn = h('button.btn', {
     onclick: async () => {
       btn.disabled = true;

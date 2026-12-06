@@ -17,6 +17,7 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -51,6 +52,15 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Plantage : la cause est gardée puis montrée au lancement suivant (à copier et envoyer).
+        if (!crashLogger) {
+            crashLogger = true
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { t, e ->
+                try { crashFile.writeText(android.util.Log.getStackTraceString(e)) } catch (_: Throwable) { }
+                previous?.uncaughtException(t, e)
+            }
+        }
         window.statusBarColor = BG
         window.navigationBarColor = BG
         web = WebView(this)
@@ -59,8 +69,42 @@ class MainActivity : Activity() {
         web.settings.domStorageEnabled = true
         web.settings.mediaPlaybackRequiresUserGesture = false
         web.addJavascriptInterface(Bridge(), "android")
+        web.webViewClient = object : WebViewClient() {
+            // Liens hors de l'app : navigateur, comme une WebView sans client.
+            override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
+                if (request.url.scheme == "file") return false
+                try { startActivity(Intent(Intent.ACTION_VIEW, request.url)) } catch (_: Exception) { }
+                return true
+            }
+
+            // Moteur de la page tué (mémoire faible) : sans ça Android ferme toute l'app ; on la relance.
+            override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
+                try { crashFile.writeText("Moteur WebView arrêté (${if (detail.didCrash()) "plantage" else "manque de mémoire"})") } catch (_: Exception) { }
+                recreate()
+                return true
+            }
+        }
         setContentView(web)
         web.loadUrl("file:///android_asset/index.html")
+        showLastCrash()
+    }
+
+    private val crashFile get() = File(filesDir, "crash.txt")
+
+    private fun showLastCrash() {
+        val f = crashFile
+        if (!f.exists()) return
+        val text = f.readText()
+        f.delete()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("L'app s'est fermée la dernière fois")
+            .setMessage(text.take(1500))
+            .setPositiveButton("Copier") { _, _ ->
+                getSystemService(android.content.ClipboardManager::class.java)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("crash", text))
+            }
+            .setNegativeButton("Fermer", null)
+            .show()
     }
 
     @Deprecated("Retour système")
@@ -78,17 +122,21 @@ class MainActivity : Activity() {
                 main.post { web.evaluateJavascript("nativeReply($id,$payload)", null) }
             }
             val m = try { JSONObject(json) } catch (e: Exception) { return reply(null, "message invalide") }
+            // Une exception dans un fil du pool fermerait toute l'app : elle devient une erreur côté JS.
+            fun bg(block: () -> Unit) = pool.execute {
+                try { block() } catch (e: Throwable) { reply(null, e.message ?: e.javaClass.simpleName) }
+            }
             when (val action = m.optString("action")) {
-                "http" -> pool.execute { http(m, reply) }
-                "read" -> pool.execute { read(m.optString("name"), reply) }
-                "write" -> pool.execute {
+                "http" -> bg { http(m, reply) }
+                "read" -> bg { read(m.optString("name"), reply) }
+                "write" -> bg {
                     val f = file(m.optString("name"))
                     val text = m.str("text")
                     if (text != null) f.writeText(text) else f.delete()
                     reply(true, null)
                 }
-                "secretGet" -> pool.execute { reply(secretGet(m.optString("key")), null) }
-                "secretSet" -> pool.execute {
+                "secretGet" -> bg { reply(secretGet(m.optString("key")), null) }
+                "secretSet" -> bg {
                     secretSet(m.optString("key"), m.str("value"))
                     reply(true, null)
                 }
@@ -103,13 +151,13 @@ class MainActivity : Activity() {
                     "zzz" to "com.HoYoverse.Nap",
                 ).filter { (_, pkg) -> try { packageManager.getPackageInfo(pkg, 0); true } catch (_: Exception) { false } }.map { it.first }), null)
                 "version" -> reply(packageManager.getPackageInfo(packageName, 0).versionName, null)
-                "installApk" -> pool.execute { installApk(m.optString("url"), reply) }
+                "installApk" -> bg { installApk(m.optString("url"), reply) }
                 "video" -> main.post {
                     showVideo(m.optString("html"))
                     reply(true, null)
                 }
                 // Favoris à surveiller en boutique (ShopJob) ; demande l'autorisation des notifications s'il y en a.
-                "watchShop" -> pool.execute {
+                "watchShop" -> bg {
                     ShopJob.watchFile(this@MainActivity).writeText(m.optString("data"))
                     ShopJob.schedule(this@MainActivity)
                     val hasFavs = (JSONObject(m.optString("data")).optJSONObject("favorites")?.length() ?: 0) > 0
@@ -334,6 +382,12 @@ class MainActivity : Activity() {
 
         override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest) = inspect(request.url.toString())
 
+        // Moteur tué : abandon de la connexion au lieu de fermer l'app.
+        override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
+            finish(null, "login")
+            return true
+        }
+
         override fun onPageStarted(v: WebView, url: String?, favicon: android.graphics.Bitmap?) {
             inspect(url)
         }
@@ -354,6 +408,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private var crashLogger = false // une fois par processus (recreate() repasse par onCreate)
         const val RIOT_URL = "https://auth.riotgames.com/authorize?redirect_uri=https%3A%2F%2Fplayvalorant.com%2Fopt_in" +
             "&client_id=play-valorant-web-prod&response_type=token%20id_token&nonce=1&scope=account%20openid"
         const val EPIC_URL = "https://www.epicgames.com/id/login?redirectUrl=" +
