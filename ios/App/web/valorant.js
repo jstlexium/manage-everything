@@ -1208,11 +1208,12 @@ async function liveContent(s) {
   for (const x of ids) for (const y of (liveAct[x] || {}).party || []) join(x, y);
   const groups = {};
   for (const x of ids) (groups[find(x)] = groups[find(x)] || []).push(x);
-  const cool = ['#a78bfa', '#22d3ee', '#818cf8'], warm = ['#f472b6', '#fb923c', '#e879f9'];
+  // Au plus 2 autres groupes par équipe de 5 : une couleur par groupe, loin du bleu « allié seul » et du vert « toi ».
+  const cool = ['#a78bfa', '#22d3ee'], warm = ['#f472b6', '#fb923c'];
   const color = {};
   let nAlly = 0, nEnemy = 0;
   for (const [r, g] of Object.entries(groups)) {
-    const col = r === find(s.puuid) ? '#34d399' : g.length < 2 ? (side[r] ? '#3b82f6' : '#f87171') : side[r] ? cool[nAlly++ % 3] : warm[nEnemy++ % 3];
+    const col = r === find(s.puuid) ? '#34d399' : g.length < 2 ? (side[r] ? '#3b82f6' : '#f87171') : side[r] ? cool[nAlly++ % 2] : warm[nEnemy++ % 2];
     for (const x of g) color[x] = col;
   }
 
@@ -1293,6 +1294,11 @@ async function liveContent(s) {
       h('div.hero', img(map.splash || map.image), h('div.over', h('div.name', map.name || 'Carte'),
         h('div.small', `${c.queueName(queueId)} · ${inGame ? 'en partie' : 'sélection d\'agents'}${onConsole ? ' · console' : ''}`))),
       h('p.small.muted', 'Touche un joueur pour voir ses skins, son nom pour ouvrir son tracker. K/D, ACS et HS % : ses 20 dernières parties compétitives de l\'acte.'),
+      // Légende de la bande de gauche (couleurs plus haut).
+      h('p.small.muted', { style: { display: 'flex', flexWrap: 'wrap', gap: '4px 12px' } },
+        [[['#34d399'], 'Toi et ton groupe'], [['#3b82f6'], 'Allié seul'], [['#f87171'], 'Ennemi seul'],
+          [cool, 'Groupes alliés'], [warm, 'Groupes ennemis'], [[], 'Une couleur par groupe (probable : dernière partie classée)']].map(([cols, label]) =>
+          h('span', cols.map((col) => h('i', { style: { display: 'inline-block', width: '9px', height: '9px', borderRadius: '50%', background: col, marginRight: '4px' } })), label))),
       h('h2', 'Ton équipe'), h('div.list', allies.map(card)),
       enemies.length ? [h('h2', 'Adversaires'), h('div.list', enemies.map(card))] : null,
     ],

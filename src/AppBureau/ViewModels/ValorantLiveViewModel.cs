@@ -130,6 +130,20 @@ public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match
     public bool HasTracked => _tracked.Length > 0;
 
     // Bande de gauche + lueur : couleur du joueur ou de son groupe (voir ValorantLiveViewModel.SideColors).
+    // Changée quand un groupe probable apparaît (lu avec les stats).
+    public Windows.UI.Color Side
+    {
+        get => side;
+        set
+        {
+            if (side == value)
+                return;
+            side = value;
+            OnPropertyChanged(nameof(SideBrush));
+            OnPropertyChanged(nameof(GlowBrush));
+        }
+    }
+
     public Brush SideBrush => new SolidColorBrush(side);
 
     public Brush GlowBrush => new LinearGradientBrush
@@ -297,6 +311,10 @@ public sealed class ValorantLiveViewModel : ObservableObject
             // Stats bloquées par Riot (429) : reprises ici, sinon elles resteraient à « — » toute la partie.
             foreach (var item in Allies.Concat(Enemies).Where(i => !i.StatsComplete))
                 item.LoadStats();
+            // Groupes probables lus avec les stats depuis l'affichage : couleurs mises à jour.
+            var sides = SideColors(match.Players);
+            foreach (var item in Allies.Concat(Enemies))
+                item.Side = sides[item.Puuid];
             return;
         }
         // Sélection d'agents : relu toutes les 4 s (un agent survolé peut changer) ; en partie, toutes les 20 s.
@@ -376,36 +394,59 @@ public sealed class ValorantLiveViewModel : ObservableObject
             item.TrackedText = hits.GetValueOrDefault(item.Puuid) ?? "";
     }
 
-    // Groupes (2 joueurs ou plus), dans l'ordre : alliés en tons froids (violet, cyan, indigo),
-    // ennemis en tons chauds opposés (rose, orange, magenta), pour les distinguer d'un coup d'œil.
+    // Groupes (2 joueurs ou plus) : au plus 2 autres groupes par équipe de 5. Alliés en violet puis cyan,
+    // ennemis en rose puis orange : une couleur par groupe, aucune proche du bleu « allié seul » ni du vert « toi ».
     private static readonly Windows.UI.Color[] AllyPartyColors =
     [
         Windows.UI.Color.FromArgb(255, 0xA7, 0x8B, 0xFA), Windows.UI.Color.FromArgb(255, 0x22, 0xD3, 0xEE),
-        Windows.UI.Color.FromArgb(255, 0x81, 0x8C, 0xF8),
     ];
     private static readonly Windows.UI.Color[] EnemyPartyColors =
     [
         Windows.UI.Color.FromArgb(255, 0xF4, 0x72, 0xB6), Windows.UI.Color.FromArgb(255, 0xFB, 0x92, 0x3C),
-        Windows.UI.Color.FromArgb(255, 0xE8, 0x79, 0xF9),
     ];
 
     /// <summary>
     /// Couleur de chaque joueur : toi et ton groupe en vert, un autre groupe = une même couleur (froide côté alliés,
     /// chaude côté ennemis), un allié seul en bleu, un ennemi seul en rouge.
+    /// Groupe = même partyId (présences du chat, amis seulement) ou groupe probable (dernière partie classée, comme l'APK).
     /// </summary>
     internal static Dictionary<string, Windows.UI.Color> SideColors(IReadOnlyList<ValorantLivePlayer> players)
     {
         var mine = Windows.UI.Color.FromArgb(255, 0x34, 0xD3, 0x99);
-        var myParty = players.FirstOrDefault(p => p.IsMe)?.PartyId;
-        List<string> Groups(bool ally) => players.Where(p => p.IsAlly == ally && p.PartyId is not null && p.PartyId != myParty)
-            .GroupBy(p => p.PartyId).Where(g => g.Count() > 1).Select(g => g.Key!).ToList();
-        var allyGroups = Groups(true);
-        var enemyGroups = Groups(false);
-        return players.ToDictionary(p => p.Puuid, p =>
-            p.IsMe || (myParty is not null && p.PartyId == myParty) ? mine
-            : p.IsAlly && allyGroups.IndexOf(p.PartyId ?? "") is >= 0 and var a ? AllyPartyColors[a % AllyPartyColors.Length]
-            : !p.IsAlly && enemyGroups.IndexOf(p.PartyId ?? "") is >= 0 and var e ? EnemyPartyColors[e % EnemyPartyColors.Length]
-            : p.IsAlly ? Windows.UI.Color.FromArgb(255, 0x3B, 0x82, 0xF6)
-            : CareerFormat.Loss.Color);
+        var ally = players.ToDictionary(p => p.Puuid, p => p.IsAlly);
+        var root = players.ToDictionary(p => p.Puuid, p => p.Puuid);
+        string Find(string x)
+        {
+            while (root[x] != x)
+                x = root[x];
+            return x;
+        }
+        // Seulement deux joueurs de la partie, du même côté.
+        void Join(string x, string y)
+        {
+            if (ally.TryGetValue(x, out var a) && ally.TryGetValue(y, out var b) && a == b)
+                root[Find(x)] = Find(y);
+        }
+        foreach (var g in players.Where(p => p.PartyId is not null).GroupBy(p => p.PartyId))
+            foreach (var p in g)
+                Join(p.Puuid, g.First().Puuid);
+        foreach (var p in players)
+            foreach (var mate in ValorantLiveService.LikelyParty(p.Puuid))
+                Join(p.Puuid, mate);
+
+        var me = players.FirstOrDefault(p => p.IsMe)?.Puuid;
+        var colors = new Dictionary<string, Windows.UI.Color>();
+        int allies = 0, enemies = 0;
+        foreach (var g in players.GroupBy(p => Find(p.Puuid)))
+        {
+            var first = g.First();
+            var color = me is not null && g.Key == Find(me) ? mine
+                : g.Count() < 2 ? (first.IsAlly ? Windows.UI.Color.FromArgb(255, 0x3B, 0x82, 0xF6) : CareerFormat.Loss.Color)
+                : first.IsAlly ? AllyPartyColors[allies++ % AllyPartyColors.Length]
+                : EnemyPartyColors[enemies++ % EnemyPartyColors.Length];
+            foreach (var p in g)
+                colors[p.Puuid] = color;
+        }
+        return colors;
     }
 }

@@ -283,6 +283,8 @@ public static class ValorantLiveService
         public int Next;
         public bool Busy;
         public readonly List<ValorantMatch> Games = [];
+        // Coéquipiers du même groupe (partyId) dans sa dernière partie classée : groupe probable.
+        public List<string> Party = [];
     }
     private static readonly Dictionary<string, ActProgress> Act = [];
     private static readonly SemaphoreSlim StatsGate = new(2);
@@ -346,6 +348,10 @@ public static class ValorantLiveService
                     ValorantMatchService.Save(id, json);
                 }
                 using var doc = JsonDocument.Parse(json);
+                if (act.Next == 0
+                    && doc.RootElement.Arr("players").FirstOrDefault(x => x.Str("subject") == puuid).Str("partyId") is { Length: > 0 } partyId)
+                    act.Party = doc.RootElement.Arr("players").Where(x => x.Str("partyId") == partyId && x.Str("subject") != puuid)
+                        .Select(x => x.Str("subject")).OfType<string>().ToList();
                 if (ValorantCareerService.ParseMatch(doc.RootElement, puuid, catalog) is { } m)
                     lock (Act)
                         act.Games.Add(m);
@@ -362,6 +368,13 @@ public static class ValorantLiveService
                 act.Busy = false;
             StatsGate.Release();
         }
+    }
+
+    /// <summary>Groupe probable d'un joueur (coéquipiers de sa dernière partie classée), lu avec ses stats ; vide avant.</summary>
+    public static IReadOnlyList<string> LikelyParty(string puuid)
+    {
+        lock (Act)
+            return Act.TryGetValue(puuid, out var act) ? act.Party : [];
     }
 
     private static ValorantLiveStats Snapshot(ActProgress act)

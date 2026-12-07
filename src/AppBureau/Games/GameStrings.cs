@@ -371,6 +371,12 @@ internal static class GameStrings
         ["Tracker live"] = "Live tracker",
         ["TON ÉQUIPE"] = "YOUR TEAM",
         ["ENNEMIS"] = "ENEMIES",
+        ["Toi et ton groupe"] = "You and your party",
+        ["Groupes alliés"] = "Ally parties",
+        ["Groupes ennemis"] = "Enemy parties",
+        ["Une couleur par groupe (amis ou dernière partie classée)"] = "One color per party (friends or last ranked match)",
+        ["Allié seul"] = "Solo ally",
+        ["Ennemi seul"] = "Solo enemy",
         ["L'équipe adverse apparaît dès que la partie démarre."] = "The enemy team shows up once the match starts.",
         ["Lu en lecture seule à travers le Riot Client de ce PC (API non officielle du jeu), actualisé toutes les 20 s. Les joueurs qui cachent leur nom restent anonymes. Clique sur un nom pour ouvrir son profil tracker.gg."] =
             "Read-only through this PC's Riot Client (unofficial game API), refreshed every 20 s. Players who hide their name stay anonymous. Click a name to open their tracker.gg profile.",
