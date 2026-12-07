@@ -107,6 +107,8 @@ public static class ValorantLiveService
             var me = r.Puuid == api.Puuid;
             var agent = catalog.Agent(r.Agent);
             var rank = await RankAsync(api, catalog, r.Puuid, gate, ct);
+            // Groupe probable dès le premier affichage (sélection d'agents comprise), pas après les stats.
+            await ReadPartyAsync(api, catalog, r.Puuid, gate, ct);
             var hidden = r.Identity.Obj("Incognito").ValueKind == JsonValueKind.True && !me;
             return rank with
             {
@@ -285,6 +287,7 @@ public static class ValorantLiveService
         public readonly List<ValorantMatch> Games = [];
         // Coéquipiers du même groupe (partyId) dans sa dernière partie classée : groupe probable.
         public List<string> Party = [];
+        public bool PartyRead;
     }
     private static readonly Dictionary<string, ActProgress> Act = [];
     private static readonly SemaphoreSlim StatsGate = new(2);
@@ -312,46 +315,26 @@ public static class ValorantLiveService
             var catalog = await CareerCatalog.GetAsync(language, ct);
             if (act.Ids is null)
             {
-                if (catalog.CurrentActId is not { } current)
-                    return null;
-                // competitiveupdates : du plus récent au plus ancien ; on s'arrête au premier match d'un autre acte.
-                using var request = api.Request(HttpMethod.Get,
-                    $"{api.Pd}/mmr/v1/players/{puuid}/competitiveupdates?startIndex=0&endIndex={StatsGames}{(console ? "" : "&queue=competitive")}");
-                using var response = await GameHttp.Client.SendAsync(request, ct);
-                if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                {
-                    PauseStats();
-                    return Snapshot(act);
-                }
-                if (!response.IsSuccessStatusCode)
-                    return null;
-                using var page = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-                act.Ids = page.RootElement.Arr("Matches").TakeWhile(m => m.Str("SeasonID") == current)
-                    .Select(m => m.Str("MatchID")).OfType<string>().Distinct().ToList();
+                var (ids, limited) = await ActIdsAsync(api, catalog, puuid, ct);
+                if (ids is null)
+                    return limited ? Snapshot(act) : null;
+                lock (Act)
+                    act.Ids ??= ids;
             }
             for (; act.Next < act.Ids.Count; act.Next++)
             {
-                var id = act.Ids[act.Next];
-                var json = ValorantMatchService.Read(id);
+                var (json, limited) = await MatchJsonAsync(api, act.Ids[act.Next], ct);
+                if (limited)
+                    break;
                 if (json is null)
-                {
-                    using var request = api.Request(HttpMethod.Get, $"{api.Pd}/match-details/v1/matches/{id}");
-                    using var response = await GameHttp.Client.SendAsync(request, ct);
-                    if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                    {
-                        PauseStats();
-                        break;
-                    }
-                    if (!response.IsSuccessStatusCode)
-                        continue;
-                    json = await response.Content.ReadAsStringAsync(ct);
-                    ValorantMatchService.Save(id, json);
-                }
+                    continue;
                 using var doc = JsonDocument.Parse(json);
-                if (act.Next == 0
-                    && doc.RootElement.Arr("players").FirstOrDefault(x => x.Str("subject") == puuid).Str("partyId") is { Length: > 0 } partyId)
-                    act.Party = doc.RootElement.Arr("players").Where(x => x.Str("partyId") == partyId && x.Str("subject") != puuid)
-                        .Select(x => x.Str("subject")).OfType<string>().ToList();
+                if (act.Next == 0)
+                    lock (Act)
+                    {
+                        act.Party = PartyOf(doc.RootElement, puuid);
+                        act.PartyRead = true;
+                    }
                 if (ValorantCareerService.ParseMatch(doc.RootElement, puuid, catalog) is { } m)
                     lock (Act)
                         act.Games.Add(m);
@@ -370,11 +353,116 @@ public static class ValorantLiveService
         }
     }
 
-    /// <summary>Groupe probable d'un joueur (coéquipiers de sa dernière partie classée), lu avec ses stats ; vide avant.</summary>
+    /// <summary>Groupe probable d'un joueur (coéquipiers de sa dernière partie classée) ; vide tant qu'il n'est pas lu.</summary>
     public static IReadOnlyList<string> LikelyParty(string puuid)
     {
         lock (Act)
             return Act.TryGetValue(puuid, out var act) ? act.Party : [];
+    }
+
+    /// <summary>Groupe probable déjà lu (même vide) ; false tant que Riot ne l'a pas donné.</summary>
+    public static bool PartyKnown(string puuid)
+    {
+        lock (Act)
+            return Act.TryGetValue(puuid, out var act) && act.PartyRead;
+    }
+
+    /// <summary>
+    /// Groupe probable lu tout de suite, avec le rang (2 demandes : parties de l'acte puis la dernière), sans attendre
+    /// les stats (lues 2 joueurs à la fois, le dernier joueur aurait attendu des minutes). Une seule fois par joueur ;
+    /// échec ou débit limité : réessayé à l'actualisation suivante.
+    /// </summary>
+    private static async Task ReadPartyAsync(ValorantStoreService.RiotApi api, CareerCatalog catalog, string puuid, SemaphoreSlim gate,
+        CancellationToken ct)
+    {
+        ActProgress act;
+        lock (Act)
+        {
+            if (!Act.TryGetValue(puuid, out act!))
+                Act[puuid] = act = new ActProgress();
+            // Pas de pause des stats ici : prioritaire, comme les rangs (2 demandes par joueur).
+            if (act.PartyRead)
+                return;
+        }
+        await gate.WaitAsync(ct);
+        try
+        {
+            var ids = act.Ids;
+            if (ids is null)
+            {
+                (ids, _) = await ActIdsAsync(api, catalog, puuid, ct);
+                if (ids is null)
+                    return;
+                lock (Act)
+                    act.Ids ??= ids;
+            }
+            var json = ids.Count == 0 ? null : (await MatchJsonAsync(api, ids[0], ct)).Json;
+            if (ids.Count > 0 && json is null)
+                return;
+            using var doc = json is null ? null : JsonDocument.Parse(json);
+            lock (Act)
+            {
+                act.Party = doc is null ? [] : PartyOf(doc.RootElement, puuid);
+                act.PartyRead = true;
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or ValorantException)
+        {
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>Coéquipiers du joueur dans le même groupe (partyId) d'une partie (match-details).</summary>
+    private static List<string> PartyOf(JsonElement match, string puuid) =>
+        match.Arr("players").FirstOrDefault(x => x.Str("subject") == puuid).Str("partyId") is { Length: > 0 } partyId
+            ? match.Arr("players").Where(x => x.Str("partyId") == partyId && x.Str("subject") != puuid)
+                .Select(x => x.Str("subject")).OfType<string>().ToList()
+            : [];
+
+    /// <summary>
+    /// Parties compétitives de l'acte en cours (competitiveupdates, du plus récent au plus ancien, arrêt au premier match
+    /// d'un autre acte). Ids null : échec, Limited = débit limité par Riot (stats en pause 60 s).
+    /// </summary>
+    private static async Task<(List<string>? Ids, bool Limited)> ActIdsAsync(ValorantStoreService.RiotApi api, CareerCatalog catalog,
+        string puuid, CancellationToken ct)
+    {
+        if (catalog.CurrentActId is not { } current)
+            return (null, false);
+        using var request = api.Request(HttpMethod.Get,
+            $"{api.Pd}/mmr/v1/players/{puuid}/competitiveupdates?startIndex=0&endIndex={StatsGames}{(api.Console ? "" : "&queue=competitive")}");
+        using var response = await GameHttp.Client.SendAsync(request, ct);
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            PauseStats();
+            return (null, true);
+        }
+        if (!response.IsSuccessStatusCode)
+            return (null, false);
+        using var page = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        return (page.RootElement.Arr("Matches").TakeWhile(m => m.Str("SeasonID") == current)
+            .Select(m => m.Str("MatchID")).OfType<string>().Distinct().ToList(), false);
+    }
+
+    /// <summary>Détails d'une partie (cache disque partagé avec la carrière). Json null : échec, Limited = débit limité.</summary>
+    private static async Task<(string? Json, bool Limited)> MatchJsonAsync(ValorantStoreService.RiotApi api, string id, CancellationToken ct)
+    {
+        if (ValorantMatchService.Read(id) is { } cached)
+            return (cached, false);
+        using var request = api.Request(HttpMethod.Get, $"{api.Pd}/match-details/v1/matches/{id}");
+        using var response = await GameHttp.Client.SendAsync(request, ct);
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            PauseStats();
+            return (null, true);
+        }
+        if (!response.IsSuccessStatusCode)
+            return (null, false);
+        var json = await response.Content.ReadAsStringAsync(ct);
+        ValorantMatchService.Save(id, json);
+        return (json, false);
     }
 
     private static ValorantLiveStats Snapshot(ActProgress act)

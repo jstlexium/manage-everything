@@ -1053,34 +1053,60 @@ const pauseStats = () => { statsPausedUntil = Date.now() + 60e3; };
  * de demandes : Riot bloquait alors aussi les rangs. */
 async function playerStats(s, c, a, puuid, ph) {
   if (Date.now() < statsPausedUntil) return actSnapshot(a);
-  if (!a.ids) {
-    if (!c.currentAct) return actSnapshot(a);
-    // competitiveupdates : du plus récent au plus ancien ; arrêt au premier match d'un autre acte.
-    const r = await Riot.req(`${s.pd}/mmr/v1/players/${puuid}/competitiveupdates?startIndex=0&endIndex=20${ph.headers ? '' : '&queue=competitive'}`, ph);
-    if (r.status === 429) { pauseStats(); return actSnapshot(a); }
-    const matches = parseOk(r).Matches || [];
-    const cut = matches.findIndex((m) => m.SeasonID !== c.currentAct);
-    a.ids = [...new Set((cut < 0 ? matches : matches.slice(0, cut)).map((m) => m.MatchID).filter(Boolean))];
-  }
+  if (!a.ids && (await actIds(s, c, a, puuid, ph)) === 429) return actSnapshot(a);
+  if (!a.ids) return actSnapshot(a);
   for (; a.next < a.ids.length; a.next++) {
-    const id = a.ids[a.next];
-    let root = await readJson(`val-match-${id}.json`);
-    if (!root) {
-      const r = await Riot.req(`${s.pd}/match-details/v1/matches/${id}`, ph);
-      if (r.status === 429) { pauseStats(); break; }
-      if (r.status !== 200) continue;
-      writeFile(`val-match-${id}.json`, r.text);
-      root = JSON.parse(r.text);
-    }
-    // Groupe probable : joueurs du même groupe (partyId) dans sa dernière partie classée.
-    if (a.next === 0) {
-      const self = (root.players || []).find((p) => p.subject === puuid);
-      a.party = self && self.partyId ? root.players.filter((p) => p.partyId === self.partyId && p.subject !== puuid).map((p) => p.subject) : [];
-    }
+    const root = await matchJson(s, a.ids[a.next], ph);
+    if (root === 429) break;
+    if (!root) continue;
+    if (a.next === 0) a.party = partyOf(root, puuid);
     const m = parseMatch(root, puuid, c);
     if (m) a.games.push(m);
   }
   return actSnapshot(a);
+}
+
+/** Parties compétitives de l'acte en cours dans a.ids (competitiveupdates : du plus récent au plus ancien, arrêt au
+ * premier match d'un autre acte). 429 si Riot limite le débit. */
+async function actIds(s, c, a, puuid, ph) {
+  if (!c.currentAct) return;
+  const r = await Riot.req(`${s.pd}/mmr/v1/players/${puuid}/competitiveupdates?startIndex=0&endIndex=20${ph.headers ? '' : '&queue=competitive'}`, ph);
+  if (r.status === 429) { pauseStats(); return 429; }
+  const matches = parseOk(r).Matches || [];
+  const cut = matches.findIndex((m) => m.SeasonID !== c.currentAct);
+  a.ids = a.ids || [...new Set((cut < 0 ? matches : matches.slice(0, cut)).map((m) => m.MatchID).filter(Boolean))];
+}
+
+/** Détails d'une partie (fichier gardé, partagé avec la carrière) ; null si échec, 429 si débit limité. */
+async function matchJson(s, id, ph) {
+  const cached = await readJson(`val-match-${id}.json`);
+  if (cached) return cached;
+  const r = await Riot.req(`${s.pd}/match-details/v1/matches/${id}`, ph);
+  if (r.status === 429) { pauseStats(); return 429; }
+  if (r.status !== 200) return null;
+  writeFile(`val-match-${id}.json`, r.text);
+  return JSON.parse(r.text);
+}
+
+/** Groupe probable : coéquipiers du même groupe (partyId) dans une partie. */
+function partyOf(root, puuid) {
+  const self = (root.players || []).find((p) => p.subject === puuid);
+  return self && self.partyId ? root.players.filter((p) => p.partyId === self.partyId && p.subject !== puuid).map((p) => p.subject) : [];
+}
+
+/** Groupe probable lu tout de suite, avec le rang (2 demandes : parties de l'acte puis la dernière), sans attendre les
+ * stats (lues 2 joueurs à la fois : le dernier joueur attendait des minutes). Une fois par joueur ; échec ou débit
+ * limité : réessayé à l'actualisation suivante. */
+async function liveParty(s, c, puuid, ph) {
+  const a = liveAct[puuid] || (liveAct[puuid] = { ids: null, next: 0, games: [] });
+  if (a.party) return; // pas de pause des stats ici : prioritaire, comme les rangs (2 demandes par joueur)
+  try {
+    if (!a.ids) await actIds(s, c, a, puuid, ph);
+    if (!a.ids) return;
+    if (!a.ids.length) { a.party = []; return; }
+    const root = await matchJson(s, a.ids[0], ph);
+    if (root && root !== 429) a.party = a.party || partyOf(root, puuid);
+  } catch { /* réessayé plus tard */ }
 }
 
 function actSnapshot(a) {
@@ -1188,10 +1214,13 @@ async function liveContent(s) {
   const rankWorker = async () => {
     while (queue.length) {
       const p = queue.shift();
-      if (liveRanks[key(p)] && Date.now() - liveRanks[key(p)].at < 600e3) continue;
-      // Échec : l'ancien rang reste affiché ; 429 → stats en pause, les rangs passent avant.
-      const mmr = await Riot.get(`${s.pd}/mmr/v1/players/${p}`, ph).catch((e) => { if (e.status === 429) pauseStats(); return null; });
-      if (mmr) liveRanks[key(p)] = { at: Date.now(), ...rankInfo(mmr, c) };
+      if (!liveRanks[key(p)] || Date.now() - liveRanks[key(p)].at >= 600e3) {
+        // Échec : l'ancien rang reste affiché ; 429 → stats en pause, les rangs passent avant.
+        const mmr = await Riot.get(`${s.pd}/mmr/v1/players/${p}`, ph).catch((e) => { if (e.status === 429) pauseStats(); return null; });
+        if (mmr) liveRanks[key(p)] = { at: Date.now(), ...rankInfo(mmr, c) };
+      }
+      // Groupe probable dès le premier affichage (sélection d'agents comprise), pas après les stats. Déjà lu : rien.
+      await liveParty(s, c, p, ph);
     }
   };
   await Promise.all([rankWorker(), rankWorker(), rankWorker()]);
@@ -1300,7 +1329,8 @@ async function liveContent(s) {
   };
   const allies = raw.filter((x) => x.ally), enemies = raw.filter((x) => !x.ally);
   return {
-    next: inGame ? 30e3 : 4e3,
+    // 5 s tant qu'un groupe n'a pas pu être lu (débit limité par Riot), sinon 30 s en partie.
+    next: !inGame ? 4e3 : ids.some((x) => !(liveAct[x] || {}).party) ? 5e3 : 30e3,
     nodes: [
       h('div.hero', img(map.splash || map.image), h('div.over', h('div.name', map.name || 'Carte'),
         h('div.small', `${c.queueName(queueId)} · ${inGame ? 'en partie' : 'sélection d\'agents'}${onConsole ? ' · console' : ''}`))),

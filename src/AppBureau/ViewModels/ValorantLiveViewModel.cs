@@ -302,8 +302,12 @@ public sealed class ValorantLiveViewModel : ObservableObject
     {
         _read = true;
         var parties = Parties(match?.Players ?? []);
-        // Groupes probables lus avec les stats : un nouveau groupe trouvé redessine la liste (membres côte à côte).
+        // Groupe pas encore lu (débit limité par Riot) : un nouveau groupe trouvé redessine la liste (membres côte à côte).
         var partyKey = string.Join(",", parties.Select(x => $"{x.Key}:{x.Value.Key}").Order());
+        // Sélection d'agents : relu toutes les 4 s (un agent survolé peut changer) ; en partie, toutes les 20 s,
+        // 5 s tant qu'un groupe n'a pas pu être lu.
+        _timer.Interval = TimeSpan.FromSeconds(match?.InAgentSelect == true ? 4
+            : match?.Players.Any(p => !ValorantLiveService.PartyKnown(p.Puuid)) == true ? 5 : 20);
         // Même partie, mêmes joueurs et agents, mêmes groupes : rien à redessiner (évite le clignotement toutes les 20 s).
         if (match is not null && _match is not null && match.MatchId == _match.MatchId
             && match.Players.SequenceEqual(_match.Players) && partyKey == _partyKey)
@@ -314,8 +318,6 @@ public sealed class ValorantLiveViewModel : ObservableObject
             return;
         }
         _partyKey = partyKey;
-        // Sélection d'agents : relu toutes les 4 s (un agent survolé peut changer) ; en partie, toutes les 20 s.
-        _timer.Interval = TimeSpan.FromSeconds(match?.InAgentSelect == true ? 4 : 20);
         if (match?.MatchId != _match?.MatchId)
         {
             _open.Clear();
