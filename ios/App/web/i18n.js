@@ -103,7 +103,7 @@ const EN = {
   'Aucune partie de ce type dans l\'historique chargé.': 'No match of this kind in the loaded history.',
   'Que des skins standard.': 'Only default skins.', 'Choix en cours': 'Picking', 'pas verrouillé': 'not locked',
   '5 dernières': 'Last 5', 'Touche un joueur pour voir ses skins, son nom pour ouvrir son tracker. K/D, ACS et HS % : ses 20 dernières parties compétitives de l\'acte.':'Tap a player to see their skins, their name to open their tracker. K/D, ACS and HS %: their last 20 competitive matches this act.',
-  'Toi et ton groupe': 'You and your party', 'Groupes alliés': 'Ally parties', 'Groupes ennemis': 'Enemy parties', 'Une couleur par groupe (probable : dernière partie classée)': 'One color per party (likely: last ranked match)', 'Allié seul': 'Solo ally', 'Ennemi seul': 'Solo enemy',
+  'TON DUO': 'YOUR DUO', 'TON TRIO': 'YOUR TRIO', 'TON GROUPE DE 4': 'YOUR 4-STACK', 'TON GROUPE DE 5': 'YOUR 5-STACK', 'GROUPE DE 4': '4-STACK', 'GROUPE DE 5': '5-STACK',
   '{0}/{1} parties': '{0}/{1} matches',
   'Connexions': 'Connections', 'Non connecté': 'Not signed in', 'Se connecter': 'Sign in', 'Connecté': 'Signed in',
   'Utiliser': 'Use', 'Retirer': 'Remove', 'Compte ouvert': 'Active account', 'Session expirée': 'Session expired',

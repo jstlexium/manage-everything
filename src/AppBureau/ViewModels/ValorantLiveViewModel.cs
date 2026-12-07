@@ -16,7 +16,7 @@ public sealed class LiveSkinItem(ValorantLiveSkin s)
 }
 
 /// <summary>Une ligne du tracker live : un joueur de la partie en cours.</summary>
-public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match, Windows.UI.Color side, Action<string, string> track)
+public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match, LiveParty party, Action<string, string> track)
     : ObservableObject
 {
     private string _kd = "…", _acs = "…", _hs = "…", _skinsText = "", _games = "";
@@ -129,22 +129,19 @@ public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match
 
     public bool HasTracked => _tracked.Length > 0;
 
-    // Bande de gauche + lueur : couleur du joueur ou de son groupe (voir ValorantLiveViewModel.SideColors).
-    // Changée quand un groupe probable apparaît (lu avec les stats).
-    public Windows.UI.Color Side
-    {
-        get => side;
-        set
-        {
-            if (side == value)
-                return;
-            side = value;
-            OnPropertyChanged(nameof(SideBrush));
-            OnPropertyChanged(nameof(GlowBrush));
-        }
-    }
+    // Groupe (voir ValorantLiveViewModel.Parties) : badge « DUO », « TON TRIO »… + bande et lueur de sa couleur.
+    // Joueur seul : ni badge ni couleur.
+    private Windows.UI.Color PartyColor => party.Color ?? Microsoft.UI.Colors.Transparent;
+    private Windows.UI.Color PartyAlpha(byte a) => party.Color is { } c ? Windows.UI.Color.FromArgb(a, c.R, c.G, c.B) : PartyColor;
 
-    public Brush SideBrush => new SolidColorBrush(side);
+    public bool HasParty => party.Color is not null;
+    public string PartyText => party.Label;
+    public Brush PartyBrush => new SolidColorBrush(PartyColor);
+    public Brush PartyBackground => new SolidColorBrush(PartyAlpha(0x2E));
+    public string PartyTip => party.Sure ? Loc.T("Groupe vu dans le Riot Client.")
+        : Loc.T("Groupe probable : ils étaient ensemble dans leur dernière partie classée.");
+
+    public Brush SideBrush => PartyBrush;
 
     public Brush GlowBrush => new LinearGradientBrush
     {
@@ -153,8 +150,8 @@ public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match
         GradientStops =
         {
             // Plus doux, et s'éteint vers la fin du pseudo (avant le rang).
-            new GradientStop { Color = Windows.UI.Color.FromArgb(0x38, side.R, side.G, side.B), Offset = 0 },
-            new GradientStop { Color = Windows.UI.Color.FromArgb(0, side.R, side.G, side.B), Offset = 0.2 },
+            new GradientStop { Color = PartyAlpha(0x38), Offset = 0 },
+            new GradientStop { Color = PartyAlpha(0), Offset = 0.2 },
         },
     };
 
@@ -304,19 +301,19 @@ public sealed class ValorantLiveViewModel : ObservableObject
     private void Show(ValorantLiveMatch? match)
     {
         _read = true;
-        // Même partie, mêmes joueurs et agents : rien à redessiner (évite le clignotement toutes les 20 s).
+        var parties = Parties(match?.Players ?? []);
+        // Groupes probables lus avec les stats : un nouveau groupe trouvé redessine la liste (membres côte à côte).
+        var partyKey = string.Join(",", parties.Select(x => $"{x.Key}:{x.Value.Key}").Order());
+        // Même partie, mêmes joueurs et agents, mêmes groupes : rien à redessiner (évite le clignotement toutes les 20 s).
         if (match is not null && _match is not null && match.MatchId == _match.MatchId
-            && match.Players.SequenceEqual(_match.Players))
+            && match.Players.SequenceEqual(_match.Players) && partyKey == _partyKey)
         {
             // Stats bloquées par Riot (429) : reprises ici, sinon elles resteraient à « — » toute la partie.
             foreach (var item in Allies.Concat(Enemies).Where(i => !i.StatsComplete))
                 item.LoadStats();
-            // Groupes probables lus avec les stats depuis l'affichage : couleurs mises à jour.
-            var sides = SideColors(match.Players);
-            foreach (var item in Allies.Concat(Enemies))
-                item.Side = sides[item.Puuid];
             return;
         }
+        _partyKey = partyKey;
         // Sélection d'agents : relu toutes les 4 s (un agent survolé peut changer) ; en partie, toutes les 20 s.
         _timer.Interval = TimeSpan.FromSeconds(match?.InAgentSelect == true ? 4 : 20);
         if (match?.MatchId != _match?.MatchId)
@@ -335,11 +332,13 @@ public sealed class ValorantLiveViewModel : ObservableObject
 
         Allies.Clear();
         Enemies.Clear();
-        var colors = SideColors(match?.Players ?? []);
-        // Rang le plus haut en premier, comme un tableau des scores.
-        foreach (var p in (match?.Players ?? []).OrderByDescending(p => p.Tier))
+        var players = match?.Players ?? [];
+        // Rang le plus haut en premier, comme un tableau des scores ; un groupe reste d'un bloc (rangé à son meilleur rang).
+        var best = players.GroupBy(p => parties[p.Puuid].Key).ToDictionary(g => g.Key, g => g.Max(p => p.Tier));
+        foreach (var p in players.OrderByDescending(p => best[parties[p.Puuid].Key]).ThenBy(p => parties[p.Puuid].Key)
+                     .ThenByDescending(p => p.Tier))
         {
-            var item = new LivePlayerItem(p, match!, colors[p.Puuid], (puuid, name) => TrackRequested?.Invoke(puuid, name));
+            var item = new LivePlayerItem(p, match!, parties[p.Puuid], (puuid, name) => TrackRequested?.Invoke(puuid, name));
             (p.IsAlly ? Allies : Enemies).Add(item);
             item.LoadStats();
             if (_open.Contains(p.Puuid))
@@ -358,6 +357,8 @@ public sealed class ValorantLiveViewModel : ObservableObject
     // Favoris : alliés (pas toi) qui ont équipé un skin en favori → « Vandal Prime, Phantom Oni ».
     private Dictionary<string, string> _trackedHits = [];
     private string? _trackedKey;
+    // Groupes affichés (joueur:groupe) : un changement redessine la liste.
+    private string? _partyKey;
 
     /// <summary>
     /// Lit une fois par phase (sélection, puis partie) les skins équipés de toute la partie et signale les alliés
@@ -394,8 +395,8 @@ public sealed class ValorantLiveViewModel : ObservableObject
             item.TrackedText = hits.GetValueOrDefault(item.Puuid) ?? "";
     }
 
-    // Groupes (2 joueurs ou plus) : au plus 2 autres groupes par équipe de 5. Alliés en violet puis cyan,
-    // ennemis en rose puis orange : une couleur par groupe, aucune proche du bleu « allié seul » ni du vert « toi ».
+    // Autres groupes (2 joueurs ou plus) : au plus 2 par équipe de 5. Alliés en violet puis cyan,
+    // ennemis en rose puis orange : une couleur par groupe, aucune proche du vert de ton groupe.
     private static readonly Windows.UI.Color[] AllyPartyColors =
     [
         Windows.UI.Color.FromArgb(255, 0xA7, 0x8B, 0xFA), Windows.UI.Color.FromArgb(255, 0x22, 0xD3, 0xEE),
@@ -405,14 +406,15 @@ public sealed class ValorantLiveViewModel : ObservableObject
         Windows.UI.Color.FromArgb(255, 0xF4, 0x72, 0xB6), Windows.UI.Color.FromArgb(255, 0xFB, 0x92, 0x3C),
     ];
 
+    private static readonly Windows.UI.Color MyPartyColor = Windows.UI.Color.FromArgb(255, 0x34, 0xD3, 0x99);
+
     /// <summary>
-    /// Couleur de chaque joueur : toi et ton groupe en vert, un autre groupe = une même couleur (froide côté alliés,
-    /// chaude côté ennemis), un allié seul en bleu, un ennemi seul en rouge.
-    /// Groupe = même partyId (présences du chat, amis seulement) ou groupe probable (dernière partie classée, comme l'APK).
+    /// Groupe de chaque joueur (seul = taille 1, sans couleur). Ton groupe en vert, les autres d'une couleur chacun
+    /// (dans l'ordre d'affichage : meilleur rang d'abord). Groupe = même partyId (présences du chat : amis, et ton groupe)
+    /// ou groupe probable (ensemble dans leur dernière partie classée, comme l'APK).
     /// </summary>
-    internal static Dictionary<string, Windows.UI.Color> SideColors(IReadOnlyList<ValorantLivePlayer> players)
+    internal static Dictionary<string, LiveParty> Parties(IReadOnlyList<ValorantLivePlayer> players)
     {
-        var mine = Windows.UI.Color.FromArgb(255, 0x34, 0xD3, 0x99);
         var ally = players.ToDictionary(p => p.Puuid, p => p.IsAlly);
         var root = players.ToDictionary(p => p.Puuid, p => p.Puuid);
         string Find(string x)
@@ -435,18 +437,37 @@ public sealed class ValorantLiveViewModel : ObservableObject
                 Join(p.Puuid, mate);
 
         var me = players.FirstOrDefault(p => p.IsMe)?.Puuid;
-        var colors = new Dictionary<string, Windows.UI.Color>();
+        var parties = new Dictionary<string, LiveParty>();
         int allies = 0, enemies = 0;
-        foreach (var g in players.GroupBy(p => Find(p.Puuid)))
+        foreach (var g in players.GroupBy(p => Find(p.Puuid)).OrderByDescending(g => g.Max(p => p.Tier)))
         {
             var first = g.First();
-            var color = me is not null && g.Key == Find(me) ? mine
-                : g.Count() < 2 ? (first.IsAlly ? Windows.UI.Color.FromArgb(255, 0x3B, 0x82, 0xF6) : CareerFormat.Loss.Color)
-                : first.IsAlly ? AllyPartyColors[allies++ % AllyPartyColors.Length]
-                : EnemyPartyColors[enemies++ % EnemyPartyColors.Length];
+            // Clé stable d'une actualisation à l'autre (sert à voir si les groupes ont changé).
+            var key = g.Min(p => p.Puuid)!;
+            var mine = me is not null && g.Key == Find(me);
+            var party = g.Count() < 2 ? new LiveParty(key, 1, null, false, true)
+                : new LiveParty(key, g.Count(),
+                    mine ? MyPartyColor
+                    : first.IsAlly ? AllyPartyColors[allies++ % AllyPartyColors.Length]
+                    : EnemyPartyColors[enemies++ % EnemyPartyColors.Length],
+                    mine, g.All(p => p.PartyId is not null && p.PartyId == first.PartyId));
             foreach (var p in g)
-                colors[p.Puuid] = color;
+                parties[p.Puuid] = party;
         }
-        return colors;
+        return parties;
     }
+}
+
+/// <summary>Groupe d'un joueur : Size 1 = seul (Color null). Sure = vu dans le Riot Client, sinon probable.</summary>
+public sealed record LiveParty(string Key, int Size, Windows.UI.Color? Color, bool Mine, bool Sure)
+{
+    public string Label => (Size, Mine) switch
+    {
+        (2, true) => Loc.T("TON DUO"),
+        (2, false) => Loc.T("DUO"),
+        (3, true) => Loc.T("TON TRIO"),
+        (3, false) => Loc.T("TRIO"),
+        (_, true) => Loc.F("TON GROUPE DE {0}", Size),
+        _ => Loc.F("GROUPE DE {0}", Size),
+    };
 }

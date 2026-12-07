@@ -22,8 +22,8 @@
                     <ColumnDefinition Width="4" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Border Grid.ColumnSpan="2" Background="{x:Bind GlowBrush, Mode=OneWay}" IsHitTestVisible="False" />
-                <Border Background="{x:Bind SideBrush, Mode=OneWay}" />
+                <Border Grid.ColumnSpan="2" Background="{x:Bind GlowBrush}" IsHitTestVisible="False" />
+                <Border Background="{x:Bind SideBrush}" />
                 <StackPanel Grid.Column="1" Padding="0,0,10,0">
                 <Grid Height="62">
                 <Grid.ColumnDefinitions>
@@ -39,15 +39,28 @@
                         Background="{ThemeResource AppPanelHeaderBrush}" ToolTipService.ToolTip="{x:Bind AgentName}">
                     <Image Source="{x:Bind AgentIcon}" Stretch="UniformToFill" Opacity="{x:Bind AgentOpacity}" />
                 </Border>
-                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
-                    <HyperlinkButton Padding="0" Click="{x:Bind OpenTracker}" IsEnabled="{x:Bind HasTracker}"
-                                     l:Tr.ToolTip="Ouvrir sa carrière dans le Tracker">
-                        <TextBlock Text="{x:Bind NameText}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"
-                                   Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                    </HyperlinkButton>
-                    <TextBlock Text="{x:Bind SubText}" FontSize="11" TextTrimming="CharacterEllipsis"
-                               Foreground="{ThemeResource AppTextTertiaryBrush}" />
-                </StackPanel>
+                <Grid Grid.Column="1" Margin="10,0,0,0" ColumnSpacing="8" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="1">
+                        <HyperlinkButton Padding="0" Click="{x:Bind OpenTracker}" IsEnabled="{x:Bind HasTracker}"
+                                         l:Tr.ToolTip="Ouvrir sa carrière dans le Tracker">
+                            <TextBlock Text="{x:Bind NameText}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"
+                                       Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                        </HyperlinkButton>
+                        <TextBlock Text="{x:Bind SubText}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                   Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                    </StackPanel>
+                    <!-- Groupe : même badge, même couleur pour tous ses membres (affichés côte à côte). Jamais coupé : le pseudo cède la place. -->
+                    <Border Grid.Column="1" Visibility="{x:Bind HasParty}" VerticalAlignment="Center" Padding="6,1" CornerRadius="4"
+                            Background="{x:Bind PartyBackground}" BorderBrush="{x:Bind PartyBrush}" BorderThickness="1"
+                            ToolTipService.ToolTip="{x:Bind PartyTip}">
+                        <TextBlock Text="{x:Bind PartyText}" FontSize="10" FontWeight="Bold" CharacterSpacing="40"
+                                   Foreground="{x:Bind PartyBrush}" />
+                    </Border>
+                </Grid>
                 <Grid Grid.Column="2" Width="138" Margin="10,0,0,0" ColumnSpacing="8" VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -231,37 +244,6 @@
                     <ProgressRing Width="18" Height="18" Margin="0,14,16,0" HorizontalAlignment="Right" VerticalAlignment="Top"
                                   Foreground="White" IsActive="{x:Bind Live.IsLoading, Mode=OneWay}" />
                 </Grid>
-
-                <!-- Légende de la bande de gauche (couleurs de ValorantLiveViewModel.SideColors). -->
-                <StackPanel Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="14">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse Width="9" Height="9" Fill="#FF34D399" VerticalAlignment="Center" />
-                            <TextBlock l:Tr.Text="Toi et ton groupe" Style="{StaticResource AppCaptionStyle}" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse Width="9" Height="9" Fill="#FF3B82F6" VerticalAlignment="Center" />
-                            <TextBlock l:Tr.Text="Allié seul" Style="{StaticResource AppCaptionStyle}" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse Width="9" Height="9" Fill="#FFFF4655" VerticalAlignment="Center" />
-                            <TextBlock l:Tr.Text="Ennemi seul" Style="{StaticResource AppCaptionStyle}" />
-                        </StackPanel>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="14">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse Width="9" Height="9" Fill="#FFA78BFA" VerticalAlignment="Center" />
-                            <Ellipse Width="9" Height="9" Fill="#FF22D3EE" VerticalAlignment="Center" />
-                            <TextBlock l:Tr.Text="Groupes alliés" Style="{StaticResource AppCaptionStyle}" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse Width="9" Height="9" Fill="#FFF472B6" VerticalAlignment="Center" />
-                            <Ellipse Width="9" Height="9" Fill="#FFFB923C" VerticalAlignment="Center" />
-                            <TextBlock l:Tr.Text="Groupes ennemis" Style="{StaticResource AppCaptionStyle}" />
-                        </StackPanel>
-                        <TextBlock l:Tr.Text="Une couleur par groupe (amis ou dernière partie classée)" Style="{StaticResource AppCaptionStyle}" />
-                    </StackPanel>
-                </StackPanel>
 
                 <TextBlock l:Tr.Text="TON ÉQUIPE" Style="{StaticResource AppSectionLabelStyle}" Foreground="#FF3DD68C" />
                 <ItemsRepeater ItemsSource="{x:Bind Live.Allies}" ItemTemplate="{StaticResource PlayerTemplate}">

@@ -1197,9 +1197,9 @@ async function liveContent(s) {
   await Promise.all([rankWorker(), rankWorker(), rankWorker()]);
   const cat = await vCatalog();
 
-  // Couleurs de groupe, comme le PC : toi et ton groupe en vert, autres groupes en tons froids (alliés) ou chauds (ennemis),
-  // allié seul en bleu, ennemi seul en rouge. Groupes des autres = probables (partyId de leur dernière partie classée,
-  // lue avec les stats : complétés aux actualisations suivantes).
+  // Groupes, comme le PC : badge « DUO », « TON TRIO »… + bande de couleur, membres côte à côte ; joueur seul = rien.
+  // Ton groupe (vert) vient du serveur des groupes ; ceux des autres sont probables (partyId de leur dernière partie
+  // classée, lue avec les stats : complétés aux actualisations suivantes).
   const side = Object.fromEntries(raw.map((x) => [x.p.Subject, x.ally]));
   const parent = {};
   const find = (x) => { while (parent[x] && parent[x] !== x) x = parent[x]; return x; };
@@ -1208,14 +1208,22 @@ async function liveContent(s) {
   for (const x of ids) for (const y of (liveAct[x] || {}).party || []) join(x, y);
   const groups = {};
   for (const x of ids) (groups[find(x)] = groups[find(x)] || []).push(x);
-  // Au plus 2 autres groupes par équipe de 5 : une couleur par groupe, loin du bleu « allié seul » et du vert « toi ».
+  // Au plus 2 autres groupes par équipe de 5 : une couleur chacun (violet, cyan / rose, orange), loin du vert de ton groupe.
   const cool = ['#a78bfa', '#22d3ee'], warm = ['#f472b6', '#fb923c'];
-  const color = {};
+  const tierOf = (x) => (liveRanks[key(x)] || {}).tier || 0;
+  const best = (g) => Math.max(...g.map(tierOf));
+  const party = {};
   let nAlly = 0, nEnemy = 0;
-  for (const [r, g] of Object.entries(groups)) {
-    const col = r === find(s.puuid) ? '#34d399' : g.length < 2 ? (side[r] ? '#3b82f6' : '#f87171') : side[r] ? cool[nAlly++ % 2] : warm[nEnemy++ % 2];
-    for (const x of g) color[x] = col;
+  // Meilleur rang d'abord, comme l'ordre d'affichage : le 1er groupe affiché a la 1re couleur.
+  for (const [r, g] of Object.entries(groups).sort((a, b) => best(b[1]) - best(a[1]))) {
+    const mine = r === find(s.puuid);
+    const label = g.length < 2 ? null : (mine ? 'TON ' : '') + (g.length === 2 ? 'DUO' : g.length === 3 ? 'TRIO' : `GROUPE DE ${g.length}`);
+    const col = !label ? null : mine ? '#34d399' : side[r] ? cool[nAlly++ % 2] : warm[nEnemy++ % 2];
+    for (const x of g) party[x] = { key: r, best: best(g), label, col };
   }
+  // Rang le plus haut en premier ; un groupe reste d'un bloc, rangé à son meilleur rang.
+  raw.sort((a, b) => party[b.p.Subject].best - party[a.p.Subject].best
+    || party[a.p.Subject].key.localeCompare(party[b.p.Subject].key) || tierOf(b.p.Subject) - tierOf(a.p.Subject));
 
   const map = c.map[match.MapID] || {};
   const card = ({ p, ally }) => {
@@ -1239,10 +1247,10 @@ async function liveContent(s) {
       skins.replaceChildren(spinner());
       try { skins.replaceChildren(playerSkins(cat, (await liveLoadouts(s, inGame, id))[p.Subject] || {})); } catch (e) { skins.replaceChildren(errorBox(e)); }
     };
-    const col = color[p.Subject];
+    const { label, col } = party[p.Subject];
     const el = h('div.pcard', {
-      // Bande de gauche + lueur douce qui s'arrête après le pseudo (alpha 0x38, comme le PC).
-      style: { borderLeftColor: col, background: `linear-gradient(90deg, ${col}38, transparent 20%), var(--panel)` },
+      // Groupe : bande de gauche + lueur douce qui s'arrête après le pseudo (alpha 0x38, comme le PC) ; seul : carte neutre.
+      style: col ? { borderLeftColor: col, background: `linear-gradient(90deg, ${col}38, transparent 20%), var(--panel)` } : null,
       onclick: () => {
         if (liveOpen.has(p.Subject)) { liveOpen.delete(p.Subject); skins.replaceChildren(); el.classList.remove('open'); }
         else { liveOpen.add(p.Subject); el.classList.add('open'); open(); }
@@ -1251,11 +1259,14 @@ async function liveContent(s) {
     h('div.row',
       img(agent.icon, 'agent' + (locked ? '' : '.hover')),
       h('div.grow',
-        hidden || !names[p.Subject]
-          ? h('div.pname.ellipsis', name)
-          : h('button.pname.link.ellipsis', {
-            onclick: (e) => { e.stopPropagation(); localStorage.setItem('val-tracker', JSON.stringify({ puuid: p.Subject, player: name })); go('valorant', 'tracker'); },
-          }, name),
+        h('div.pline',
+          hidden || !names[p.Subject]
+            ? h('div.pname.ellipsis', name)
+            : h('button.pname.link.ellipsis', {
+              onclick: (e) => { e.stopPropagation(); localStorage.setItem('val-tracker', JSON.stringify({ puuid: p.Subject, player: name })); go('valorant', 'tracker'); },
+            }, name),
+          // Même badge, même couleur pour tous les membres du groupe (affichés côte à côte).
+          label ? h('span.pparty', { style: { color: col, borderColor: col, background: `${col}2e` } }, label) : null),
         h('div.small.muted.ellipsis', [hidden ? null : agentText, !locked && hidden ? 'pas verrouillé' : null,
           ident.HideAccountLevel && !me ? null : `niv. ${ident.AccountLevel || 0}`].filter(Boolean).join(' · '))),
       h('div.prank', img(t.icon, 'tier'), h('div.small', { style: { color: t.color || 'inherit' } }, t.name + (rk && rk.tier >= 3 ? ` · ${rk.rr} RR` : ''))),
@@ -1294,11 +1305,6 @@ async function liveContent(s) {
       h('div.hero', img(map.splash || map.image), h('div.over', h('div.name', map.name || 'Carte'),
         h('div.small', `${c.queueName(queueId)} · ${inGame ? 'en partie' : 'sélection d\'agents'}${onConsole ? ' · console' : ''}`))),
       h('p.small.muted', 'Touche un joueur pour voir ses skins, son nom pour ouvrir son tracker. K/D, ACS et HS % : ses 20 dernières parties compétitives de l\'acte.'),
-      // Légende de la bande de gauche (couleurs plus haut).
-      h('p.small.muted', { style: { display: 'flex', flexWrap: 'wrap', gap: '4px 12px' } },
-        [[['#34d399'], 'Toi et ton groupe'], [['#3b82f6'], 'Allié seul'], [['#f87171'], 'Ennemi seul'],
-          [cool, 'Groupes alliés'], [warm, 'Groupes ennemis'], [[], 'Une couleur par groupe (probable : dernière partie classée)']].map(([cols, label]) =>
-          h('span', cols.map((col) => h('i', { style: { display: 'inline-block', width: '9px', height: '9px', borderRadius: '50%', background: col, marginRight: '4px' } })), label))),
       h('h2', 'Ton équipe'), h('div.list', allies.map(card)),
       enemies.length ? [h('h2', 'Adversaires'), h('div.list', enemies.map(card))] : null,
     ],
