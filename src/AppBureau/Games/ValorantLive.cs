@@ -220,9 +220,15 @@ public static class ValorantLiveService
         SemaphoreSlim gate, CancellationToken ct)
     {
         var key = (api.Console ? "console:" : "pc:") + puuid;
+        // Échec (débit limité…) : dernier rang connu plutôt que « Non classé ».
+        ValorantLivePlayer? previous = null;
         lock (Ranks)
-            if (Ranks.TryGetValue(key, out var known) && DateTimeOffset.UtcNow - known.At < TimeSpan.FromMinutes(10))
-                return known.Rank;
+            if (Ranks.TryGetValue(key, out var known))
+            {
+                if (DateTimeOffset.UtcNow - known.At < TimeSpan.FromMinutes(10))
+                    return known.Rank;
+                previous = known.Rank;
+            }
 
         var unranked = catalog.Tier(catalog.CurrentActId ?? "", 0);
         var player = new ValorantLivePlayer(puuid, null, false, false, "", null, 0, 0, unranked.Name, unranked.Icon, unranked.Color,
@@ -232,8 +238,10 @@ public static class ValorantLiveService
         {
             using var request = api.Request(HttpMethod.Get, $"{api.Pd}/mmr/v1/players/{puuid}");
             using var response = await GameHttp.Client.SendAsync(request, ct);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                PauseStats(); // les rangs passent avant les stats
             if (!response.IsSuccessStatusCode)
-                return player; // pas gardé : relu à la prochaine actualisation
+                return previous ?? player; // pas gardé : relu à la prochaine actualisation
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
             var (tier, rr, info) = ValorantCareerService.Current(doc.RootElement, catalog);
             var (peakTier, peakSeason) = ValorantCareerService.Peak(doc.RootElement, catalog);
@@ -252,13 +260,21 @@ public static class ValorantLiveService
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException)
         {
-            return player;
+            return previous ?? player;
         }
         finally
         {
             gate.Release();
         }
     }
+
+    // Riot limite le débit pour tout le compte (~40 s mesurées) : après un 429, aucune stat lue pendant 60 s.
+    private static DateTimeOffset _statsPausedUntil;
+    private static void PauseStats() => _statsPausedUntil = DateTimeOffset.UtcNow.AddSeconds(60);
+
+    // Stats sur les 20 dernières parties classées de l'acte : l'acte entier des 10 joueurs = des centaines de demandes,
+    // Riot bloquait alors aussi les rangs (« Non classé », K/D « — »).
+    private const int StatsGames = 20;
 
     // Stats de l'acte (puuid → progression), gardées le temps de la session ; 2 joueurs à la fois pour ménager le débit de Riot.
     private sealed class ActProgress
@@ -272,7 +288,7 @@ public static class ValorantLiveService
     private static readonly SemaphoreSlim StatsGate = new(2);
 
     /// <summary>
-    /// K/D, ACS, HS % de toutes les parties compétitives de l'acte en cours (tous agents) et résultats des 5 dernières.
+    /// K/D, ACS, HS % des 20 dernières parties compétitives de l'acte en cours (tous agents) et résultats des 5 dernières.
     /// Riot ne donne pas ces totaux : chaque partie de l'acte est lue (détails gardés sur disque comme ceux de la carrière).
     /// Si Riot limite le débit (429), on renvoie ce qui est déjà lu (Games &lt; Total) et on reprend à l'appel suivant.
     /// </summary>
@@ -283,7 +299,7 @@ public static class ValorantLiveService
         {
             if (!Act.TryGetValue(puuid, out act!))
                 Act[puuid] = act = new ActProgress();
-            if (act.Busy || (act.Ids is not null && act.Next == act.Ids.Count))
+            if (act.Busy || (act.Ids is not null && act.Next == act.Ids.Count) || DateTimeOffset.UtcNow < _statsPausedUntil)
                 return Snapshot(act);
             act.Busy = true;
         }
@@ -296,19 +312,20 @@ public static class ValorantLiveService
             {
                 if (catalog.CurrentActId is not { } current)
                     return null;
-                // competitiveupdates : 20 par page, du plus récent au plus ancien ; on s'arrête au premier match d'un autre acte.
-                var ids = new List<string>();
-                for (var start = 0; ; start += 20)
+                // competitiveupdates : du plus récent au plus ancien ; on s'arrête au premier match d'un autre acte.
+                using var request = api.Request(HttpMethod.Get,
+                    $"{api.Pd}/mmr/v1/players/{puuid}/competitiveupdates?startIndex=0&endIndex={StatsGames}{(console ? "" : "&queue=competitive")}");
+                using var response = await GameHttp.Client.SendAsync(request, ct);
+                if (response.StatusCode == HttpStatusCode.TooManyRequests)
                 {
-                    using var page = await api.GetAsync(
-                        $"{api.Pd}/mmr/v1/players/{puuid}/competitiveupdates?startIndex={start}&endIndex={start + 20}{(console ? "" : "&queue=competitive")}", ct);
-                    var matches = page.RootElement.Arr("Matches").ToList();
-                    var inAct = matches.TakeWhile(m => m.Str("SeasonID") == current).Select(m => m.Str("MatchID")).OfType<string>().ToList();
-                    ids.AddRange(inAct);
-                    if (matches.Count < 20 || inAct.Count < matches.Count)
-                        break;
+                    PauseStats();
+                    return Snapshot(act);
                 }
-                act.Ids = ids.Distinct().ToList();
+                if (!response.IsSuccessStatusCode)
+                    return null;
+                using var page = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+                act.Ids = page.RootElement.Arr("Matches").TakeWhile(m => m.Str("SeasonID") == current)
+                    .Select(m => m.Str("MatchID")).OfType<string>().Distinct().ToList();
             }
             for (; act.Next < act.Ids.Count; act.Next++)
             {
@@ -319,7 +336,10 @@ public static class ValorantLiveService
                     using var request = api.Request(HttpMethod.Get, $"{api.Pd}/match-details/v1/matches/{id}");
                     using var response = await GameHttp.Client.SendAsync(request, ct);
                     if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                    {
+                        PauseStats();
                         break;
+                    }
                     if (!response.IsSuccessStatusCode)
                         continue;
                     json = await response.Content.ReadAsStringAsync(ct);

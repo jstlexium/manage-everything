@@ -196,7 +196,7 @@ img.ticon { width: 28px; height: 28px; object-fit: contain; flex: none; }
 .chips span { padding: 1px 6px; border-radius: 999px; background: var(--panel2); font-size: 11px; }
 .rounds { display: flex; flex-direction: column; gap: 5px; }
 .rcard { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--bad); border-radius: 10px; padding: 5px 9px; }
-.rcard.won { border-left-color: var(--good); background: linear-gradient(rgba(74,222,128,.07), rgba(74,222,128,.07)), var(--panel); border-color: rgba(74,222,128,.25); }
+.rcard.won { background: linear-gradient(rgba(34,255,122,.16), rgba(34,255,122,.16)), var(--panel); border-color: rgba(34,255,122,.55); border-left-color: #22ff7a; }
 .rtop, .rstats { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rstats { margin-top: 3px; gap: 10px; }
 .rscore { font-size: 16px; }
@@ -278,8 +278,6 @@ input.search { width: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius:
 .chips button { border-radius: 999px; background: var(--panel2); }
 /* Partie en cours : carte joueur façon tracker (K/D, ACS, HS %, pic, 5 dernières) */
 .pcard { background: var(--panel); border-radius: 14px; padding: 10px 12px; border-left: 4px solid var(--good); }
-.pcard.enemy { border-left-color: var(--bad); }
-.pcard.me { border-left-color: var(--gold); }
 .trackhit { margin-top: 8px; padding: 4px 8px; border-radius: 6px; background: #ff465533; border: 1px solid #ff4655; font-size: 12px; font-weight: 600; }
 .favshop { margin: 12px 0 4px; padding: 12px 14px; border-radius: 14px; background: #f5d27a33; border: 2px solid var(--gold); }
 .favshop .small { color: var(--gold); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }

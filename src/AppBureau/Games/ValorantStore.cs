@@ -186,6 +186,13 @@ public static class ValorantStoreService
             using var response = await SendAsync(Request(HttpMethod.Get, url), ct);
             return await ReadStoreAsync(response, ct);
         }
+
+        /// <summary>Comme GetAsync, mais null si Riot répond 404 (ressource absente).</summary>
+        public async Task<JsonDocument?> GetOrNullAsync(string url, CancellationToken ct)
+        {
+            using var response = await SendAsync(Request(HttpMethod.Get, url), ct);
+            return response.StatusCode == HttpStatusCode.NotFound ? null : await ReadStoreAsync(response, ct);
+        }
     }
 
     /// <summary>

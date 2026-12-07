@@ -223,10 +223,11 @@ public static class ValorantCareerService
         // 3. Historique : les {Page} dernières parties, ou les suivantes avec « more ».
         var start = more && previous is not null ? previous.Matches.Count : 0;
         progress?.Report(Loc.T("Historique…"));
-        using var history = await api.GetAsync(
+        // 404 RESOURCE_NOT_FOUND = aucune partie sur cette plateforme (ex. Console sans partie console) : historique vide.
+        using var history = await api.GetOrNullAsync(
             $"{api.Pd}/match-history/v1/history/{api.Puuid}?startIndex={start}&endIndex={start + Page}", ct);
-        var total = history.RootElement.Int("Total");
-        var ids = history.RootElement.Arr("History").Select(h => h.Str("MatchID")).OfType<string>().ToList();
+        var total = history?.RootElement.Int("Total") ?? 0;
+        var ids = history?.RootElement.Arr("History").Select(h => h.Str("MatchID")).OfType<string>().ToList() ?? [];
 
         // RR gagnés : mises à jour classées couvrant ces parties.
         var rrByMatch = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

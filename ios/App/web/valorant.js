@@ -819,7 +819,20 @@ async function careerBody(s, me) {
     const saved = (await readJson(file)) || { matches: [] };
     const known = Object.fromEntries(saved.matches.map((m) => [m.id, m]));
 
-    const mmr = await Riot.get(`${s.pd}/mmr/v1/players/${me}`, ph);
+    // Riot limite le débit (429, ex. juste après les 20 match-details d'un autre joueur) : 2 nouvelles tentatives espacées.
+    const getRetry = async (url, opts) => {
+      for (let i = 0; ; i++) {
+        try { return await Riot.get(url, opts); } catch (e) {
+          if (e.status !== 429 || i >= 2) throw e;
+          await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
+        }
+      }
+    };
+    // Toujours limité (la limite de Riot dure ~40 s) : rang gardé en cache, si on a déjà vu ce joueur.
+    let mmrLimited = false;
+    const mmr = await getRetry(`${s.pd}/mmr/v1/players/${me}`, ph)
+      .catch((e) => { if (e.status === 429 && saved.mmr) { mmrLimited = true; return saved.mmr; } throw e; });
+    saved.mmr = mmr;
     const rank = rankInfo(mmr, c);
     const [xp, mastery] = await Promise.all([
       Riot.get(`${s.pd}/account-xp/v1/players/${me}`).catch(() => null),
@@ -829,7 +842,11 @@ async function careerBody(s, me) {
     if (xp && xp.Progress) saved.level = xp.Progress.Level;
 
     const loadMatches = async (startIndex) => {
-      const hist = await Riot.get(`${s.pd}/match-history/v1/history/${me}?startIndex=${startIndex}&endIndex=${startIndex + 20}`, ph);
+      // 404 RESOURCE_NOT_FOUND = aucune partie sur cette plateforme (ex. Console sans partie console) : historique vide.
+      // 429 même après les nouvelles tentatives : on garde les parties en cache (message « Riot limite… »).
+      const hist = await getRetry(`${s.pd}/match-history/v1/history/${me}?startIndex=${startIndex}&endIndex=${startIndex + 20}`, ph)
+        .catch((e) => { if (e.status === 404) return { History: [], Total: 0 }; if (e.status === 429) return null; throw e; });
+      if (!hist) return true;
       const compStart = saved.matches.filter((m) => /competitive/.test(m.queue)).length * (startIndex ? 1 : 0);
       const updates = await Riot.get(`${s.pd}/mmr/v1/players/${me}/competitiveupdates?startIndex=${compStart}&endIndex=${compStart + 20}${onConsole ? '' : '&queue=competitive'}`, ph).catch(() => null);
       const rr = {};
@@ -859,7 +876,7 @@ async function careerBody(s, me) {
       await writeJson(file, saved);
       return limited;
     };
-    const limited = await loadMatches(0);
+    const limited = mmrLimited || await loadMatches(0);
 
     const cur = c.tier(c.currentAct, rank.tier);
     const peak = c.tier(rank.peak.season, rank.peak.tier);
@@ -1027,32 +1044,38 @@ function statsFor(s, c, puuid, ph) {
   return statsJobs[puuid];
 }
 
-/** K/D, ACS, HS % de toutes les parties compétitives de l'acte en cours (tous agents). Riot ne donne pas ces totaux :
- * chaque partie de l'acte est lue (détails gardés en fichier, comme la carrière). */
+// Riot limite le débit pour tout le compte (~40 s mesurées) : après un 429, aucune stat lue pendant 60 s (les rangs passent avant).
+let statsPausedUntil = 0;
+const pauseStats = () => { statsPausedUntil = Date.now() + 60e3; };
+
+/** K/D, ACS, HS % des 20 dernières parties compétitives de l'acte en cours (tous agents). Riot ne donne pas ces totaux :
+ * chaque partie est lue (détails gardés en fichier, comme la carrière). L'acte entier des 10 joueurs = des centaines
+ * de demandes : Riot bloquait alors aussi les rangs. */
 async function playerStats(s, c, a, puuid, ph) {
+  if (Date.now() < statsPausedUntil) return actSnapshot(a);
   if (!a.ids) {
     if (!c.currentAct) return actSnapshot(a);
-    // competitiveupdates : 20 par page, du plus récent au plus ancien ; arrêt au premier match d'un autre acte.
-    const ids = [];
-    for (let start = 0; ; start += 20) {
-      const page = await Riot.get(`${s.pd}/mmr/v1/players/${puuid}/competitiveupdates?startIndex=${start}&endIndex=${start + 20}${ph.headers ? '' : '&queue=competitive'}`, ph);
-      const matches = page.Matches || [];
-      const cut = matches.findIndex((m) => m.SeasonID !== c.currentAct);
-      const inAct = cut < 0 ? matches : matches.slice(0, cut);
-      for (const m of inAct) if (m.MatchID && !ids.includes(m.MatchID)) ids.push(m.MatchID);
-      if (matches.length < 20 || cut >= 0) break;
-    }
-    a.ids = ids;
+    // competitiveupdates : du plus récent au plus ancien ; arrêt au premier match d'un autre acte.
+    const r = await Riot.req(`${s.pd}/mmr/v1/players/${puuid}/competitiveupdates?startIndex=0&endIndex=20${ph.headers ? '' : '&queue=competitive'}`, ph);
+    if (r.status === 429) { pauseStats(); return actSnapshot(a); }
+    const matches = parseOk(r).Matches || [];
+    const cut = matches.findIndex((m) => m.SeasonID !== c.currentAct);
+    a.ids = [...new Set((cut < 0 ? matches : matches.slice(0, cut)).map((m) => m.MatchID).filter(Boolean))];
   }
   for (; a.next < a.ids.length; a.next++) {
     const id = a.ids[a.next];
     let root = await readJson(`val-match-${id}.json`);
     if (!root) {
       const r = await Riot.req(`${s.pd}/match-details/v1/matches/${id}`, ph);
-      if (r.status === 429) break;
+      if (r.status === 429) { pauseStats(); break; }
       if (r.status !== 200) continue;
       writeFile(`val-match-${id}.json`, r.text);
       root = JSON.parse(r.text);
+    }
+    // Groupe probable : joueurs du même groupe (partyId) dans sa dernière partie classée.
+    if (a.next === 0) {
+      const self = (root.players || []).find((p) => p.subject === puuid);
+      a.party = self && self.partyId ? root.players.filter((p) => p.partyId === self.partyId && p.subject !== puuid).map((p) => p.subject) : [];
     }
     const m = parseMatch(root, puuid, c);
     if (m) a.games.push(m);
@@ -1166,12 +1189,32 @@ async function liveContent(s) {
     while (queue.length) {
       const p = queue.shift();
       if (liveRanks[key(p)] && Date.now() - liveRanks[key(p)].at < 600e3) continue;
-      const mmr = await Riot.get(`${s.pd}/mmr/v1/players/${p}`, ph).catch(() => null);
+      // Échec : l'ancien rang reste affiché ; 429 → stats en pause, les rangs passent avant.
+      const mmr = await Riot.get(`${s.pd}/mmr/v1/players/${p}`, ph).catch((e) => { if (e.status === 429) pauseStats(); return null; });
       if (mmr) liveRanks[key(p)] = { at: Date.now(), ...rankInfo(mmr, c) };
     }
   };
   await Promise.all([rankWorker(), rankWorker(), rankWorker()]);
   const cat = await vCatalog();
+
+  // Couleurs de groupe, comme le PC : toi et ton groupe en vert, autres groupes en tons froids (alliés) ou chauds (ennemis),
+  // allié seul en bleu, ennemi seul en rouge. Groupes des autres = probables (partyId de leur dernière partie classée,
+  // lue avec les stats : complétés aux actualisations suivantes).
+  const side = Object.fromEntries(raw.map((x) => [x.p.Subject, x.ally]));
+  const parent = {};
+  const find = (x) => { while (parent[x] && parent[x] !== x) x = parent[x]; return x; };
+  const join = (x, y) => { if (x in side && y in side && side[x] === side[y]) parent[find(x)] = find(y); };
+  for (const m of mates) join(m, s.puuid);
+  for (const x of ids) for (const y of (liveAct[x] || {}).party || []) join(x, y);
+  const groups = {};
+  for (const x of ids) (groups[find(x)] = groups[find(x)] || []).push(x);
+  const cool = ['#a78bfa', '#22d3ee', '#818cf8'], warm = ['#f472b6', '#fb923c', '#e879f9'];
+  const color = {};
+  let nAlly = 0, nEnemy = 0;
+  for (const [r, g] of Object.entries(groups)) {
+    const col = r === find(s.puuid) ? '#34d399' : g.length < 2 ? (side[r] ? '#3b82f6' : '#f87171') : side[r] ? cool[nAlly++ % 3] : warm[nEnemy++ % 3];
+    for (const x of g) color[x] = col;
+  }
 
   const map = c.map[match.MapID] || {};
   const card = ({ p, ally }) => {
@@ -1195,7 +1238,10 @@ async function liveContent(s) {
       skins.replaceChildren(spinner());
       try { skins.replaceChildren(playerSkins(cat, (await liveLoadouts(s, inGame, id))[p.Subject] || {})); } catch (e) { skins.replaceChildren(errorBox(e)); }
     };
-    const el = h('div.pcard' + (mates.has(p.Subject) ? '.me' : ally ? '.ally' : '.enemy'), {
+    const col = color[p.Subject];
+    const el = h('div.pcard', {
+      // Bande de gauche + lueur douce qui s'arrête après le pseudo (alpha 0x38, comme le PC).
+      style: { borderLeftColor: col, background: `linear-gradient(90deg, ${col}38, transparent 20%), var(--panel)` },
       onclick: () => {
         if (liveOpen.has(p.Subject)) { liveOpen.delete(p.Subject); skins.replaceChildren(); el.classList.remove('open'); }
         else { liveOpen.add(p.Subject); el.classList.add('open'); open(); }
@@ -1246,7 +1292,7 @@ async function liveContent(s) {
     nodes: [
       h('div.hero', img(map.splash || map.image), h('div.over', h('div.name', map.name || 'Carte'),
         h('div.small', `${c.queueName(queueId)} · ${inGame ? 'en partie' : 'sélection d\'agents'}${onConsole ? ' · console' : ''}`))),
-      h('p.small.muted', 'Touche un joueur pour voir ses skins, son nom pour ouvrir son tracker. K/D, ACS et HS % : toutes ses parties compétitives de l\'acte.'),
+      h('p.small.muted', 'Touche un joueur pour voir ses skins, son nom pour ouvrir son tracker. K/D, ACS et HS % : ses 20 dernières parties compétitives de l\'acte.'),
       h('h2', 'Ton équipe'), h('div.list', allies.map(card)),
       enemies.length ? [h('h2', 'Adversaires'), h('div.list', enemies.map(card))] : null,
     ],
@@ -1277,7 +1323,9 @@ async function renderTracker(ctx) {
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
     const bar = [h('div.row', { style: { gap: '8px', marginBottom: '6px' } }, input, h('button.btn', { onclick: search }, 'Chercher')), msg];
     if (!target) return bar;
-    return [bar, h('h2', target.player), await careerBody(s, target.puuid)];
+    // Erreur affichée sous la barre : sinon la page entière plante et on ne peut plus chercher un autre joueur.
+    const body = await careerBody(s, target.puuid).catch((e) => h('div.error', errorText(e)));
+    return [bar, h('h2', target.player), body];
   });
 }
 

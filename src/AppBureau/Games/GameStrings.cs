@@ -549,7 +549,7 @@ internal static class GameStrings
         ["{0} (pas verrouillé)"] = "{0} (not locked)",
         ["Pas verrouillé"] = "Not locked",
         ["5 DERNIÈRES"] = "LAST 5",
-        ["Moyenne de toutes ses parties compétitives de l'acte (tous agents)"] = "Average of all their competitive matches this act (all agents)",
+        ["Moyenne de ses 20 dernières parties compétitives de l'acte (tous agents)"] = "Average of their last 20 competitive matches this act (all agents)",
         ["{0}/{1} parties"] = "{0}/{1} matches",
         ["Skins"] = "Skins",
         ["Voir ses skins équipés"] = "See their equipped skins",

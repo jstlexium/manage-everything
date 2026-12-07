@@ -79,9 +79,9 @@
                                Foreground="{x:Bind WinRateBrush}" />
                     <TextBlock Text="{x:Bind GamesText, Mode=OneWay}" Style="{StaticResource LiveLabelStyle}" HorizontalAlignment="Right" />
                 </StackPanel>
-                <!-- Stats de l'acte : toutes ses parties compétitives, tous agents -->
+                <!-- Stats de l'acte : ses 20 dernières parties compétitives, tous agents -->
                 <Grid Grid.Column="5" Margin="16,0,0,0" ColumnSpacing="14" VerticalAlignment="Center"
-                      l:Tr.ToolTip="Moyenne de toutes ses parties compétitives de l'acte (tous agents)">
+                      l:Tr.ToolTip="Moyenne de ses 20 dernières parties compétitives de l'acte (tous agents)">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="40" />
                         <ColumnDefinition Width="34" />

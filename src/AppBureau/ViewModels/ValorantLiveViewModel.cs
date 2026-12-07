@@ -58,9 +58,13 @@ public sealed class LivePlayerItem(ValorantLivePlayer p, ValorantLiveMatch match
     public string HsText { get => _hs; private set => SetProperty(ref _hs, value); }
     public ObservableCollection<Brush> LastDots { get; } = [];
 
+    /// <summary>Faux tant que les parties à lire ne le sont pas toutes (429 de Riot…) : relancé à chaque actualisation.</summary>
+    public bool StatsComplete { get; private set; }
+
     public async void LoadStats()
     {
         var stats = await ValorantLiveService.StatsAsync(p.Puuid, match.OnConsole, Loc.IsEnglish ? "en-US" : "fr-FR", CancellationToken.None);
+        StatsComplete = stats is { Complete: true };
         // Acte pas encore lu en entier (Riot limite le débit) : « 45/138 parties », complété aux actualisations suivantes.
         if (stats is { Complete: false, Total: > 0 })
             GamesText = Loc.F("{0}/{1} parties", stats.Games, stats.Total);
@@ -289,7 +293,12 @@ public sealed class ValorantLiveViewModel : ObservableObject
         // Même partie, mêmes joueurs et agents : rien à redessiner (évite le clignotement toutes les 20 s).
         if (match is not null && _match is not null && match.MatchId == _match.MatchId
             && match.Players.SequenceEqual(_match.Players))
+        {
+            // Stats bloquées par Riot (429) : reprises ici, sinon elles resteraient à « — » toute la partie.
+            foreach (var item in Allies.Concat(Enemies).Where(i => !i.StatsComplete))
+                item.LoadStats();
             return;
+        }
         // Sélection d'agents : relu toutes les 4 s (un agent survolé peut changer) ; en partie, toutes les 20 s.
         _timer.Interval = TimeSpan.FromSeconds(match?.InAgentSelect == true ? 4 : 20);
         if (match?.MatchId != _match?.MatchId)
