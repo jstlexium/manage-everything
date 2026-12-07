@@ -201,7 +201,7 @@ public static class ValorantStoreService
     /// </summary>
     public static async Task<DateTimeOffset?> NextNightMarketAsync(CancellationToken ct)
     {
-        using var doc = await GameHttp.GetJsonAsync("https://raw.githubusercontent.com/jstlexium/manage-everything/main/docs/nightmarket.json", ct);
+        using var doc = await GameHttp.GetJsonAsync("https://raw.githubusercontent.com/jstlexium/track-anything/main/docs/nightmarket.json", ct);
         return doc.RootElement.TryGetProperty("start", out var start) && start.ValueKind == JsonValueKind.String
                && DateTimeOffset.TryParse(start.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)
             ? at : null;

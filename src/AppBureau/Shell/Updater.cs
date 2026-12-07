@@ -12,7 +12,7 @@ namespace AppBureau.Shell;
 /// </summary>
 internal static class Updater
 {
-    private const string LatestRelease = "https://api.github.com/repos/jstlexium/manage-everything/releases/latest";
+    private const string LatestRelease = "https://api.github.com/repos/jstlexium/track-anything/releases/latest";
     private const string SetupName = "ManageEverything-Setup.exe";
 
     // Avant Http : les champs statiques s'initialisent dans l'ordre du fichier, et CreateClient lit Current.
@@ -71,12 +71,12 @@ internal static class Updater
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         using var response = await Http.SendAsync(new HttpRequestMessage(HttpMethod.Head,
-            "https://github.com/jstlexium/manage-everything/releases/latest"), cts.Token);
+            "https://github.com/jstlexium/track-anything/releases/latest"), cts.Token);
         response.EnsureSuccessStatusCode();
         var tag = response.RequestMessage?.RequestUri?.Segments.Last() ?? "";
         if (!Version.TryParse(tag.TrimStart('v'), out var latest))
             throw new InvalidDataException("Tag de release illisible.");
-        return (Short(latest), $"https://github.com/jstlexium/manage-everything/releases/download/{tag}/{SetupName}");
+        return (Short(latest), $"https://github.com/jstlexium/track-anything/releases/download/{tag}/{SetupName}");
     }
 
     private static async Task<(Version Version, string? Url)> LatestFromApiAsync()

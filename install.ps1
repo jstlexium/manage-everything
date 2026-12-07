@@ -1,6 +1,6 @@
-﻿# Compile Manage Everything en Release, fabrique l'installeur à partager
+﻿# Compile Track Anything en Release, fabrique l'installeur à partager
 # (dist\ManageEverything-Setup.exe) puis l'installe sur ce PC pour l'utilisateur courant
-# (%LOCALAPPDATA%\Programs\Manage Everything, raccourci du menu Démarrer, entrée dans « Applications installées »).
+# (%LOCALAPPDATA%\Programs\Track Anything, raccourci du menu Démarrer, entrée dans « Applications installées »).
 # Relancer ce script = nouvelle version : le setup du dossier dist est régénéré avec les dernières fonctions.
 #   -NoInstall : fabrique seulement le setup, sans toucher à la version installée sur ce PC.
 #   -Version 1.2 : numéro posé dans l'app et le setup (update.ps1 le passe) ; sans lui, celui du fichier VERSION.
@@ -40,4 +40,4 @@ if ($NoInstall) { return }
 # Installe ce même setup ici, en silencieux (il ferme l'app si elle tourne, pas de raccourci Bureau).
 $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/MERGETASKS="!desktopicon"' -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "L'installation a échoué (code $($p.ExitCode))." }
-Write-Host "Installé : $env:LOCALAPPDATA\Programs\Manage Everything (version $version)"
+Write-Host "Installé : $env:LOCALAPPDATA\Programs\Track Anything (version $version)"

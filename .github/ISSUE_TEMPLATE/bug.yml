@@ -22,7 +22,7 @@ body:
   - type: input
     id: version-app
     attributes:
-      label: Version de Manage Everything
+      label: Version de Track Anything
       description: Visible dans Paramètres Windows > Applications installées.
     validations:
       required: true

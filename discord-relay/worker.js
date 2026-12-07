@@ -1,4 +1,4 @@
-// Relais Discord de Manage Everything (Cloudflare Worker).
+// Relais Discord de Track Anything (Cloudflare Worker).
 // Le token du bot reste ici (secret DISCORD_TOKEN) : il ne doit jamais être dans l'app distribuée.
 //
 // POST /link   { discordId }            → le bot envoie en MP un code à 6 chiffres (1 demande / 2 min par ID)
@@ -10,7 +10,7 @@
 // Le texte du MP vient de valorant-api (noms des skins), jamais du client.
 
 const API = 'https://discord.com/api/v10';
-const UA = 'DiscordBot (https://github.com/jstlexium/manage-everything, 1.0)';
+const UA = 'DiscordBot (https://github.com/jstlexium/track-anything, 1.0)';
 
 export default {
   async fetch(request, env) {
@@ -36,7 +36,7 @@ async function link(env, id) {
   if (await env.LIMITS.get(key)) return json({ error: 'Attends 2 minutes avant de redemander un code.' }, 429);
   await env.LIMITS.put(key, '1', { expirationTtl: 120 });
   const code = await codeFor(env, id, hour());
-  await dm(env, id, { content: `Ton code Manage Everything : **${code}**\nTape-le dans Paramètres → Discord. Si tu n'as rien demandé, ignore ce message.` });
+  await dm(env, id, { content: `Ton code Track Anything : **${code}**\nTape-le dans Paramètres → Discord. Si tu n'as rien demandé, ignore ce message.` });
   return json({ ok: true });
 }
 

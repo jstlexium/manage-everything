@@ -1,7 +1,7 @@
 name: Android APK
 
 # Compile l'app Android (dossier android/, interface ios/App/web) sur Ubuntu et publie un APK signé
-# dans une release GitHub « Manage Everything Android <version> », à installer directement depuis le téléphone.
+# dans une release GitHub « Track Anything Android <version> », à installer directement depuis le téléphone.
 on:
   push:
     branches: [main]
@@ -50,7 +50,7 @@ jobs:
           git log -1 --pretty=%B | grep -iv '^co-authored-by:' > notes.md
           gh release delete "android-v$APP_VERSION" --yes --cleanup-tag 2>/dev/null || true
           gh release create "android-v$APP_VERSION" ManageEverything.apk --latest=false --target "$GITHUB_SHA" \
-            --title "Manage Everything Android $APP_VERSION" --notes-file notes.md
+            --title "Track Anything Android $APP_VERSION" --notes-file notes.md
           gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^android-v' | grep -vx "android-v$APP_VERSION" \
             | xargs -r -n1 gh release delete --yes --cleanup-tag
       # Annonce dans le salon Changelog du Discord (ping « Notif APK »). Sans le secret DISCORD_TOKEN : rien.
@@ -82,7 +82,7 @@ jobs:
           FILES=(); i=0
           for f in announce/"$APP_VERSION"/apk-*.png; do [ -e "$f" ] || continue; FILES+=(-F "files[$i]=@$f"); i=$((i + 1)); done
           curl -fsS -X POST https://discord.com/api/v10/channels/1579098272298045541/messages \
-            -H "Authorization: Bot $DISCORD_TOKEN" -A 'DiscordBot (https://github.com/jstlexium/manage-everything, 1.0)' \
+            -H "Authorization: Bot $DISCORD_TOKEN" -A 'DiscordBot (https://github.com/jstlexium/track-anything, 1.0)' \
             -F "payload_json=<payload.json;type=application/json" "${FILES[@]}" > /dev/null
       # Met à jour le lien APK du message fixe du salon Téléchargement (remplace l'ancien tag android-v… par le nouveau).
       - name: Lien du salon Téléchargement
@@ -92,7 +92,7 @@ jobs:
         run: |
           [ -n "$DISCORD_TOKEN" ] || exit 0
           URL=https://discord.com/api/v10/channels/1579098275204567083/messages/1579129053041139812
-          A=(-H "Authorization: Bot $DISCORD_TOKEN" -A 'DiscordBot (https://github.com/jstlexium/manage-everything, 1.0)')
+          A=(-H "Authorization: Bot $DISCORD_TOKEN" -A 'DiscordBot (https://github.com/jstlexium/track-anything, 1.0)')
           curl -fsS "${A[@]}" "$URL" \
           | jq --arg v "android-v$APP_VERSION" '{content: (.content | gsub("android-v[0-9.]+"; $v))}' \
           | curl -fsS -X PATCH "${A[@]}" -H 'Content-Type: application/json' "$URL" -d @- > /dev/null

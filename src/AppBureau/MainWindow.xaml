@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:shell="using:AppBureau.Shell"
     xmlns:l="using:AppBureau.Shell"
-    Title="Manage Everything">
+    Title="Track Anything">
 
     <Window.SystemBackdrop>
         <MicaBackdrop Kind="BaseAlt" />
@@ -40,7 +40,7 @@
                         BorderBrush="{ThemeResource AppAccentSoftBrush}" BorderThickness="1">
                     <Image Source="ms-appx:///Assets/AppIcon.ico" Width="14" Height="14" />
                 </Border>
-                <TextBlock Text="Manage Everything" FontFamily="{StaticResource AppDisplayFont}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
+                <TextBlock Text="Track Anything" FontFamily="{StaticResource AppDisplayFont}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
                            Foreground="{ThemeResource AppTextPrimaryBrush}" />
             </StackPanel>
 
@@ -91,7 +91,18 @@
 
             <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="2">
-                <TextBlock l:Tr.Text="RÉGLAGES" Style="{StaticResource AppSidebarGroupStyle}" Margin="14,6,0,6" />
+                <!-- Réglages du PC repliés : l'app est d'abord un tracker. Dépliés tout seuls quand on ouvre une de ces pages. -->
+                <Button x:Name="PcSettingsToggle" Click="PcSettingsToggle_Click" Margin="0,14,0,0"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Background="Transparent" BorderThickness="0" Padding="14,6,12,6" CornerRadius="4"
+                        l:Tr.Name="RÉGLAGES DU PC">
+                    <Grid>
+                        <TextBlock l:Tr.Text="RÉGLAGES DU PC" Style="{StaticResource AppSidebarGroupStyle}" Margin="0" />
+                        <FontIcon x:Name="PcSettingsChevron" Glyph="&#xE70D;" FontSize="12" HorizontalAlignment="Right"
+                                  Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                    </Grid>
+                </Button>
+                <StackPanel x:Name="PcSettingsPanel" Spacing="2" Visibility="Collapsed">
                 <RadioButton x:Name="ProfilesNav" l:Tr.Name="Profils" GroupName="Nav" Tag="&#xE77B;"
                              Style="{StaticResource AppNavButtonStyle}" Checked="Nav_Checked">
                     <Grid>
@@ -139,8 +150,9 @@
                              Style="{StaticResource AppNavButtonStyle}" Checked="Nav_Checked">
                     <TextBlock l:Tr.Text="Optimisation" />
                 </RadioButton>
+                </StackPanel>
 
-                <TextBlock x:Name="GamesHeader" l:Tr.Text="JEUX" Style="{StaticResource AppSidebarGroupStyle}" />
+                <TextBlock x:Name="GamesHeader" l:Tr.Text="JEUX" Style="{StaticResource AppSidebarGroupStyle}" Margin="14,24,0,8" />
                 <!-- Un jeu par entrée : toutes ouvrent GamesPage sur ce jeu. Icône du jeu installé à la place du glyphe
                      (LoadGameIconsAsync vide le Tag ; la marge -12 reprend l'écart de la colonne du glyphe). -->
                 <RadioButton x:Name="FortniteNav" l:Tr.Name="Fortnite" GroupName="Nav" Tag="&#xE7FC;"
@@ -179,7 +191,7 @@
                 <Rectangle Height="1" Fill="{ThemeResource AppDividerBrush}" Margin="4,0" />
                 <RadioButton x:Name="SettingsNav" l:Tr.Name="Paramètres de l'application" GroupName="Nav" Tag="&#xE713;"
                              Style="{StaticResource AppNavButtonStyle}" Checked="Nav_Checked">
-                    <TextBlock l:Tr.Text="Paramètres de l'application" />
+                    <TextBlock l:Tr.Text="Paramètres" />
                 </RadioButton>
                 <Grid ColumnSpacing="10" Padding="14,0,8,0">
                     <Grid.ColumnDefinitions>
@@ -298,7 +310,7 @@
                                 <TextBlock l:Tr.Text="NOUVELLE MISE À JOUR" FontFamily="{StaticResource AppDisplayFont}" FontSize="12"
                                            FontWeight="Bold" CharacterSpacing="80" Foreground="{ThemeResource AppAccentBrush}" />
                             </Border>
-                            <TextBlock Text="Manage Everything" FontFamily="{StaticResource AppDisplayFont}" FontSize="24" FontWeight="Bold"
+                            <TextBlock Text="Track Anything" FontFamily="{StaticResource AppDisplayFont}" FontSize="24" FontWeight="Bold"
                                        HorizontalAlignment="Center" Foreground="{ThemeResource AppTextPrimaryBrush}" />
                             <TextBlock x:Name="ChangelogTitle" FontFamily="{StaticResource AppDisplayFont}" FontSize="34" FontWeight="Black"
                                        LineHeight="38" TextAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource AppAccentBrush}" />

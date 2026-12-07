@@ -85,7 +85,7 @@ function discordSection() {
   const d = discordLink();
   const status = h('p.small.muted', d.token
     ? `Lié (ID ${d.id}) : le bot t'envoie aussi un MP quand un favori Valorant est en boutique.`
-    : 'Ton téléphone te prévient quand un favori Valorant arrive en boutique. En plus, le bot Discord peut t\'envoyer un MP : il faut être sur le serveur Discord Manage Everything. ID : Discord → Paramètres → Avancés → Mode développeur, puis appui long sur ton profil → Copier l\'identifiant.');
+    : 'Ton téléphone te prévient quand un favori Valorant arrive en boutique. En plus, le bot Discord peut t\'envoyer un MP : il faut être sur le serveur Discord Track Anything. ID : Discord → Paramètres → Avancés → Mode développeur, puis appui long sur ton profil → Copier l\'identifiant.');
   const done = async (msg) => { await syncWatch(); refresh(); if (msg) alert(tr(msg)); };
   if (d.token) {
     return [h('h2', 'Discord'), status,
@@ -104,7 +104,7 @@ function discordSection() {
       h('button.btn.ghost', { onclick: run(async () => {
         await relay('/link', { discordId: id.value.trim() });
         localStorage.setItem('discord', JSON.stringify({ id: id.value.trim() }));
-        alert(tr('Code envoyé en MP par le bot Manage Everything : tape-le ci-dessous.'));
+        alert(tr('Code envoyé en MP par le bot Track Anything : tape-le ci-dessous.'));
       }) }, 'Recevoir le code')),
     code,
     h('button.btn', { onclick: run(async () => {
@@ -127,7 +127,7 @@ const GH_HEADERS = { headers: { Accept: 'application/vnd.github+json', 'User-Age
 // Premier lancement d'une nouvelle version : nouveautés (notes de sa release GitHub, une ligne = un point), une seule fois.
 async function showChangelog(current) {
   if (localStorage.getItem('last-version') === current) return;
-  const rel = parseOk(await http(`https://api.github.com/repos/jstlexium/manage-everything/releases/tags/android-v${current}`, GH_HEADERS));
+  const rel = parseOk(await http(`https://api.github.com/repos/jstlexium/track-anything/releases/tags/android-v${current}`, GH_HEADERS));
   const notes = (rel.body || '').split('\n').map((l) => l.trim().replace(/^[-*•]\s*/, '')).filter(Boolean);
   localStorage.setItem('last-version', current);
   if (!notes.length) return;
@@ -144,7 +144,7 @@ async function checkAndroidUpdate(manual = false) {
     return;
   }
   if (!manual && await showChangelog(current).catch(() => false)) return; // hors ligne : réessayé au prochain lancement
-  const releases = parseOk(await http('https://api.github.com/repos/jstlexium/manage-everything/releases?per_page=20', GH_HEADERS));
+  const releases = parseOk(await http('https://api.github.com/repos/jstlexium/track-anything/releases?per_page=20', GH_HEADERS));
   const last = releases.find((r) => (r.tag_name || '').startsWith('android-v'));
   const apk = last && (last.assets || []).find((a) => a.name.endsWith('.apk'));
   const latest = last && last.tag_name.slice('android-v'.length);
@@ -162,7 +162,7 @@ async function checkAndroidUpdate(manual = false) {
       } catch (e) {
         btn.disabled = false;
         btn.textContent = tr('Mettre à jour');
-        if (e.message === 'permission') alert(tr('Autorise « Manage Everything » à installer des applications, puis appuie à nouveau sur Mettre à jour.'));
+        if (e.message === 'permission') alert(tr('Autorise « Track Anything » à installer des applications, puis appuie à nouveau sur Mettre à jour.'));
         else alert(errorText(e));
       }
     },

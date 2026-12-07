@@ -13,7 +13,7 @@
         <package android:name="com.HoYoverse.Nap" />
     </queries>
     <application
-        android:label="Manage Everything"
+        android:label="Track Anything"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">

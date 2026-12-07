@@ -33,7 +33,7 @@ function Send-Announce([string]$Token, [string]$Content, [string]$Role, $Images 
     [IO.File]::WriteAllText($payload, ($body | ConvertTo-Json -Depth 4))  # UTF-8 sans BOM
     [IO.File]::WriteAllText($auth, "Authorization: Bot $Token")
     try {
-        $curlArgs = @('-fsS', '-A', 'DiscordBot (https://github.com/jstlexium/manage-everything, 1.0)', '-H', "@$auth",
+        $curlArgs = @('-fsS', '-A', 'DiscordBot (https://github.com/jstlexium/track-anything, 1.0)', '-H', "@$auth",
             '-F', "payload_json=<$payload;type=application/json")
         $i = 0
         foreach ($img in $Images) { $curlArgs += @('-F', "files[$i]=@$($img.FullName)"); $i++ }

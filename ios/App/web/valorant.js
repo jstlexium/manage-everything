@@ -343,7 +343,7 @@ async function renderStore(ctx) {
           skinTile(cat, offerItem(o.Offer || {}), cost(o.DiscountCosts), cost((o.Offer || {}).Cost), `-${o.DiscountPercent}%`)))));
     } else {
       // Riot ne donne pas la date avant l'ouverture : tenue à la main dans docs/nightmarket.json du dépôt (comme sur PC).
-      const next = await http('https://raw.githubusercontent.com/jstlexium/manage-everything/main/docs/nightmarket.json')
+      const next = await http('https://raw.githubusercontent.com/jstlexium/track-anything/main/docs/nightmarket.json')
         .then((x) => Date.parse(parseOk(x).start)).catch(() => NaN);
       if (next > now) out.push(h('div.night-soon', h('div.muted.small', 'Le marché nocturne ouvre dans'), h('div.big', countdown(next)), h('div.muted.small', fmtDate(next))));
     }

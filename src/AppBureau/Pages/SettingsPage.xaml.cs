@@ -101,7 +101,7 @@ public sealed partial class SettingsPage : Page
         var linked = DiscordAlerts.IsLinked;
         DiscordStatus.Text = message ?? (linked
             ? Loc.F("Lié (ID {0}) : le bot t'envoie un MP quand un de tes favoris Valorant est en boutique.", AppSettings.Current.DiscordId ?? "")
-            : Loc.T("Reçois un MP du bot quand un favori Valorant arrive en boutique. Il faut être sur le serveur Discord Manage Everything. ID : Discord → Paramètres → Avancés → Mode développeur, puis clic droit sur ton profil → Copier l'identifiant."));
+            : Loc.T("Reçois un MP du bot quand un favori Valorant arrive en boutique. Il faut être sur le serveur Discord Track Anything. ID : Discord → Paramètres → Avancés → Mode développeur, puis clic droit sur ton profil → Copier l'identifiant."));
         DiscordLinkPanel.Visibility = linked ? Visibility.Collapsed : Visibility.Visible;
         DiscordUnlinkButton.Visibility = linked ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -111,7 +111,7 @@ public sealed partial class SettingsPage : Page
         try
         {
             await DiscordAlerts.SendCodeAsync(DiscordIdBox.Text.Trim());
-            UpdateDiscord(Loc.T("Code envoyé en MP par le bot Manage Everything : tape-le à côté."));
+            UpdateDiscord(Loc.T("Code envoyé en MP par le bot Track Anything : tape-le à côté."));
         }
         catch (Exception ex)
         {

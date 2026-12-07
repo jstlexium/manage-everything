@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Thème de Manage Everything : console de régie : ardoise bleu encre (ou gris bleuté clair) + accent ambre, comme un voyant de matériel.
+    Thème de Track Anything : console de régie : ardoise bleu encre (ou gris bleuté clair) + accent ambre, comme un voyant de matériel.
     Trois niveaux de surface, comme un logiciel de bureau :
       coque (barre de titre, menu, barre d'état) < espace de travail < panneaux.
     Toutes les couleurs de l'app passent par ici.
@@ -195,7 +195,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <Grid x:Name="Root"
-                          Height="44"
+                          Height="50"
                           CornerRadius="4"
                           Background="{ThemeResource AppNavItemBrush}">
                         <Grid.BackgroundTransition>
@@ -225,7 +225,7 @@
                             </Grid.ColumnDefinitions>
                             <FontIcon x:Name="Icon"
                                       Glyph="{TemplateBinding Tag}"
-                                      FontSize="18"
+                                      FontSize="20"
                                       VerticalAlignment="Center"
                                       Foreground="{ThemeResource AppTextSecondaryBrush}" />
                             <ContentPresenter x:Name="Label"
@@ -234,7 +234,7 @@
                                               HorizontalAlignment="Stretch"
                                               HorizontalContentAlignment="Stretch"
                                               VerticalAlignment="Center"
-                                              FontSize="15"
+                                              FontSize="16"
                                               Foreground="{ThemeResource AppTextSecondaryBrush}" />
                         </Grid>
 
@@ -304,7 +304,7 @@
 
     <Style x:Key="AppSidebarGroupStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource AppDisplayFont}" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="CharacterSpacing" Value="60" />
         <Setter Property="Margin" Value="14,14,0,6" />

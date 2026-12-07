@@ -246,7 +246,7 @@
                                         </Grid.ColumnDefinitions>
                                         <FontIcon Glyph="&#xE73E;" FontSize="12" Margin="0,2,0,0" VerticalAlignment="Top" Foreground="{ThemeResource AppAccentBrush}" />
                                         <TextBlock Grid.Column="1" Style="{StaticResource ExplainerTextStyle}"
-                                                   l:Tr.Text="Manage Everything demande seulement à Windows la liste des réseaux Wi-Fi. Elle ne lit jamais ta position, ni par GPS ni par adresse." />
+                                                   l:Tr.Text="Track Anything demande seulement à Windows la liste des réseaux Wi-Fi. Elle ne lit jamais ta position, ni par GPS ni par adresse." />
                                     </Grid>
                                     <Grid ColumnSpacing="10">
                                         <Grid.ColumnDefinitions>

@@ -97,7 +97,7 @@
                 <TextBlock Margin="4,0" Style="{StaticResource AppCaptionStyle}" TextWrapping="Wrap"
                            l:Tr.Text="Les connexions se font sur les pages officielles (Riot Client, page Epic) : l'app ne voit jamais tes mots de passe." />
 
-                <!-- Discord : MP du bot Manage Everything quand un favori Valorant arrive en boutique. -->
+                <!-- Discord : MP du bot Track Anything quand un favori Valorant arrive en boutique. -->
                 <Border Style="{StaticResource AppPanelStyle}">
                     <StackPanel>
                         <Grid Style="{StaticResource AppPanelHeaderStyle}">

@@ -1,6 +1,6 @@
 ﻿# Relais Discord (Cloudflare Worker)
 
-MP du bot Manage Everything quand un favori Valorant arrive en boutique. Le token du bot reste ici, jamais dans l'app.
+MP du bot Track Anything quand un favori Valorant arrive en boutique. Le token du bot reste ici, jamais dans l'app.
 
 ## Mise en ligne (une fois)
 

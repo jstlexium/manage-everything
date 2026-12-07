@@ -45,7 +45,7 @@ if (-not $gh) { $gh = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\GitHub.cli_Mi
 # Notes = message entier (une ligne = un point du pop-up « Nouveautés » de l'app). Fichier : un argument multiligne passe mal en PowerShell 5.1.
 $notes = Join-Path $env:TEMP 'manage-everything-notes.md'
 [IO.File]::WriteAllText($notes, (($Message -split "`r?`n") -notmatch '^\s*Co-Authored-By:' -join "`n").Trim())  # UTF-8 sans BOM
-& $gh release create "v$version" $setup --title "Manage Everything PC $version" --notes-file $notes --target (git rev-parse HEAD)
+& $gh release create "v$version" $setup --title "Track Anything PC $version" --notes-file $notes --target (git rev-parse HEAD)
 if ($LASTEXITCODE -ne 0) { throw 'La release GitHub a échoué.' }
 # Une seule release PC sur GitHub : supprime les anciennes (et leur tag).
 & $gh release list -L 200 --json tagName -q '.[].tagName' | Where-Object { $_ -match '^v\d' -and $_ -ne "v$version" } |
@@ -56,7 +56,7 @@ if ($LASTEXITCODE -ne 0) { throw 'La release GitHub a échoué.' }
 try {
     $envFile = Join-Path $PSScriptRoot '..\..\discord-server\.env'
     $token = (Get-Content $envFile -Encoding UTF8 | ConvertFrom-StringData).DISCORD_TOKEN
-    $content = Format-Announce $Message "💻 **Nouvelle version PC : $version**" "<https://github.com/jstlexium/manage-everything/releases/tag/v$version>" '1579097187722338374'  # rôle « Notif PC »
+    $content = Format-Announce $Message "💻 **Nouvelle version PC : $version**" "<https://github.com/jstlexium/track-anything/releases/tag/v$version>" '1579097187722338374'  # rôle « Notif PC »
     # Captures des nouveautés : announce\<version>\pc-*.png, jointes au message (affichées sous le texte).
     $images = @(Get-ChildItem (Join-Path $PSScriptRoot "announce\$version") -Filter 'pc-*.png' -ErrorAction SilentlyContinue)
     Send-Announce $token $content '1579097187722338374' $images

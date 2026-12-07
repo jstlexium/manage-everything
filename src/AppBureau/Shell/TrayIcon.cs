@@ -124,7 +124,7 @@ public sealed class TrayIcon : IDisposable
         var profiles = ProfilesProvider?.Invoke() ?? [];
         try
         {
-            AppendMenu(menu, MfString, MenuOpen, Loc.T("Ouvrir Manage Everything"));
+            AppendMenu(menu, MfString, MenuOpen, Loc.T("Ouvrir Track Anything"));
             AppendMenu(menu, MfSeparator, 0, null);
 
             // Sous-menu : appliquer un profil sans ouvrir la fenêtre (détruit avec le menu parent).

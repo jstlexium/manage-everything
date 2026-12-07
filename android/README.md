@@ -1,11 +1,11 @@
-# Manage Everything — version Android (jeux)
+# Track Anything — version Android (jeux)
 
 Même app que l'iPhone (voir `ios/README.md`) : l'interface est `ios/App/web/`, la coquille Android est
 `src/main/java/.../MainActivity.kt` (WebView + pont `native`).
 
 ## Installer
 
-1. Sur le téléphone, télécharger `ManageEverything.apk` dans la plus récente des [releases Android](https://github.com/jstlexium/manage-everything/releases?q=Android&expanded=true) (titre « Manage Everything Android … »).
+1. Sur le téléphone, télécharger `ManageEverything.apk` dans la plus récente des [releases Android](https://github.com/jstlexium/track-anything/releases?q=Android&expanded=true) (titre « Track Anything Android … »).
 2. L'ouvrir ; Android demande d'autoriser « Installer des apps inconnues » pour le navigateur : accepter, puis *Installer*.
 3. Mise à jour : installer le nouvel APK par-dessus (les connexions sont gardées).
 

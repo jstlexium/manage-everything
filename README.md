@@ -1,25 +1,25 @@
 <div align="center">
 
-<img src="docs/logo.png" width="96" alt="Logo Manage Everything">
+<img src="docs/logo.png" width="96" alt="Logo Track Anything">
 
-# Manage Everything
+# Track Anything
 
 **Tout ton PC Windows dans une seule app : son, écrans, réseau, fonds d'écran, applications et jeux.**
 
-[![Build](https://github.com/jstlexium/manage-everything/actions/workflows/build.yml/badge.svg)](https://github.com/jstlexium/manage-everything/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/jstlexium/manage-everything?label=t%C3%A9l%C3%A9charger)](https://github.com/jstlexium/manage-everything/releases/latest)
+[![Build](https://github.com/jstlexium/track-anything/actions/workflows/build.yml/badge.svg)](https://github.com/jstlexium/track-anything/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/jstlexium/track-anything?label=t%C3%A9l%C3%A9charger)](https://github.com/jstlexium/track-anything/releases/latest)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows)
 ![.NET 9](https://img.shields.io/badge/.NET-9-512BD4?logo=dotnet)
 ![WinUI 3](https://img.shields.io/badge/WinUI-3-6D5BF0)
 
-[Télécharger](#installation) · [iPhone](#iphone) · [Android](#android) · [Fonctions](#fonctions) · [Compiler](#compiler-depuis-les-sources) · [Signaler un bug](https://github.com/jstlexium/manage-everything/issues/new/choose)
+[Télécharger](#installation) · [iPhone](#iphone) · [Android](#android) · [Fonctions](#fonctions) · [Compiler](#compiler-depuis-les-sources) · [Signaler un bug](https://github.com/jstlexium/track-anything/issues/new/choose)
 
-<img src="docs/apercu.png" alt="Aperçu de Manage Everything" width="860">
+<img src="docs/apercu.png" alt="Aperçu de Track Anything" width="860">
 
 | 🖥️ Windows | 🤖 Android | 📱 iPhone |
 |:---:|:---:|:---:|
-| [**ManageEverything-Setup.exe**](https://github.com/jstlexium/manage-everything/releases/latest/download/ManageEverything-Setup.exe) | [**ManageEverything.apk**](https://github.com/jstlexium/manage-everything/releases?q=Android&expanded=true) | [**ManageEverything.ipa**](https://github.com/jstlexium/manage-everything/releases?q=iPhone&expanded=true) |
+| [**ManageEverything-Setup.exe**](https://github.com/jstlexium/track-anything/releases/latest/download/ManageEverything-Setup.exe) | [**ManageEverything.apk**](https://github.com/jstlexium/track-anything/releases?q=Android&expanded=true) | [**ManageEverything.ipa**](https://github.com/jstlexium/track-anything/releases?q=iPhone&expanded=true) |
 | App complète | Page Jeux | Page Jeux |
 
 </div>
@@ -40,8 +40,8 @@ Et partout : recherche de réglages avec <kbd>Ctrl</kbd>+<kbd>K</kbd>, thème cl
 
 ## Installation
 
-1. Télécharge [`ManageEverything-Setup.exe`](https://github.com/jstlexium/manage-everything/releases/latest/download/ManageEverything-Setup.exe) (ou va sur la [dernière release](https://github.com/jstlexium/manage-everything/releases/latest)).
-2. Lance-le. Pas besoin de droits administrateur : l'app s'installe pour ton compte dans `%LOCALAPPDATA%\Programs\Manage Everything`.
+1. Télécharge [`ManageEverything-Setup.exe`](https://github.com/jstlexium/track-anything/releases/latest/download/ManageEverything-Setup.exe) (ou va sur la [dernière release](https://github.com/jstlexium/track-anything/releases/latest)).
+2. Lance-le. Pas besoin de droits administrateur : l'app s'installe pour ton compte dans `%LOCALAPPDATA%\Programs\Track Anything`.
 
 > [!NOTE]
 > Le setup n'est pas signé. Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires** puis **Exécuter quand même**.
@@ -56,7 +56,7 @@ Et partout : recherche de réglages avec <kbd>Ctrl</kbd>+<kbd>K</kbd>, thème cl
 
 Version iPhone avec seulement la page **Jeux** (Valorant, Fortnite, Wuthering Waves, Zenless Zone Zero).
 
-1. Ouvrir les [releases iPhone](https://github.com/jstlexium/manage-everything/releases?q=iPhone&expanded=true) et télécharger `ManageEverything.ipa` dans la release.
+1. Ouvrir les [releases iPhone](https://github.com/jstlexium/track-anything/releases?q=iPhone&expanded=true) et télécharger `ManageEverything.ipa` dans la release.
 2. L'ouvrir sur l'iPhone avec ton app d'installation d'IPA. Pas besoin de PC.
 
 Étapes détaillées : [ios/README.md](ios/README.md).
@@ -65,7 +65,7 @@ Version iPhone avec seulement la page **Jeux** (Valorant, Fortnite, Wuthering Wa
 
 Même version que l'iPhone (page **Jeux** seulement).
 
-1. Ouvrir les [releases Android](https://github.com/jstlexium/manage-everything/releases?q=Android&expanded=true) et télécharger `ManageEverything.apk` dans la release.
+1. Ouvrir les [releases Android](https://github.com/jstlexium/track-anything/releases?q=Android&expanded=true) et télécharger `ManageEverything.apk` dans la release.
 2. L'ouvrir sur le téléphone (autoriser « Installer des apps inconnues » la première fois). Pas besoin de PC.
 
 Étapes détaillées : [android/README.md](android/README.md).
@@ -75,7 +75,7 @@ Même version que l'iPhone (page **Jeux** seulement).
 Il faut le [SDK .NET 9](https://dotnet.microsoft.com/download/dotnet/9.0) sur Windows.
 
 ```powershell
-git clone https://github.com/jstlexium/manage-everything.git
+git clone https://github.com/jstlexium/track-anything.git
 cd manage-everything
 dotnet build src/AppBureau/AppBureau.csproj -c Release -p:Platform=x64
 ```
@@ -99,7 +99,7 @@ Tout reste sur ton PC, dans `%LOCALAPPDATA%\ManageEverything` : réglages, profi
 
 ## Avertissement
 
-Manage Everything est un projet personnel non officiel. Il n'est ni affilié, ni approuvé, ni soutenu par Riot Games, Epic Games, Kuro Games, Google/YouTube, Valve, Wallpaper Engine ou Ookla. Tous les noms et marques appartiennent à leurs propriétaires.
+Track Anything est un projet personnel non officiel. Il n'est ni affilié, ni approuvé, ni soutenu par Riot Games, Epic Games, Kuro Games, Google/YouTube, Valve, Wallpaper Engine ou Ookla. Tous les noms et marques appartiennent à leurs propriétaires.
 
 Certaines fonctions de la page **Jeux** utilisent des API non officielles qui peuvent changer ou cesser de marcher à tout moment. Leur usage peut aller à l'encontre des conditions d'utilisation de ces services : **utilise-les à tes risques**.
 

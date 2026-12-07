@@ -1,4 +1,4 @@
-﻿; Installeur de Manage Everything (Inno Setup 6). Ne pas compiler à la main :
+﻿; Installeur de Track Anything (Inno Setup 6). Ne pas compiler à la main :
 ; install.ps1 compile l'app puis appelle ISCC avec /DAppVersion et /DSourceDir.
 ; Le .NET et le Windows App SDK sont embarqués dans l'app (self-contained) : rien d'autre à installer.
 
@@ -12,9 +12,9 @@
 [Setup]
 ; Ne jamais changer AppId : c'est lui qui fait qu'un nouveau setup met à jour l'ancienne installation.
 AppId={{6E3B1C52-9A47-4D0B-B8F1-2C7E5D9A4F13}
-AppName=Manage Everything
+AppName=Track Anything
 AppVersion={#AppVersion}
-AppVerName=Manage Everything {#AppVersion}
+AppVerName=Track Anything {#AppVersion}
 AppPublisher=Tino
 VersionInfoVersion={#AppVersion}
 ; Installation pour l'utilisateur courant, sans droits administrateur (même dossier que l'ancien install.ps1).
@@ -27,7 +27,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
 SetupIconFile={#SourceDir}\Assets\AppIcon.ico
 UninstallDisplayIcon={app}\ManageEverything.exe
-UninstallDisplayName=Manage Everything
+UninstallDisplayName=Track Anything
 OutputDir=..\dist
 OutputBaseFilename=ManageEverything-Setup
 Compression=lzma2/max
@@ -42,6 +42,11 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis :"
 
 [InstallDelete]
+; Anciens raccourcis d'avant le renommage en Track Anything (ex-Manage Everything, puis Track Everything).
+Type: files; Name: "{userprograms}\Manage Everything.lnk"
+Type: files; Name: "{userdesktop}\Manage Everything.lnk"
+Type: files; Name: "{userprograms}\Track Everything.lnk"
+Type: files; Name: "{userdesktop}\Track Everything.lnk"
 ; Repart d'un dossier propre à chaque mise à jour (l'app ne stocke rien dedans).
 Type: filesandordirs; Name: "{app}\*"
 
@@ -49,11 +54,11 @@ Type: filesandordirs; Name: "{app}\*"
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\Manage Everything"; Filename: "{app}\ManageEverything.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Assets\AppIcon.ico"
-Name: "{userdesktop}\Manage Everything"; Filename: "{app}\ManageEverything.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Assets\AppIcon.ico"; Tasks: desktopicon
+Name: "{userprograms}\Track Anything"; Filename: "{app}\ManageEverything.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Assets\AppIcon.ico"
+Name: "{userdesktop}\Track Anything"; Filename: "{app}\ManageEverything.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Assets\AppIcon.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\ManageEverything.exe"; Description: "Lancer Manage Everything"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\ManageEverything.exe"; Description: "Lancer Track Anything"; Flags: nowait postinstall skipifsilent
 
 [Code]
 // L'app reste dans la zone de notification : on la ferme avant de remplacer ou supprimer ses fichiers.

@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace AppBureau.Games;
 
 /// <summary>
-/// MP Discord du bot Manage Everything quand un favori arrive en boutique, via le relais Cloudflare
+/// MP Discord du bot Track Anything quand un favori arrive en boutique, via le relais Cloudflare
 /// (dossier discord-relay du dépôt) : le token du bot reste sur le relais, jamais dans l'app.
 /// Liaison : le bot envoie un code en MP, l'app l'échange contre un jeton qui ne sert qu'à écrire à ce compte.
 /// </summary>

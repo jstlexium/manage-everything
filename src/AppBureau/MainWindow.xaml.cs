@@ -16,6 +16,7 @@ public sealed partial class MainWindow : Window
     // Ordre des pages = ordre du menu. Sert à choisir le sens du glissement.
     private static readonly Dictionary<string, (Type Page, int Index)> Routes = new()
     {
+        // Réglages du PC (groupe repliable au-dessus des jeux).
         ["Profiles"] = (typeof(ProfilesPage), 2),
         ["Sound"] = (typeof(SoundPage), 3),
         ["Display"] = (typeof(DisplayPage), 4),
@@ -68,7 +69,7 @@ public sealed partial class MainWindow : Window
 
         // Fermer la fenêtre la range dans la zone de notification : l'app (et le voile
         // de luminosité) continue de tourner. « Quitter » dans le menu de l'icône l'arrête.
-        _tray = new TrayIcon(IconPath, "Manage Everything");
+        _tray = new TrayIcon(IconPath, "Track Anything");
         _tray.OpenRequested += ShowFromTray;
         _tray.QuitRequested += Quit;
         _tray.ProfilesProvider = () => ProfileStore.Current.Profiles
@@ -107,7 +108,9 @@ public sealed partial class MainWindow : Window
         }
         ApplyShownGames();
         // « --page Network » au lancement ouvre directement cette page.
-        Select(startPage is not null && !AppSettings.Current.IsHiddenGame(startPage) ? startPage : "Profiles");
+        // Sinon : premier jeu affiché (l'app est un tracker), Profils s'il n'y en a aucun.
+        Select(startPage is not null && !AppSettings.Current.IsHiddenGame(startPage) ? startPage
+            : AppSettings.GameRoutes.FirstOrDefault(AppSettings.Current.ShownGames.Contains) ?? "Profiles");
 
         _ = CheckForUpdateAsync();
         _ = LoadGameIconsAsync();
@@ -234,7 +237,18 @@ public sealed partial class MainWindow : Window
             "Settings" => SettingsNav,
             _ => SoundNav,
         };
+        if (PcSettingsPanel.Children.Contains(nav))
+            SetPcSettingsOpen(true); // page ouverte par la recherche ou la barre d'état : on montre où elle est
         nav.IsChecked = true;
+    }
+
+    private void PcSettingsToggle_Click(object sender, RoutedEventArgs e) =>
+        SetPcSettingsOpen(PcSettingsPanel.Visibility != Visibility.Visible);
+
+    private void SetPcSettingsOpen(bool open)
+    {
+        PcSettingsPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        PcSettingsChevron.Glyph = open ? "" : ""; // chevron haut / bas
     }
 
     private void StatusItem_Click(object sender, RoutedEventArgs e)
