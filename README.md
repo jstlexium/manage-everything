@@ -41,7 +41,7 @@ Et partout : recherche de réglages avec <kbd>Ctrl</kbd>+<kbd>K</kbd>, thème cl
 ## Installation
 
 1. Télécharge [`ManageEverything-Setup.exe`](https://github.com/jstlexium/track-anything/releases/latest/download/ManageEverything-Setup.exe) (ou va sur la [dernière release](https://github.com/jstlexium/track-anything/releases/latest)).
-2. Lance-le. Pas besoin de droits administrateur : l'app s'installe pour ton compte dans `%LOCALAPPDATA%\Programs\Track Anything`.
+2. Lance-le. Pas besoin de droits administrateur : l'app s'installe pour ton compte dans `%LOCALAPPDATA%\Programs\Manage Everything`.
 
 > [!NOTE]
 > Le setup n'est pas signé. Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires** puis **Exécuter quand même**.
