@@ -61,16 +61,29 @@ jobs:
         run: |
           [ -n "$DISCORD_TOKEN" ] || exit 0
           ROLE=1579119377050107956
-          # Changelog entier, une ligne par puce (comme update.ps1) : titre en gras, « - » → « • », vides et Co-Authored-By retirés.
-          # %s collait toutes les lignes du sujet en une seule. Lien entre <> : pas d'aperçu GitHub qui répète le texte.
-          LOG=$(git log -1 --pretty=%B | grep -iv '^co-authored-by:' | sed '/^[[:space:]]*$/d; s/^[[:space:]]*[-*][[:space:]]*/• /' | sed '1s/.*/**&**/')
+          shopt -s nullglob  # pas de capture : liste vide
+          # Même mise en forme aérée que update.ps1 (announce.ps1) : titre en gras, ligne vide entre les puces,
+          # « Titre : texte » → « **Titre** : texte », puce 📌 sans « • ». Vides et Co-Authored-By retirés.
+          # Lien entre <> : pas d'aperçu GitHub qui répète le texte.
+          LOG=$(git log -1 --pretty=%B | grep -iv '^co-authored-by:' | sed '/^[[:space:]]*$/d' | awk '
+            NR == 1 { printf "**%s**", $0; next }
+            { sub(/^[[:space:]]*[-*][[:space:]]*/, ""); pin = sub(/^📌[[:space:]]*/, "")
+              i = index($0, " : "); if (i) $0 = "**" substr($0, 1, i - 1) "** : " substr($0, i + 3)
+              printf "\n\n%s %s", (pin ? "📌" : "•"), $0 }')
           jq -n --arg c "<@&$ROLE> 📱 **Nouvelle version APK : $APP_VERSION**
+
           ${LOG:0:1700}
+
           <https://github.com/$GITHUB_REPOSITORY/releases/tag/android-v$APP_VERSION>" --arg r "$ROLE" \
-            '{content: $c, allowed_mentions: {roles: [$r]}}' \
-          | curl -fsS -X POST https://discord.com/api/v10/channels/1579098272298045541/messages \
-              -H "Authorization: Bot $DISCORD_TOKEN" -H 'Content-Type: application/json' \
-              -A 'DiscordBot (https://github.com/jstlexium/manage-everything, 1.0)' -d @- > /dev/null
+            '{content: $c, allowed_mentions: {roles: [$r]},
+              attachments: ($ARGS.positional | to_entries | map({id: .key, filename: (.value | split("/") | last)}))}' \
+            --args announce/"$APP_VERSION"/apk-*.png > payload.json
+          # Captures des nouveautés : announce/<version>/apk-*.png, jointes sous le texte.
+          FILES=(); i=0
+          for f in announce/"$APP_VERSION"/apk-*.png; do [ -e "$f" ] || continue; FILES+=(-F "files[$i]=@$f"); i=$((i + 1)); done
+          curl -fsS -X POST https://discord.com/api/v10/channels/1579098272298045541/messages \
+            -H "Authorization: Bot $DISCORD_TOKEN" -A 'DiscordBot (https://github.com/jstlexium/manage-everything, 1.0)' \
+            -F "payload_json=<payload.json;type=application/json" "${FILES[@]}" > /dev/null
       # Met à jour le lien APK du message fixe du salon Téléchargement (remplace l'ancien tag android-v… par le nouveau).
       - name: Lien du salon Téléchargement
         continue-on-error: true

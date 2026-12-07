@@ -11,6 +11,7 @@
 param([Parameter(Mandatory)][string]$Message, [switch]$NoInstall, [ValidateSet('minor', 'patch', 'major')][string]$Bump = 'minor')
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'announce.ps1')  # Format-Announce, Send-Announce
 Set-Location $PSScriptRoot
 
 $versionFile = Join-Path $PSScriptRoot 'VERSION'
@@ -55,19 +56,9 @@ if ($LASTEXITCODE -ne 0) { throw 'La release GitHub a échoué.' }
 try {
     $envFile = Join-Path $PSScriptRoot '..\..\discord-server\.env'
     $token = (Get-Content $envFile -Encoding UTF8 | ConvertFrom-StringData).DISCORD_TOKEN
-    # Changelog entier en puces : titre en gras, « - » → « • », lignes vides et Co-Authored-By retirées ; 2000 caractères max (Discord).
-    $lines = @(($Message -split "`r?`n") | Where-Object { $_.Trim() -and $_ -notmatch '^\s*Co-Authored-By:' })
-    $log = (@("**$($lines[0].Trim())**") + ($lines | Select-Object -Skip 1 | ForEach-Object { $_.Trim() -replace '^[-*]\s*', '• ' })) -join "`n"
-    $link = "<https://github.com/jstlexium/manage-everything/releases/tag/v$version>"  # <> : pas d'aperçu qui répète le texte
-    $head = "<@&1579097187722338374> 💻 **Nouvelle version PC : $version**`n"
-    $max = 2000 - $head.Length - $link.Length - 2
-    if ($log.Length -gt $max) { $log = $log.Substring(0, $max - 1) + '…' }
-    $body = @{
-        content = "$head$log`n$link"
-        allowed_mentions = @{ roles = @('1579097187722338374') }
-    } | ConvertTo-Json
-    Invoke-RestMethod 'https://discord.com/api/v10/channels/1579098272298045541/messages' -Method Post `
-        -Headers @{ Authorization = "Bot $token" } -UserAgent 'DiscordBot (https://github.com/jstlexium/manage-everything, 1.0)' `
-        -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) | Out-Null
+    $content = Format-Announce $Message "💻 **Nouvelle version PC : $version**" "<https://github.com/jstlexium/manage-everything/releases/tag/v$version>" '1579097187722338374'  # rôle « Notif PC »
+    # Captures des nouveautés : announce\<version>\pc-*.png, jointes au message (affichées sous le texte).
+    $images = @(Get-ChildItem (Join-Path $PSScriptRoot "announce\$version") -Filter 'pc-*.png' -ErrorAction SilentlyContinue)
+    Send-Announce $token $content '1579097187722338374' $images
 } catch { Write-Warning "Annonce Discord ratée : $($_.Exception.Message)" }
 Write-Host "Mis à jour : setup $version, code poussé, release v$version publiée."
