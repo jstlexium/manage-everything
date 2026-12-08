@@ -33,11 +33,11 @@ jobs:
       - name: Projet Xcode (Tauri) et icônes
         working-directory: rust
         run: |
-          npx -y @tauri-apps/cli@2 ios init --ci
-          npx -y @tauri-apps/cli@2 icon ../ios/App/icon-256.png
+          npm install && npm run tauri -- ios init --ci
+          npm run tauri -- icon ../ios/App/icon-256.png
       - name: Compilation Rust + IPA (sans signature)
         working-directory: rust
-        run: npx -y @tauri-apps/cli@2 ios build --target aarch64 --no-sign --ci
+        run: npm run tauri -- ios build --target aarch64 --no-sign --ci
       - name: IPA
         run: cp rust/gen/apple/build/arm64/*.ipa ios/ManageEverything.ipa
       - uses: actions/upload-artifact@v4

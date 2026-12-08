@@ -41,9 +41,8 @@ jobs:
       - name: Compilation
         env:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         working-directory: rust
-        run: npx -y @tauri-apps/cli@2 android build --apk --target aarch64 --target x86_64 --ci
+        run: npm install && NDK_HOME="$ANDROID_NDK_LATEST_HOME" npm run tauri -- android build --apk --target aarch64 --target x86_64 --ci
       - name: APK
         run: cp rust/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk ManageEverything.apk
       - uses: actions/upload-artifact@v4
