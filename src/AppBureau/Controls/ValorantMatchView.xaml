@@ -162,9 +162,14 @@
                         ToolTipService.ToolTip="{x:Bind AgentName}">
                     <Image Source="{x:Bind AgentIcon}" Stretch="UniformToFill" />
                 </Border>
-                <TextBlock Grid.Column="2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-                    <Run Text="{x:Bind Name}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource AppTextPrimaryBrush}" /><Run Text=" " /><Run Text="{x:Bind Tag}" FontSize="11" Foreground="{ThemeResource AppTextTertiaryBrush}" />
-                </TextBlock>
+                <!-- Clic sur le nom : sa carrière dans l'onglet Tracker. -->
+                <HyperlinkButton Grid.Column="2" Padding="0" MinWidth="0" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                 Tag="{x:Bind}" Click="Player_Click"
+                                 l:Tr.ToolTip="Ouvrir sa carrière dans le Tracker">
+                    <TextBlock TextTrimming="CharacterEllipsis">
+                        <Run Text="{x:Bind Name}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource AppTextPrimaryBrush}" /><Run Text=" " /><Run Text="{x:Bind Tag}" FontSize="11" Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                    </TextBlock>
+                </HyperlinkButton>
                 <Image Grid.Column="3" Source="{x:Bind TierIcon}" Width="26" Height="26" ToolTipService.ToolTip="{x:Bind TierName}" />
                 <TextBlock Grid.Column="4" Text="{x:Bind AcsText}" Style="{StaticResource CellStyle}" />
                 <TextBlock Grid.Column="5" Text="{x:Bind K}" Style="{StaticResource CellStyle}" />

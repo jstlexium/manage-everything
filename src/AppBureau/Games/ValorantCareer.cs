@@ -69,7 +69,9 @@ public sealed record ValorantCareer(
     // Parties disponibles chez Riot (l'historique remonte à environ 100 parties).
     int TotalMatches,
     // Top 5 de la maîtrise des agents (null dans les carrières gardées avant son ajout).
-    IReadOnlyList<ValorantMastery>? Masteries = null);
+    IReadOnlyList<ValorantMastery>? Masteries = null,
+    // Début de l'acte en cours (null dans les carrières gardées avant son ajout).
+    DateTimeOffset? CurrentActStart = null);
 
 /// <summary>Maîtrise d'un agent (bloomline) : niveau et points ; portrait, fond et couleurs pour la grande carte (façon écran Riot).</summary>
 public sealed record ValorantMastery(string AgentName, string? AgentIcon, int Level, int Points,
@@ -308,7 +310,8 @@ public static class ValorantCareerService
             currentTier, currentRank.Name, currentRank.Icon, currentRank.Color, rr, currentInfo.Int("LeaderboardRank"), placementsLeft,
             peakTier, peak.Name, peak.Icon, peak.Color, peakSeason.Length > 0 ? catalog.Act(peakSeason).Name : "",
             current is not null ? catalog.Act(current).Name : "",
-            acts, matches, Math.Max(total, matches.Count), masteries ?? previous?.Masteries);
+            acts, matches, Math.Max(total, matches.Count), masteries ?? previous?.Masteries,
+            current is not null ? catalog.Act(current).Start : null);
         GameHttp.WriteCache(CacheName(api.Puuid, console), JsonSerializer.Serialize(career, Json));
         if (limited && fresh.Count < todo.Count)
             throw new ValorantRateLimitedException(career);

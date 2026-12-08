@@ -284,8 +284,45 @@ const GAMES = [];
 const state = { game: null, tab: null, token: 0 };
 const $ = (id) => document.getElementById(id);
 
-/** Onglets du bas : les jeux cochés dans les Réglages, puis les Réglages. */
-const shownGames = () => GAMES.filter((g) => g.id === 'settings' || PREFS.games.includes(g.id));
+/** Onglets du bas : les jeux cochés dans les Réglages, dans l'ordre choisi (appui long + glisser), puis les Réglages. */
+const shownGames = () => [...PREFS.games, 'settings'].map((id) => GAMES.find((g) => g.id === id)).filter(Boolean);
+
+/** Appui long (400 ms) sur un onglet de jeu, puis glisser : change sa place ; ordre gardé dans PREFS.games. */
+function dragTab(btn, game) {
+  if (game.id === 'settings') return;
+  let timer = 0;
+  let dragging = false;
+  let moved = false;
+  btn.addEventListener('pointerdown', (e) => {
+    moved = false;
+    timer = setTimeout(() => { dragging = true; btn.classList.add('drag'); btn.setPointerCapture(e.pointerId); navigator.vibrate?.(15); }, 400);
+  });
+  btn.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    e.preventDefault();
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('#tabs button');
+    const target = over?.dataset.game;
+    if (!target || target === game.id || target === 'settings') return;
+    const after = PREFS.games.indexOf(target) > PREFS.games.indexOf(game.id); // vers la droite : on passe après la cible
+    const order = PREFS.games.filter((id) => id !== game.id);
+    order.splice(order.indexOf(target) + (after ? 1 : 0), 0, game.id);
+    PREFS.games = order;
+    moved = true;
+    $('tabs').insertBefore(btn, after ? over.nextSibling : over);
+  });
+  const end = () => {
+    clearTimeout(timer);
+    if (!dragging) return;
+    dragging = false;
+    btn.classList.remove('drag');
+    if (moved) setPref('games', PREFS.games);
+  };
+  btn.addEventListener('pointerup', end);
+  btn.addEventListener('pointercancel', end);
+  // Après un glisser, le relâchement ne doit pas ouvrir le jeu.
+  btn.addEventListener('click', (e) => { if (moved) { e.stopImmediatePropagation(); moved = false; } }, true);
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 
 function go(gameId, tabId) {
   const list = shownGames();
@@ -299,8 +336,15 @@ function go(gameId, tabId) {
 }
 
 function renderTabs() {
-  $('tabs').replaceChildren(...shownGames().map((g) =>
-    h('button' + (g === state.game ? '.on' : ''), { onclick: () => go(g.id) }, h('span.ic', g.glyph || img('icons/' + g.id + '.png')), g.label)));
+  const tabs = shownGames().map((g) => {
+    const b = h('button' + (g === state.game ? '.on' : ''), { onclick: () => go(g.id) }, h('span.ic', g.glyph || img('icons/' + g.id + '.png')), g.label);
+    b.dataset.game = g.id;
+    dragTab(b, g);
+    return b;
+  });
+  // Jeux cachés : « + Ajouter » avant Réglages, sinon on croit qu'il n'y a que les jeux affichés.
+  if (shownGames().length < GAMES.length) tabs.splice(-1, 0, h('button', { onclick: () => go('settings') }, h('span.ic', '+'), 'Ajouter'));
+  $('tabs').replaceChildren(...tabs);
   $('sub').replaceChildren(...(state.game.tabs.length > 1 ? state.game.tabs : []).map((t) =>
     h('button' + (t === state.tab ? '.on' : ''), { onclick: () => go(state.game.id, t.id) }, t.label)));
   $('title').textContent = tr(state.tab.title || state.game.name);

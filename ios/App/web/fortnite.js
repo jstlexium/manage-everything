@@ -67,7 +67,9 @@ async function renderFnShop(ctx) {
   const ids = new Set(wish.map((f) => f.id));
   const favs = offers.filter((o) => o.items.some((i) => ids.has(i.id)));
   const out = [h('p.muted.small', 'Nouvelle boutique dans ', countdown(reset)),
-    h('div.actions', h('button.btn.ghost.small', { onclick: () => fnTrackSheet() }, `★ Tracker un skin (${wish.length})`))];
+    h('div.actions', h('button.btn.ghost.small', { onclick: () => fnTrackSheet() }, `★ Tracker un skin (${wish.length})`),
+      // Android, Discord pas lié : raccourci vers Réglages › Alertes Discord.
+      window.android && !discordLink().token ? h('button.btn.ghost.small', { onclick: () => go('settings') }, 'Être prévenu sur Discord') : null)];
   // Favori tracké en vente aujourd'hui : gros encart en tête (comme Valorant).
   if (favs.length) {
     out.push(h('div.favshop', h('div.small', 'Un de tes favoris est en boutique'),
@@ -97,12 +99,14 @@ function fnToggle(f) {
   syncFnWatch();
   return i < 0;
 }
-/** Android, app fermée : ShopJob.kt relit la boutique toutes les heures → notification. */
+/** Android, app fermée : ShopJob.kt relit la boutique toutes les heures → notification (+ MP Discord si lié). */
 async function syncFnWatch() {
   if (!window.android) return;
   const favorites = {};
-  for (const f of fnWish()) favorites[f.id] = f.name;
-  try { await call('watchShop', { game: 'fortnite', data: JSON.stringify({ favorites }) }); } catch { /* ancienne app */ }
+  for (const f of fnWish()) favorites[f.id.toLowerCase()] = f.name; // ShopJob compare en minuscules
+  const d = discordLink();
+  const data = { favorites, discordId: d.id || '', discordToken: d.token || '', relay: RELAY };
+  try { await call('watchShop', { game: 'fortnite', data: JSON.stringify(data) }); } catch { /* ancienne app */ }
 }
 
 /** Recherche dans tous les cosmétiques (vide = favoris actuels) ; étoile = favori. */

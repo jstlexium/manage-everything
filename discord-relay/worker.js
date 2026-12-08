@@ -3,11 +3,12 @@
 //
 // POST /link   { discordId }            → le bot envoie en MP un code à 6 chiffres (1 demande / 2 min par ID)
 // POST /verify { discordId, code }       → { token } si le code est bon (valable l'heure en cours et la précédente)
-// POST /notify { discordId, token, player, levelIds[] } → MP « favori en boutique »
+// POST /notify { discordId, token, player, levelIds[] } → MP « favori en boutique » (Valorant)
+// POST /notify { discordId, token, game: 'fortnite', cosmeticIds[] } → MP « favori en boutique » (Fortnite)
 //
 // Le token de liaison = HMAC(LINK_SECRET, id) : seul le propriétaire du compte Discord (qui a reçu le code)
 // peut l'obtenir, donc personne ne peut faire écrire le bot à quelqu'un d'autre.
-// Le texte du MP vient de valorant-api (noms des skins), jamais du client.
+// Le texte du MP vient de valorant-api / fortnite-api (noms des cosmétiques), jamais du client.
 
 const API = 'https://discord.com/api/v10';
 const UA = 'DiscordBot (https://github.com/jstlexium/track-anything, 1.0)';
@@ -53,6 +54,7 @@ async function verify(env, id, code) {
 
 async function notify(env, id, body) {
   if (String(body.token || '') !== await hmac(env, `tok:${id}`)) return json({ error: 'Compte Discord pas lié.' }, 403);
+  if (body.game === 'fortnite') return notifyFortnite(env, id, body);
   const levels = (Array.isArray(body.levelIds) ? body.levelIds : []).map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 8);
   if (!levels.length) return json({ error: 'Aucun skin.' }, 400);
   const skins = (await Promise.all(levels.map((l) => fetch(`https://valorant-api.com/v1/weapons/skinlevels/${l}?language=fr-FR`)
@@ -63,6 +65,23 @@ async function notify(env, id, body) {
   await dm(env, id, {
     content: `⭐ **Un de tes favoris est dans ta boutique Valorant**${player ? ` (${player})` : ''}`,
     embeds: skins.map((s) => ({ title: s.displayName, color: 0xf5d27a, thumbnail: s.displayIcon ? { url: s.displayIcon } : undefined })),
+  });
+  return json({ ok: true });
+}
+
+// Boutique Fortnite commune à tous : pas de pseudo, juste les cosmétiques trackés (« CID_… », « Character_… »).
+async function notifyFortnite(env, id, body) {
+  const ids = (Array.isArray(body.cosmeticIds) ? body.cosmeticIds : []).map(String).filter((x) => /^[A-Za-z0-9_-]{3,80}$/.test(x)).slice(0, 8);
+  if (!ids.length) return json({ error: 'Aucun cosmétique.' }, 400);
+  const items = (await Promise.all(ids.map((c) => fetch(`https://fortnite-api.com/v2/cosmetics/br/${c}?language=fr`)
+    .then((r) => (r.ok ? r.json() : null)).then((x) => x && x.data).catch(() => null)))).filter(Boolean);
+  if (!items.length) return json({ error: 'Cosmétiques inconnus.' }, 400);
+  await dm(env, id, {
+    content: '⭐ **Un de tes favoris est dans la boutique Fortnite**',
+    embeds: items.map((c) => {
+      const icon = (c.images || {}).smallIcon || (c.images || {}).icon;
+      return { title: c.name, description: (c.type || {}).displayValue || undefined, color: 0xf5d27a, thumbnail: icon ? { url: icon } : undefined };
+    }),
   });
   return json({ ok: true });
 }

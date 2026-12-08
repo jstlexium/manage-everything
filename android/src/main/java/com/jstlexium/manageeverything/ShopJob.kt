@@ -115,9 +115,12 @@ class ShopJob : JobService() {
         private fun checkFortnite(ctx: Context) {
             val f = fortniteFile(ctx)
             if (!f.exists()) return
-            val favs = JSONObject(f.readText()).optJSONObject("favorites") ?: return
+            val w = JSONObject(f.readText())
+            val favs = w.optJSONObject("favorites") ?: return
             if (favs.length() == 0) return
             val shop = JSONObject(post("https://fortnite-api.com/v2/shop", emptyMap(), null)).optJSONObject("data") ?: return
+            val ids = shop.optJSONArray("entries").objects().flatMap { e -> e.optJSONArray("brItems").objects() }
+                .map { it.optString("id").lowercase() }.filter { favs.optString(it).isNotEmpty() }.distinct()
             val hits = shop.optJSONArray("entries").objects().mapNotNull { e ->
                 val names = e.optJSONArray("brItems").objects().mapNotNull { favs.optString(it.optString("id").lowercase()).ifEmpty { null } }
                 if (names.isEmpty()) null else "${names.distinct().joinToString(", ")} · ${e.optInt("finalPrice")} V-Bucks"
@@ -130,6 +133,14 @@ class ShopJob : JobService() {
             if (prefs.getString("notified-fn", null) == key) return
             prefs.edit().putString("notified-fn", key).apply()
             notify(ctx, "Favori Fortnite en boutique", hits.joinToString("\n"), 2)
+            val token = w.optString("discordToken")
+            if (token.isNotEmpty()) {
+                try {
+                    post("${w.optString("relay")}/notify", mapOf("Content-Type" to "application/json"), JSONObject()
+                        .put("discordId", w.optString("discordId")).put("token", token).put("game", "fortnite")
+                        .put("cosmeticIds", JSONArray(ids)).toString())
+                } catch (_: Exception) { } // relais injoignable : la notification suffit
+            }
         }
 
         private fun notify(ctx: Context, title: String, text: String, id: Int = 1) {

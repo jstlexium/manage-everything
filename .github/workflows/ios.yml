@@ -48,7 +48,7 @@ jobs:
         run: |
           VERSION=$(date -u +%Y.%-m.%-d.%H%M)
           gh release create "ios-v$VERSION" ios/ManageEverything.ipa --latest=false --target "$GITHUB_SHA" \
-            --title "Manage Everything iPhone $VERSION" \
+            --title "Track Anything iPhone $VERSION" \
             --notes "IPA de la version iPhone (jeux seulement). Télécharger ManageEverything.ipa ci-dessous et l'ouvrir avec ton app d'installation d'IPA. $(git log -1 --pretty=%s)"
           gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^ios-v' | grep -vx "ios-v$VERSION" \
             | xargs -r -n1 gh release delete --yes --cleanup-tag

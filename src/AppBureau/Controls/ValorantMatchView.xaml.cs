@@ -1,3 +1,4 @@
+using AppBureau.Games;
 using AppBureau.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -73,4 +74,30 @@ public sealed partial class ValorantMatchView : UserControl
     private void Back_Click(object sender, RoutedEventArgs e) => Closed?.Invoke(this, EventArgs.Empty);
 
     private void Retry_Click(object sender, RoutedEventArgs e) => _ = _match?.LoadAsync();
+
+    /// <summary>Clic sur un nom du tableau des scores : ouvrir sa carrière dans le Tracker (puuid, Riot ID).</summary>
+    public event Action<string, string>? TrackRequested;
+
+    private async void Player_Click(object sender, RoutedEventArgs e)
+    {
+        // ItemsRepeater ne remplit pas DataContext avec x:Bind : le joueur est passé par Tag.
+        if (((FrameworkElement)sender).Tag is not MatchPlayerItem p)
+            return;
+        // Riot masque les pseudos dans le détail des parties : Riot ID relu par name-service (nom de l'agent si échec).
+        var player = p.RiotId;
+        if (!p.HasName)
+        {
+            try
+            {
+                var api = await ValorantStoreService.ConnectAsync(CancellationToken.None);
+                if ((await ValorantLiveService.NamesAsync(api, [p.Puuid], CancellationToken.None)).TryGetValue(p.Puuid, out var name))
+                    player = name;
+            }
+            catch (Exception)
+            {
+                // Riot Client fermé… : le Tracker s'ouvre quand même, titré du nom de l'agent.
+            }
+        }
+        TrackRequested?.Invoke(p.Puuid, player);
+    }
 }

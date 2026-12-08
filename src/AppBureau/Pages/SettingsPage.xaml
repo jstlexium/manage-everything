@@ -20,7 +20,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center" Spacing="1">
                 <TextBlock l:Tr.Text="Paramètres de l'application" Style="{StaticResource AppHeaderTitleStyle}" />
-                <TextBlock Style="{StaticResource AppHeaderSubtitleStyle}" l:Tr.Text="Comptes connectés, langue et thème" />
+                <TextBlock Style="{StaticResource AppHeaderSubtitleStyle}" l:Tr.Text="Tes jeux, tes comptes, les alertes Discord et l'apparence" />
             </StackPanel>
             <Button Grid.Column="1" Style="{StaticResource AppToolbarButtonStyle}" Click="OpenWindowsSettings_Click"
                     l:Tr.ToolTip="Ouvre les Paramètres Windows">
@@ -33,6 +33,22 @@
 
         <ScrollViewer Grid.Row="1" VerticalAnchorRatio="NaN">
             <StackPanel Padding="{StaticResource AppWorkspacePadding}" Spacing="12" MaxWidth="760" HorizontalAlignment="Left">
+
+                <!-- Jeux du menu Jeux : décochés = cachés du menu et de la recherche. En premier : sinon on croit qu'il n'y a que ceux du menu. -->
+                <Border Style="{StaticResource AppPanelStyle}">
+                    <StackPanel>
+                        <Grid Style="{StaticResource AppPanelHeaderStyle}">
+                            <TextBlock l:Tr.Text="MES JEUX" Style="{StaticResource AppSectionLabelStyle}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="GamesCount" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"
+                                       Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                        </Grid>
+                        <StackPanel Padding="16,10,16,12" Spacing="8">
+                            <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                       l:Tr.Text="Coche les jeux que tu joues : ils apparaissent dans le menu de gauche. Tu peux en suivre plusieurs." />
+                            <StackPanel x:Name="GameChoices" Orientation="Horizontal" Spacing="16" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
 
                 <!-- Riot Games : mêmes comptes et même bascule que sur la page Valorant. -->
                 <Border Style="{StaticResource AppPanelStyle}">
@@ -97,38 +113,45 @@
                 <TextBlock Margin="4,0" Style="{StaticResource AppCaptionStyle}" TextWrapping="Wrap"
                            l:Tr.Text="Les connexions se font sur les pages officielles (Riot Client, page Epic) : l'app ne voit jamais tes mots de passe." />
 
-                <!-- Discord : MP du bot Track Anything quand un favori Valorant arrive en boutique. -->
+                <!-- Discord : MP du bot Track Anything quand un skin Valorant tracké (favori) arrive en boutique. -->
                 <Border Style="{StaticResource AppPanelStyle}">
                     <StackPanel>
                         <Grid Style="{StaticResource AppPanelHeaderStyle}">
-                            <TextBlock l:Tr.Text="DISCORD" Style="{StaticResource AppSectionLabelStyle}" VerticalAlignment="Center" />
+                            <TextBlock l:Tr.Text="ALERTES DISCORD" Style="{StaticResource AppSectionLabelStyle}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="DiscordBadge" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" />
                         </Grid>
-                        <StackPanel Padding="16,12,16,14" Spacing="8">
-                            <TextBlock x:Name="DiscordStatus" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                            <StackPanel x:Name="DiscordLinkPanel" Orientation="Horizontal" Spacing="8">
-                                <TextBox x:Name="DiscordIdBox" Width="200" l:Tr.Placeholder="Ton ID Discord" />
-                                <Button Style="{StaticResource AppToolbarButtonStyle}" Click="DiscordCode_Click">
-                                    <TextBlock l:Tr.Text="Recevoir le code" />
+                        <StackPanel Padding="16,12,16,14" Spacing="10">
+                            <TextBlock x:Name="DiscordStatus" TextWrapping="Wrap" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                            <!-- Liaison en 4 étapes numérotées : ce qu'il faut faire, dans l'ordre. -->
+                            <StackPanel x:Name="DiscordLinkPanel" Spacing="10">
+                                <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource AppTextPrimaryBrush}"
+                                           l:Tr.Text="1. Tracke des skins : Boutique Valorant ou Fortnite › « Tracker un skin », puis l'étoile ★ sur ceux que tu veux." />
+                                <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource AppTextPrimaryBrush}"
+                                           l:Tr.Text="2. Rejoins le serveur Discord Track Anything : le bot ne peut t'écrire qu'aux membres." />
+                                <Button Click="DiscordJoin_Click" Padding="12,5" Background="#FF5865F2" Foreground="White" BorderThickness="0">
+                                    <TextBlock l:Tr.Text="Rejoindre le serveur Discord" Foreground="White" FontWeight="SemiBold" />
                                 </Button>
-                                <TextBox x:Name="DiscordCodeBox" Width="110" l:Tr.Placeholder="Code" MaxLength="6" />
-                                <Button Style="{StaticResource AppToolbarAccentButtonStyle}" Click="DiscordVerify_Click">
-                                    <TextBlock l:Tr.Text="Valider" />
-                                </Button>
+                                <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource AppTextPrimaryBrush}"
+                                           l:Tr.Text="3. Copie ton ID Discord (Paramètres Discord › Avancés › Mode développeur, puis clic droit sur ton profil › Copier l'identifiant) et colle-le ici :" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBox x:Name="DiscordIdBox" Width="220" l:Tr.Placeholder="Ton ID Discord" />
+                                    <Button Style="{StaticResource AppToolbarButtonStyle}" Click="DiscordCode_Click">
+                                        <TextBlock l:Tr.Text="Recevoir le code" />
+                                    </Button>
+                                </StackPanel>
+                                <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource AppTextPrimaryBrush}"
+                                           l:Tr.Text="4. Le bot t'envoie un code à 6 chiffres en MP : tape-le et valide." />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBox x:Name="DiscordCodeBox" Width="120" l:Tr.Placeholder="Code" MaxLength="6" />
+                                    <Button Style="{StaticResource AppToolbarAccentButtonStyle}" Click="DiscordVerify_Click">
+                                        <TextBlock l:Tr.Text="Valider" />
+                                    </Button>
+                                </StackPanel>
                             </StackPanel>
                             <Button x:Name="DiscordUnlinkButton" Style="{StaticResource AppToolbarButtonStyle}" Click="DiscordUnlink_Click">
                                 <TextBlock l:Tr.Text="Délier" />
                             </Button>
                         </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <!-- Jeux du menu Jeux : décochés = cachés du menu et de la recherche. -->
-                <Border Style="{StaticResource AppPanelStyle}">
-                    <StackPanel>
-                        <Grid Style="{StaticResource AppPanelHeaderStyle}">
-                            <TextBlock l:Tr.Text="JEUX AFFICHÉS" Style="{StaticResource AppSectionLabelStyle}" VerticalAlignment="Center" />
-                        </Grid>
-                        <StackPanel x:Name="GameChoices" Padding="16,8,16,12" Orientation="Horizontal" Spacing="16" />
                     </StackPanel>
                 </Border>
 

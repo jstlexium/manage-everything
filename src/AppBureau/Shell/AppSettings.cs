@@ -26,11 +26,17 @@ public sealed class AppSettings
     /// <summary>Carrière Valorant : vrai = historique et rangs console (Xbox / PlayStation), sinon PC.</summary>
     public bool ValorantConsole { get; set; }
 
+    /// <summary>Carrière Valorant : vrai = stats de tous les actes (lifetime), sinon l'acte en cours.</summary>
+    public bool ValorantLifetime { get; set; }
+
     /// <summary>Routes des jeux du menu Jeux, dans l'ordre du menu.</summary>
     public static readonly string[] GameRoutes = ["Fortnite", "Valorant", "Wuwa", "Zzz"];
 
     /// <summary>Jeux affichés dans le menu Jeux (et la recherche) ; les autres sont cachés.</summary>
     public List<string> ShownGames { get; set; } = ["Fortnite", "Valorant"];
+
+    /// <summary>Ordre du menu Jeux choisi en glissant les entrées (routes de <see cref="GameRoutes"/>).</summary>
+    public List<string> GameOrder { get; set; } = [.. GameRoutes];
 
     /// <summary>Vrai une fois <see cref="ShownGames"/> rempli par le scan des jeux installés (premier lancement).</summary>
     public bool GamesScanned { get; set; }

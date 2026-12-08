@@ -63,6 +63,7 @@ public sealed partial class MainWindow : Window
         // La recherche est dans la barre de titre : elle doit recevoir les clics au lieu de déplacer la fenêtre.
         AppTitleBar.SizeChanged += (_, _) => UpdateTitleBarRegions();
         SearchBox.SizeChanged += (_, _) => UpdateTitleBarRegions();
+        DiscordButton.SizeChanged += (_, _) => UpdateTitleBarRegions();
 
         Root.RequestedTheme = AppTheme.Current;
         AppTheme.ApplyCaptionButtons(AppWindow.TitleBar);
@@ -86,12 +87,14 @@ public sealed partial class MainWindow : Window
         };
         // Cosmétique tracké revenu dans la boutique Fortnite.
         Games.FortniteFavorites.FavoritesInShop += hits =>
+        {
             _tray.Notify(Loc.T("Favori Fortnite en boutique"),
                 string.Join("\n", hits.Select(o => $"{o.Name} · {ViewModels.GameFormat.Price(o.FinalPrice)} V-Bucks")));
+            _ = Games.DiscordAlerts.NotifyFortniteAsync(hits);
+        };
 
         // Menu : nom du profil actif à côté de « Profils ».
-        ProfileStore.ActiveChanged += UpdateProfileBadge;
-        Loc.Changed += UpdateProfileBadge;
+        ProfileStore.ActiveChanged += UpdateProfileBadge;        Loc.Changed += UpdateProfileBadge;
         UpdateProfileBadge();
 
         _clock.Tick += (_, _) => UpdateClock();
@@ -107,10 +110,14 @@ public sealed partial class MainWindow : Window
             AppSettings.Current.Save();
         }
         ApplyShownGames();
+        GamesPanel.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(GamesPanel_PointerPressed), true);
+        GamesPanel.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(GamesPanel_PointerMoved), true);
+        GamesPanel.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(GamesPanel_PointerReleased), true);
+        GamesPanel.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler(GamesPanel_PointerCaptureLost), true);
         // « --page Network » au lancement ouvre directement cette page.
         // Sinon : premier jeu affiché (l'app est un tracker), Profils s'il n'y en a aucun.
         Select(startPage is not null && !AppSettings.Current.IsHiddenGame(startPage) ? startPage
-            : AppSettings.GameRoutes.FirstOrDefault(AppSettings.Current.ShownGames.Contains) ?? "Profiles");
+            : AppSettings.Current.GameOrder.Concat(AppSettings.GameRoutes).FirstOrDefault(AppSettings.Current.ShownGames.Contains) ?? "Profiles");
 
         _ = CheckForUpdateAsync();
         _ = LoadGameIconsAsync();
@@ -172,14 +179,102 @@ public sealed partial class MainWindow : Window
         ContentFrame.Navigate(route.Page, game, transition);
     }
 
-    /// <summary>Menu Jeux : seulement les jeux cochés dans les Paramètres (titre caché s'il n'en reste aucun).</summary>
+    /// <summary>Menu Jeux : seulement les jeux cochés dans les Paramètres, puis « + Ajouter un jeu » s'il en reste de cachés.</summary>
     internal void ApplyShownGames()
     {
         var navs = new[] { FortniteNav, ValorantNav, WuwaNav, ZzzNav };
         for (var i = 0; i < navs.Length; i++)
             navs[i].Visibility = AppSettings.Current.ShownGames.Contains(AppSettings.GameRoutes[i]) ? Visibility.Visible : Visibility.Collapsed;
-        GamesHeader.Visibility = AppSettings.Current.ShownGames.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AddGameButton.Visibility = navs.Any(n => n.Visibility == Visibility.Collapsed) ? Visibility.Visible : Visibility.Collapsed;
+        // Ordre choisi par glisser ; un jeu absent de GameOrder (ajouté plus tard) va à la fin.
+        var order = AppSettings.Current.GameOrder;
+        var sorted = navs.OrderBy(n =>
+        {
+            var i = order.IndexOf(AppSettings.GameRoutes[Array.IndexOf(navs, n)]);
+            return i < 0 ? int.MaxValue : i;
+        }).ToList();
+        for (var i = 0; i < sorted.Count; i++)
+        {
+            var at = GamesPanel.Children.IndexOf(sorted[i]);
+            if (at != i)
+                GamesPanel.Children.Move((uint)at, (uint)i);
+        }
     }
+
+    private void GamesToggle_Click(object sender, RoutedEventArgs e) =>
+        SetGamesOpen(GamesPanel.Visibility != Visibility.Visible);
+
+    private void SetGamesOpen(bool open)
+    {
+        GamesPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        GamesChevron.Glyph = open ? "" : ""; // chevron haut / bas
+    }
+
+    // ---- Menu Jeux : clic maintenu + glisser une entrée pour la déplacer ; ordre gardé dans les paramètres ----
+    private UIElement? _dragNav;
+    private double _dragStartY;
+    private bool _dragging;
+
+    /// <summary>Entrée visible du menu Jeux sous la hauteur <paramref name="y"/> (coordonnées de GamesPanel).</summary>
+    private UIElement? GameNavAt(double y) => GamesPanel.Children.FirstOrDefault(c =>
+    {
+        if (c.Visibility != Visibility.Visible)
+            return false;
+        var top = c.TransformToVisual(GamesPanel).TransformPoint(default).Y;
+        return y >= top && y < top + c.ActualSize.Y;
+    });
+
+    private void GamesPanel_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var p = e.GetCurrentPoint(GamesPanel);
+        if (!p.Properties.IsLeftButtonPressed)
+            return;
+        _dragNav = GameNavAt(p.Position.Y);
+        _dragStartY = p.Position.Y;
+        _dragging = false;
+    }
+
+    private void GamesPanel_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (_dragNav is null)
+            return;
+        var y = e.GetCurrentPoint(GamesPanel).Position.Y;
+        if (!_dragging)
+        {
+            if (Math.Abs(y - _dragStartY) < 8)
+                return;
+            _dragging = true;
+            _dragNav.Opacity = 0.6;
+            GamesPanel.CapturePointer(e.Pointer); // le RadioButton perd la capture : pas de clic au relâchement
+        }
+        if (GameNavAt(y) is { } target && target != _dragNav)
+            GamesPanel.Children.Move((uint)GamesPanel.Children.IndexOf(_dragNav), (uint)GamesPanel.Children.IndexOf(target));
+    }
+
+    private void GamesPanel_PointerReleased(object sender, PointerRoutedEventArgs e) => EndGameDrag();
+
+    private void GamesPanel_PointerCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, GamesPanel)) // la perte de capture du RadioButton, elle, démarre le glisser
+            EndGameDrag();
+    }
+
+    private void EndGameDrag()
+    {
+        var nav = _dragNav;
+        var dragged = _dragging;
+        _dragNav = null;
+        _dragging = false;
+        if (nav is null || !dragged)
+            return;
+        nav.Opacity = 1;
+        GamesPanel.ReleasePointerCaptures();
+        var navs = new UIElement[] { FortniteNav, ValorantNav, WuwaNav, ZzzNav };
+        AppSettings.Current.GameOrder = GamesPanel.Children.Select(c => AppSettings.GameRoutes[Array.IndexOf(navs, c)]).ToList();
+        AppSettings.Current.Save();
+    }
+
+    private void AddGame_Click(object sender, RoutedEventArgs e) => Select("Settings");
 
     /// <summary>Menu Jeux : icône de chaque jeu installé à la place du glyphe manette.</summary>
     private async Task LoadGameIconsAsync()
@@ -220,7 +315,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void Select(string route)
+    internal void Select(string route)
     {
         var nav = route switch
         {
@@ -239,6 +334,8 @@ public sealed partial class MainWindow : Window
         };
         if (PcSettingsPanel.Children.Contains(nav))
             SetPcSettingsOpen(true); // page ouverte par la recherche ou la barre d'état : on montre où elle est
+        if (GamesPanel.Children.Contains(nav))
+            SetGamesOpen(true);
         nav.IsChecked = true;
     }
 
@@ -336,8 +433,11 @@ public sealed partial class MainWindow : Window
         }
 
         InputNonClientPointerSource.GetForWindowId(AppWindow.Id)
-            .SetRegionRects(NonClientRegionKind.Passthrough, [Region(SearchBox)]);
+            .SetRegionRects(NonClientRegionKind.Passthrough, [Region(SearchBox), Region(DiscordButton)]);
     }
+
+    private async void DiscordJoin_Click(object sender, RoutedEventArgs e) =>
+        await Windows.System.Launcher.LaunchUriAsync(new Uri(Games.DiscordAlerts.Invite));
 
     // ======================= Apparence et langue =======================
 

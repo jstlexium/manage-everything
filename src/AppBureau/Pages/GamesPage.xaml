@@ -390,6 +390,14 @@
                                 </SelectorBarItem.Icon>
                             </SelectorBarItem>
                         </SelectorBar>
+                        <!-- Discord pas lié : raccourci vers Paramètres › Alertes Discord, à droite des onglets (rangée du bas déjà pleine). -->
+                        <Button x:Name="FortniteDiscordHint" Style="{StaticResource AppToolbarButtonStyle}" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                         Click="DiscordHint_Click" l:Tr.ToolTip="Le bot Discord t'envoie un MP quand un skin tracké arrive dans ta boutique">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xEA8F;" FontSize="13" />
+                                <TextBlock l:Tr.Text="Être prévenu sur Discord" />
+                            </StackPanel>
+                        </Button>
                         <TextBox x:Name="ShopSearch" Grid.Row="1" Width="220" VerticalAlignment="Center"
                                  l:Tr.Placeholder="Rechercher dans la boutique…"
                                  Text="{x:Bind Fortnite.Search, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -1088,13 +1096,23 @@
                             </InfoBar>
 
                             <!-- Tracker un skin = l'ajouter aux favoris (catalogue du casier) : signalé quand il arrive dans la boutique. -->
-                            <Button Style="{StaticResource AppToolbarButtonStyle}" Click="ValorantTrackSkin_Click"
-                                    l:Tr.ToolTip="Choisis des skins en favori : tu es prévenu quand l'un d'eux arrive dans ta boutique">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE734;" FontSize="13" />
-                                    <TextBlock l:Tr.Text="Tracker un skin" />
-                                </StackPanel>
-                            </Button>
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <Button Style="{StaticResource AppToolbarButtonStyle}" Click="ValorantTrackSkin_Click"
+                                        l:Tr.ToolTip="Choisis des skins en favori : tu es prévenu quand l'un d'eux arrive dans ta boutique">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE734;" FontSize="13" />
+                                        <TextBlock l:Tr.Text="Tracker un skin" />
+                                    </StackPanel>
+                                </Button>
+                                <!-- Discord pas lié : raccourci vers la carte Alertes Discord des Paramètres. -->
+                                <Button x:Name="DiscordHint" Style="{StaticResource AppToolbarButtonStyle}" Click="DiscordHint_Click" VerticalAlignment="Center"
+                                                 l:Tr.ToolTip="Le bot Discord t'envoie un MP quand un skin tracké arrive dans ta boutique">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xEA8F;" FontSize="13" />
+                                        <TextBlock l:Tr.Text="Être prévenu sur Discord" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
 
                             <!-- Favori du casier en vente aujourd'hui (offres du jour ou marché nocturne). -->
                             <Border Padding="14,10,18,10" CornerRadius="10" Background="#33F5D27A" BorderBrush="#FFF5D27A" BorderThickness="2"

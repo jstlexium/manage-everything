@@ -44,6 +44,7 @@ public sealed partial class SettingsPage : Page
             box.Unchecked += GameChoice_Changed;
             GameChoices.Children.Add(box);
         }
+        UpdateGamesCount();
         UpdateEpic();
         UpdateDiscord();
         VersionText.Text = Loc.F("Version installée : {0}", Updater.Current);
@@ -100,8 +101,10 @@ public sealed partial class SettingsPage : Page
     {
         var linked = DiscordAlerts.IsLinked;
         DiscordStatus.Text = message ?? (linked
-            ? Loc.F("Lié (ID {0}) : le bot t'envoie un MP quand un de tes favoris Valorant est en boutique.", AppSettings.Current.DiscordId ?? "")
-            : Loc.T("Reçois un MP du bot quand un favori Valorant arrive en boutique. Il faut être sur le serveur Discord Track Anything. ID : Discord → Paramètres → Avancés → Mode développeur, puis clic droit sur ton profil → Copier l'identifiant."));
+            ? Loc.F("Lié (ID {0}) : le bot t'envoie un MP quand un de tes favoris Valorant ou Fortnite est en boutique.", AppSettings.Current.DiscordId ?? "")
+            : Loc.T("Reçois un MP du bot Discord dès qu'un skin Valorant ou Fortnite que tu trackes arrive en boutique (en plus de la notification Windows)."));
+        DiscordBadge.Text = Loc.T(linked ? "● Activé" : "○ Pas lié");
+        DiscordBadge.Foreground = (Brush)Application.Current.Resources[linked ? "AppAccentBrush" : "AppTextTertiaryBrush"];
         DiscordLinkPanel.Visibility = linked ? Visibility.Collapsed : Visibility.Visible;
         DiscordUnlinkButton.Visibility = linked ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -111,7 +114,7 @@ public sealed partial class SettingsPage : Page
         try
         {
             await DiscordAlerts.SendCodeAsync(DiscordIdBox.Text.Trim());
-            UpdateDiscord(Loc.T("Code envoyé en MP par le bot Track Anything : tape-le à côté."));
+            UpdateDiscord(Loc.T("Code envoyé en MP par le bot Track Anything : tape-le à l'étape 4."));
         }
         catch (Exception ex)
         {
@@ -131,6 +134,9 @@ public sealed partial class SettingsPage : Page
             UpdateDiscord(ex.Message);
         }
     }
+
+    private async void DiscordJoin_Click(object sender, RoutedEventArgs e) =>
+        await Windows.System.Launcher.LaunchUriAsync(new Uri(DiscordAlerts.Invite));
 
     private void DiscordUnlink_Click(object sender, RoutedEventArgs e)
     {
@@ -179,7 +185,11 @@ public sealed partial class SettingsPage : Page
             .Where(b => b.IsChecked == true).Select(b => (string)b.Tag).ToList();
         AppSettings.Current.Save();
         MainWindow.Instance?.ApplyShownGames();
+        UpdateGamesCount();
     }
+
+    private void UpdateGamesCount() =>
+        GamesCount.Text = Loc.F("{0} sur {1} dans le menu", AppSettings.Current.ShownGames.Count, AppSettings.GameRoutes.Length);
 
     // ---- Langue et thème ----
 

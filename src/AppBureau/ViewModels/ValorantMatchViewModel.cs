@@ -140,6 +140,10 @@ public sealed class MatchPlayerItem(MatchPlayerReport p, bool hasRounds, string 
     // Riot masque les pseudos dans le détail : le sien vient du compte, les autres prennent le nom de l'agent.
     public string Name => p.Name.Length > 0 ? p.Name : p.IsMe && me.Length > 0 ? me : p.AgentName;
     public string Tag => p.Tag.Length > 0 ? "#" + p.Tag : "";
+    // Nom absent du détail (masqué par Riot) : relu par name-service au clic.
+    public bool HasName => p.Name.Length > 0 || (p.IsMe && me.Length > 0);
+    public string Puuid => p.Puuid;
+    public string RiotId => Name + Tag;
     public override string ToString() => $"{Name} {p.AgentName} {p.Kills}/{p.Deaths}/{p.Assists}";
     public ImageSource? AgentIcon => _agent ??= GameFormat.Image(p.AgentIcon, 48);
     public ImageSource? TierIcon => _tier ??= GameFormat.Image(p.TierIcon, 48);

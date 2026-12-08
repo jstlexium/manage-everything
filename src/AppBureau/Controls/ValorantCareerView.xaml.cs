@@ -12,9 +12,13 @@ public sealed partial class ValorantCareerView : UserControl
     public ValorantCareerView()
     {
         InitializeComponent();
+        MatchView.TrackRequested += (puuid, player) => TrackRequested?.Invoke(puuid, player);
     }
 
     public ValorantCareerViewModel Career { get; } = new();
+
+    /// <summary>Nom cliqué dans le tableau des scores d'une partie : ouvrir sa carrière dans l'onglet Tracker.</summary>
+    public event Action<string, string>? TrackRequested;
 
     private int _mode = -1;
 

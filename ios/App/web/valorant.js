@@ -307,7 +307,9 @@ async function renderStore(ctx) {
           skinBrowser(cat, await loadLocker(s), 'Favoris', Object.values(cat.skin).filter((sk) => !sk.random && sk.image), () => {}, 'wish');
         } catch (e) { alert(errorText(e)); }
       },
-    }, `★ Tracker un skin (${wish.size})`)));
+    }, `★ Tracker un skin (${wish.size})`),
+    // Android, Discord pas lié : raccourci vers Réglages › Alertes Discord.
+    window.android && !discordLink().token ? h('button.btn.ghost.small', { onclick: () => go('settings') }, 'Être prévenu sur Discord') : null));
     if (favs.length) {
       out.push(h('div.favshop', h('div.small', 'Un de tes favoris est en boutique'),
         h('div.name', favs.map(([sk, price]) => `${sk.name} · ${fmt(price)} VP`).join(', '))));
@@ -819,12 +821,19 @@ async function careerBody(s, me) {
     const saved = (await readJson(file)) || { matches: [] };
     const known = Object.fromEntries(saved.matches.map((m) => [m.id, m]));
 
-    // Riot limite le débit (429, ex. juste après les 20 match-details d'un autre joueur) : 2 nouvelles tentatives espacées.
+    // Riot limite le débit pour tout le compte (429, ~30-40 s mesurées) : on attend la fin de la limite au lieu d'abandonner.
+    // Une seule attente partagée (les 4 lecteurs de parties ne cumulent pas) ; au-delà de 60 s, message « Riot limite… ».
+    let waited = 0, gate = null;
+    const pause = () => gate || (gate = (async () => {
+      if (waited >= 60e3) return false;
+      waited += 10e3;
+      await new Promise((r) => setTimeout(r, 10e3));
+      return true;
+    })().finally(() => { gate = null; }));
     const getRetry = async (url, opts) => {
-      for (let i = 0; ; i++) {
+      for (;;) {
         try { return await Riot.get(url, opts); } catch (e) {
-          if (e.status !== 429 || i >= 2) throw e;
-          await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
+          if (e.status !== 429 || !(await pause())) throw e;
         }
       }
     };
@@ -842,6 +851,7 @@ async function careerBody(s, me) {
     if (xp && xp.Progress) saved.level = xp.Progress.Level;
 
     const loadMatches = async (startIndex) => {
+      if (startIndex) waited = 0; // « Charger plus » : nouvelle réserve d'attente
       // 404 RESOURCE_NOT_FOUND = aucune partie sur cette plateforme (ex. Console sans partie console) : historique vide.
       // 429 même après les nouvelles tentatives : on garde les parties en cache (message « Riot limite… »).
       const hist = await getRetry(`${s.pd}/match-history/v1/history/${me}?startIndex=${startIndex}&endIndex=${startIndex + 20}`, ph)
@@ -853,13 +863,16 @@ async function careerBody(s, me) {
       for (const u of (updates && updates.Matches) || []) if (u.TierAfterUpdate > 0) rr[u.MatchID] = u.RankedRatingEarned;
       const todo = (hist.History || []).map((x) => x.MatchID).filter((id) => !known[id]);
       let limited = false;
-      // 4 à la fois ; Riot limite le débit : on s'arrête au premier 429.
+      // 4 à la fois ; sur 429, attente de la fin de la limite puis on reprend la même partie.
       const worker = async () => {
         while (todo.length && !limited) {
           const id = todo.shift();
           const r = await Riot.req(`${s.pd}/match-details/v1/matches/${id}`, ph).catch(() => null);
           if (!r) continue;
-          if (r.status === 429) { limited = true; break; }
+          if (r.status === 429) {
+            if (await pause()) { todo.unshift(id); continue; }
+            limited = true; break;
+          }
           if (r.status !== 200) continue;
           writeFile(`val-match-${id}.json`, r.text); // détail manche par manche, sans redemander à Riot
           const root = JSON.parse(r.text);
@@ -897,26 +910,47 @@ async function careerBody(s, me) {
           h('div.stat', h('div.k', 'Victoires (acte)'), h('div.v', rank.info.NumberOfWinsWithPlacements || rank.info.NumberOfWins || 0)),
           h('div.stat', h('div.k', 'Parties (acte)'), h('div.v', rank.info.NumberOfGames || 0)))),
     ];
-    // Stats façon tracker, calculées sur les parties classées de l'acte gardées en cache (100 max).
+    // Période : acte en cours ou tous les actes (lifetime). Stats façon tracker sur les parties classées gardées en cache (100 max) ;
+    // victoires et parties classées comptées par Riot pour chaque acte (vrai lifetime, au-delà des 100 parties lues).
     const actStart = (c.season[c.currentAct] || {}).start || 0;
-    const comp = saved.matches.filter((m) => /competitive/.test(m.queue) && m.start >= actStart);
-    if (comp.length) {
+    const lifetime = () => localStorage.getItem('val-career-period') === 'all';
+    const inPeriod = (m) => lifetime() || m.start >= actStart;
+    const statsBox = h('div');
+    const drawStats = () => {
+      const comp = saved.matches.filter((m) => /competitive/.test(m.queue) && inPeriod(m));
+      const rows = Object.entries(compSeasons(mmr)).filter(([k, v]) => lifetime() || (v.SeasonID || k) === c.currentAct).map(([, v]) => v);
+      const actGames = rows.reduce((t, v) => t + (v.NumberOfGames || 0), 0);
+      const actWins = rows.reduce((t, v) => t + (v.NumberOfWinsWithPlacements || v.NumberOfWins || 0), 0);
+      if (!comp.length && !actGames) return statsBox.replaceChildren(h('p.muted', 'Aucune partie classée sur cette période.'));
       const sum = (k) => comp.reduce((t, m) => t + (m[k] || 0), 0);
-      const avg = (k) => Math.round(sum(k) / comp.length);
-      const kills = sum('kills'), deaths = sum('deaths');
-      const wins = comp.filter((m) => m.result > 0).length, losses = comp.filter((m) => m.result < 0).length;
+      const avg = (k) => (comp.length ? Math.round(sum(k) / comp.length) : '—');
+      const kills = sum('kills'), deaths = sum('deaths'), n = Math.max(1, comp.length);
+      const riot = actGames > comp.length;
+      const wins = riot ? actWins : comp.filter((m) => m.result > 0).length;
+      const games = riot ? actGames : comp.length;
+      const losses = riot ? actGames - actWins : comp.filter((m) => m.result < 0).length;
       const stat = (k, v) => h('div.stat', h('div.k', k), h('div.v', v));
-      out.push(h('h2', 'Statistiques (classé, acte)'), h('div.grid',
-        stat('K/D', (kills / Math.max(1, deaths)).toFixed(2)),
-        stat('Headshot %', avg('hs') + ' %'),
+      statsBox.replaceChildren(h('div.grid',
+        stat('Parties', games),
+        stat('Victoires %', Math.round(100 * wins / Math.max(1, games)) + ' %'),
+        stat('V / D', `${wins} / ${losses}`),
+        stat('K/D', comp.length ? (kills / Math.max(1, deaths)).toFixed(2) : '—'),
+        stat('Headshot %', comp.length ? avg('hs') + ' %' : '—'),
         stat('Dégâts / manche', avg('adr')),
         stat('ACS', avg('acs')),
-        stat('Victoires %', Math.round(100 * wins / comp.length) + ' %'),
-        stat('V / D', `${wins} / ${losses}`),
-        stat('KDA', `${(kills / comp.length).toFixed(1)} / ${(deaths / comp.length).toFixed(1)} / ${(sum('assists') / comp.length).toFixed(1)}`),
-        stat('Kills', kills)),
-      h('p.small.muted', `Sur ${comp.length} parties classées de l'acte lues par l'app.`));
-    }
+        stat('KDA', comp.length ? `${(kills / n).toFixed(1)} / ${(deaths / n).toFixed(1)} / ${(sum('assists') / n).toFixed(1)}` : '—')),
+      h('p.small.muted', `K/D, HS, dégâts, ACS : sur ${comp.length} parties classées lues par l'app.`));
+    };
+    const period = (value, label) => {
+      const b = h('button' + (lifetime() === (value === 'all') ? '.on' : ''), {
+        onclick: () => { localStorage.setItem('val-career-period', value); for (const x of b.parentNode.children) x.classList.toggle('on', x === b); drawStats(); fill(); },
+      }, label);
+      return b;
+    };
+    out.push(h('h2', 'Statistiques (classé)'),
+      h('div.seg', { style: { marginBottom: '10px' } },
+        period('act', c.currentAct ? `Acte actuel · ${c.act(c.currentAct)}` : 'Acte actuel'), period('all', 'Tous les actes')),
+      statsBox);
     // Rang de chaque acte joué, du plus récent au plus ancien.
     // Maîtrise des agents, façon écran Riot : grande carte pour le 1er, lignes pour les suivants
     // (bloomline : BonsaiID = id de l'agent, Flourish.LongLevel = niveau, Flourish.Points = MP).
@@ -948,7 +982,8 @@ async function careerBody(s, me) {
       out.push(h('h2', 'Rang par acte'), h('div.acts', acts.map((a) => {
         const t = c.tier(a.id, a.CompetitiveTier || 0);
         return h('div.stat.center', img(t.icon, 'act'), h('div.small', { style: { color: t.color || 'inherit', fontWeight: 650 } }, t.name),
-          h('div.k', c.act(a.id)), h('div.k', `${a.NumberOfWinsWithPlacements || a.NumberOfWins || 0} V · ${a.NumberOfGames} parties`));
+          h('div.k', c.act(a.id)), h('div.k', `${a.NumberOfWinsWithPlacements || a.NumberOfWins || 0} V · ${a.NumberOfGames} parties`),
+          (c.season[a.id] || {}).start ? h('div.k', { style: { fontSize: '10px', opacity: 0.55 } }, String(new Date(c.season[a.id].start).getFullYear())) : null);
       })));
     }
     if (limited) out.push(h('div.error', 'Riot limite le nombre de demandes : le reste de l\'historique sera lu au prochain ↻.'));
@@ -959,7 +994,7 @@ async function careerBody(s, me) {
     const ranked = (m) => /competitive/.test(m.queue);
     const fill = () => {
       const want = (localStorage.getItem('val-career-queue') || 'ranked') === 'ranked';
-      const shown = saved.matches.filter((m) => ranked(m) === want);
+      const shown = saved.matches.filter((m) => ranked(m) === want && inPeriod(m));
       list.replaceChildren(...(shown.length ? shown.map((m) => matchRow(m, c, me)) : [h('p.muted', 'Aucune partie de ce type dans l\'historique chargé.')]));
       count.textContent = `${shown.length}`;
     };
@@ -970,6 +1005,7 @@ async function careerBody(s, me) {
       return b;
     };
     fill();
+    drawStats();
     out.push(h('h2', 'Dernières parties', count), h('div.seg', { style: { marginBottom: '10px' } }, kind('ranked', 'Classé'), kind('unrated', 'Non classé')), list);
     if (onConsole && !saved.matches.length) out.push(h('p.muted', 'Aucune partie sur console pour ce compte.'));
     if ((saved.total || 0) > saved.matches.length && saved.matches.length < 100) {

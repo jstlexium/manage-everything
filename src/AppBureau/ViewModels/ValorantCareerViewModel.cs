@@ -175,6 +175,8 @@ public sealed class CareerActItem(ValorantActRank act)
     private ImageSource? _icon;
 
     public string Name => act.Name;
+    // Année de début de l'acte, discrète après le nom (« V26 · Acte VI » ne dit pas l'année).
+    public string YearText => act.Start == default ? "" : " · " + act.Start.Year;
     public override string ToString() => $"{Name} {TierName}";
     public string TierName => act.TierName;
     public ImageSource? Icon => _icon ??= GameFormat.Image(act.TierIcon, 64);
@@ -296,6 +298,30 @@ public sealed class ValorantCareerViewModel : ObservableObject
     }
 
     private static bool ConsoleMode => AppSettings.Current.ValorantConsole;
+
+    /// <summary>0 = acte en cours, 1 = tous les actes (lifetime). Gardé entre deux lancements.</summary>
+    public int PeriodIndex
+    {
+        get => AppSettings.Current.ValorantLifetime ? 1 : 0;
+        set
+        {
+            if (value < 0 || (value == 1) == AppSettings.Current.ValorantLifetime)
+                return;
+            AppSettings.Current.ValorantLifetime = value == 1;
+            AppSettings.Current.Save();
+            OnPropertyChanged();
+            ApplyFilter();
+        }
+    }
+
+    public List<string> Periods => [_career?.CurrentAct is { Length: > 0 } act ? Loc.F("Acte actuel · {0}", act) : Loc.T("Acte actuel"), Loc.T("Tous les actes")];
+
+    private static bool Lifetime => AppSettings.Current.ValorantLifetime;
+
+    /// <summary>Début de l'acte en cours ; carrières gardées avant <see cref="ValorantCareer.CurrentActStart"/> : date de l'acte dans la liste.</summary>
+    private DateTimeOffset ActStart => _career?.CurrentActStart
+                                       ?? _career?.Acts.FirstOrDefault(a => a.Name == _career.CurrentAct)?.Start
+                                       ?? DateTimeOffset.MinValue;
 
     public bool HasCareer => _career is not null;
     public bool HasNoCareer => _career is null;
@@ -435,6 +461,7 @@ public sealed class ValorantCareerViewModel : ObservableObject
     {
         _cts?.Cancel();
         IsLoading = false;
+        CloseMatch(); // clic sur un nom dans une partie déjà ouverte dans le Tracker
         _target = (puuid, player);
         _started = true;
         _puuid = puuid;
@@ -595,6 +622,8 @@ public sealed class ValorantCareerViewModel : ObservableObject
             Filters.Add(new CareerQueueFilter(queue.Key, queue.First().QueueName));
         Filters.Add(new CareerQueueFilter(null, Loc.T("Tous les modes")));
         var index = Math.Max(0, Filters.ToList().FindIndex(f => f.Id == keep));
+        OnPropertyChanged(nameof(Periods));
+        OnPropertyChanged(nameof(PeriodIndex));
         _filterIndex = -1;
         FilterIndex = index;
         OnPropertyChanged(nameof(FilterIndex));
@@ -612,7 +641,8 @@ public sealed class ValorantCareerViewModel : ObservableObject
     private void ApplyFilter()
     {
         var queue = _filterIndex >= 0 && _filterIndex < Filters.Count ? Filters[_filterIndex].Id : null;
-        var matches = (_career?.Matches ?? []).Where(m => queue switch
+        var since = Lifetime ? DateTimeOffset.MinValue : ActStart;
+        var matches = (_career?.Matches ?? []).Where(m => m.Start >= since && queue switch
         {
             null => true,
             RankedFilter => IsRankedQueue(m.QueueId),
@@ -643,6 +673,20 @@ public sealed class ValorantCareerViewModel : ObservableObject
                 counted.Average(m => m.Deaths).ToString("0.#", Loc.Culture),
                 counted.Average(m => m.Assists).ToString("0.#", Loc.Culture))
             : "";
+
+        // Classé : parties et victoires comptées par Riot pour chaque acte (vrai lifetime, au-delà des 100 parties lues).
+        // K/D, ACS, ADR, HS restent sur les parties lues : Riot ne donne pas le détail des parties plus anciennes.
+        var rankedActs = (_career?.Acts ?? []).Where(a => Lifetime || a.Name == _career!.CurrentAct).ToList();
+        var actGames = rankedActs.Sum(a => a.Games);
+        if (queue == RankedFilter && actGames > counted.Count)
+        {
+            var actWins = rankedActs.Sum(a => a.Wins);
+            GamesText = actGames.ToString(Loc.Culture);
+            RecordText = Loc.F("{0} V · {1} D", actWins, actGames - actWins);
+            WinRate = 100.0 * actWins / actGames;
+            WinRateText = CareerFormat.Percent(WinRate);
+            KdaText = (KdaText.Length > 0 ? KdaText + " · " : "") + Loc.Plural(counted.Count, "{0} partie lue", "{0} parties lues");
+        }
 
         Agents.Clear();
         var byAgent = counted.GroupBy(m => m.AgentId).OrderByDescending(g => g.Count()).Take(6).ToList();

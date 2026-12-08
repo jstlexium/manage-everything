@@ -9,6 +9,7 @@ globalThis.fetch = async (url, init) => {
   url = String(url);
   if (url.endsWith('/users/@me/channels')) return new Response(JSON.stringify({ id: '42' }));
   if (url.includes('/channels/42/messages')) { sent.push(JSON.parse(init.body)); return new Response('{}'); }
+  if (url.includes('/cosmetics/br/')) return new Response(JSON.stringify({ data: { name: 'Écumeuse renégate', type: { displayValue: 'Tenue' }, images: { smallIcon: 'https://x/f.png' } } }));
   if (url.includes('skinlevels/')) return new Response(JSON.stringify({ data: { displayName: 'Vandal Prime', displayIcon: 'https://x/i.png' } }));
   throw new Error('fetch inattendu ' + url);
 };
@@ -29,6 +30,11 @@ assert.match(sent.at(-1).content, /Cute Catboy#2804/);
 assert.equal(sent.at(-1).embeds[0].title, 'Vandal Prime');
 await call('/notify', { discordId: ID, token, player: '@everyone', levelIds: ['e8df3725-40de-b8ec-77bd-62a989685a85'] });
 assert.doesNotMatch(sent.at(-1).content, /everyone/, 'pseudo filtré');
+assert.equal((await call('/notify', { discordId: ID, token: 'faux', game: 'fortnite', cosmeticIds: ['cid_028_athena_commando_f'] }))[0], 403);
+assert.equal((await call('/notify', { discordId: ID, token, game: 'fortnite', cosmeticIds: ['../x?y'] }))[0], 400, 'id filtré');
+assert.deepEqual(await call('/notify', { discordId: ID, token, game: 'fortnite', cosmeticIds: ['cid_028_athena_commando_f'] }), [200, { ok: true }]);
+assert.match(sent.at(-1).content, /Fortnite/);
+assert.equal(sent.at(-1).embeds[0].title, 'Écumeuse renégate');
 for (let i = 0; i < 3; i++) await call('/verify', { discordId: ID, code: '999999' });
 assert.equal((await call('/verify', { discordId: ID, code }))[0], 429, '5 essais max');
 console.log('worker : tous les tests OK');

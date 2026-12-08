@@ -27,10 +27,14 @@ img { display: block; max-width: 100%; }
 
 #top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px;
   padding: calc(10px + var(--safe-top)) 16px 8px; background: var(--glass); backdrop-filter: blur(14px); }
-#top h1 { flex: 1; margin: 0; font-size: 24px; font-weight: 750; }
+.ttl { flex: 1; min-width: 0; }
+/* Rappel de l'app : logo + nom au-dessus du titre de la page. */
+.brand { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: var(--dim); letter-spacing: .3px; }
+.brand img { width: 14px; height: 14px; border-radius: 3px; }
+#top h1 { margin: 0; font-size: 24px; font-weight: 750; }
 #extra { display: flex; gap: 8px; align-items: center; min-width: 0; }
 #extra .chip { white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
-#sub { position: sticky; top: calc(48px + var(--safe-top)); z-index: 4; display: flex; gap: 6px; overflow-x: auto;
+#sub { position: sticky; top: calc(64px + var(--safe-top)); z-index: 4; display: flex; gap: 6px; overflow-x: auto;
   padding: 4px 16px 10px; background: var(--glass); backdrop-filter: blur(14px); scrollbar-width: none; }
 #sub:empty { display: none; }
 #sub button { flex: none; padding: 7px 14px; border-radius: 999px; background: var(--panel); color: var(--dim); font-weight: 600; }
@@ -40,7 +44,7 @@ main { padding: 4px 16px 24px; }
 #tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex;
   padding: 6px 4px calc(6px + var(--safe-bottom)); background: var(--glass2); backdrop-filter: blur(14px);
   border-top: 1px solid var(--line); }
-#tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--dim);
+#tabs button { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--dim);
   font-size: 11px; font-weight: 600; }
 #tabs button .ic { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-weight: 800;
   font-size: 13px; background: var(--panel2); }
@@ -48,6 +52,9 @@ main { padding: 4px 16px 24px; }
 #tabs button .ic img { width: 100%; height: 100%; object-fit: cover; }
 #tabs button .ic { overflow: hidden; opacity: .55; }
 #tabs button.on .ic { opacity: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
+#tabs button.drag { opacity: .6; transform: scale(1.08); } /* appui long : onglet en cours de déplacement */
+.chip.discord { background: #5865F2; color: #fff; }
+.chip.discord img { width: 16px; height: 12px; }
 
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px;
   background: var(--panel); font-weight: 650; font-size: 13px; }

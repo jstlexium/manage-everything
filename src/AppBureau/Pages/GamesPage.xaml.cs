@@ -72,8 +72,11 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         };
 
         LiveView.Live.TrackRequested += ShowTracker;
+        CareerView.TrackRequested += ShowTracker;
+        TrackerView.TrackRequested += ShowTracker;
 
         Loaded += OnLoaded;
+        Loaded += (_, _) => DiscordHint.Visibility = FortniteDiscordHint.Visibility = DiscordAlerts.IsLinked ? Visibility.Collapsed : Visibility.Visible;
         Unloaded += (_, _) =>
         {
             CloseItem();
@@ -215,6 +218,8 @@ public sealed partial class GamesPage : Page, INotifyPropertyChanged
         ValorantSections.SelectedItem = ValorantSections.Items.First(i => i.Tag as string == "locker");
         Locker.OpenFavorites();
     }
+
+    private void DiscordHint_Click(object sender, RoutedEventArgs e) => MainWindow.Instance?.Select("Settings");
 
     // ---- Tracker : carrière d'un joueur cherché par son Riot ID ----
 

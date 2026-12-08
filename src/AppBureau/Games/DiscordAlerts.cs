@@ -13,6 +13,9 @@ public static class DiscordAlerts
     // shortcut: URL fixe du Worker, à changer ici si le relais est redéployé ailleurs.
     private const string Relay = "https://manage-everything-discord.manageeverything.workers.dev";
 
+    /// <summary>Invitation au serveur Discord Track Anything (le bot n'écrit qu'à ses membres).</summary>
+    public const string Invite = "https://discord.gg/u7thkYxHq4";
+
     public static bool IsLinked => AppSettings.Current.DiscordToken is { Length: > 0 };
 
     /// <summary>Demande au bot d'envoyer un code en MP à cet ID Discord.</summary>
@@ -35,19 +38,34 @@ public static class DiscordAlerts
     }
 
     /// <summary>MP « favori en boutique » (sans effet si Discord n'est pas lié ; échec ignoré, la bulle Windows suffit).</summary>
-    public static async Task NotifyAsync(ValorantStorefront store, List<ValorantSkin> hits)
+    public static Task NotifyAsync(ValorantStorefront store, List<ValorantSkin> hits) => SendAsync(new
+    {
+        discordId = AppSettings.Current.DiscordId,
+        token = AppSettings.Current.DiscordToken,
+        player = store.Player,
+        levelIds = hits.Select(s => s.Id).ToList(),
+    });
+
+    /// <summary>MP « favori Fortnite en boutique » : ids des cosmétiques trackés présents dans les offres (noms lus par le relais).</summary>
+    public static Task NotifyFortniteAsync(List<FortniteOffer> hits)
+    {
+        var favorites = FortniteFavorites.All().Select(f => f.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return SendAsync(new
+        {
+            discordId = AppSettings.Current.DiscordId,
+            token = AppSettings.Current.DiscordToken,
+            game = "fortnite",
+            cosmeticIds = hits.SelectMany(o => o.Items).Select(i => i.Id).Where(favorites.Contains).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+        });
+    }
+
+    private static async Task SendAsync(object body)
     {
         if (!IsLinked)
             return;
         try
         {
-            await PostAsync("/notify", new
-            {
-                discordId = AppSettings.Current.DiscordId,
-                token = AppSettings.Current.DiscordToken,
-                player = store.Player,
-                levelIds = hits.Select(s => s.Id).ToList(),
-            });
+            await PostAsync("/notify", body);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or JsonException)
         {

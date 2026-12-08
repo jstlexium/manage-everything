@@ -197,7 +197,7 @@ public static class ValorantLiveService
     }
 
     /// <summary>« Nom#TAG » de chaque joueur (name-service) ; vide si la demande échoue.</summary>
-    private static async Task<Dictionary<string, string>> NamesAsync(ValorantStoreService.RiotApi api, List<string> puuids, CancellationToken ct)
+    internal static async Task<Dictionary<string, string>> NamesAsync(ValorantStoreService.RiotApi api, List<string> puuids, CancellationToken ct)
     {
         var names = new Dictionary<string, string>();
         try

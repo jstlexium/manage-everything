@@ -237,8 +237,9 @@
                     </Grid.ColumnDefinitions>
                     <Image Source="{x:Bind Icon}" Width="36" Height="36" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                        <TextBlock Text="{x:Bind Name}" FontSize="11" TextTrimming="CharacterEllipsis"
-                                   Foreground="{ThemeResource AppTextTertiaryBrush}" />
+                        <TextBlock FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AppTextTertiaryBrush}">
+                            <Run Text="{x:Bind Name}" /><Run Text="{x:Bind YearText}" FontSize="10" />
+                        </TextBlock>
                         <TextBlock Text="{x:Bind TierName}" FontSize="14" FontWeight="SemiBold" Foreground="{x:Bind Accent}" />
                         <TextBlock Text="{x:Bind RecordText}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" />
                     </StackPanel>
@@ -474,6 +475,9 @@
                             <x:String>PC</x:String>
                             <x:String>Console</x:String>
                         </ComboBox>
+                        <ComboBox ItemsSource="{x:Bind Career.Periods, Mode=OneWay}"
+                                  SelectedIndex="{x:Bind Career.PeriodIndex, Mode=TwoWay}"
+                                  l:Tr.ToolTip="Période : parties classées et victoires de Riot ; K/D, ACS, ADR, HS sur les parties lues (100 max)" />
                         <ComboBox MinWidth="170" ItemsSource="{x:Bind Career.Filters}"
                                   SelectedIndex="{x:Bind Career.FilterIndex, Mode=TwoWay}" l:Tr.ToolTip="Mode de jeu" />
                     </StackPanel>
@@ -588,7 +592,7 @@
         </ScrollViewer>
 
         <!-- ===================== Détail d'une partie (clic dans l'historique) ===================== -->
-        <local:ValorantMatchView Match="{x:Bind Career.SelectedMatch, Mode=OneWay}" Closed="MatchView_Closed"
+        <local:ValorantMatchView x:Name="MatchView" Match="{x:Bind Career.SelectedMatch, Mode=OneWay}" Closed="MatchView_Closed"
                                  Visibility="{x:Bind Career.HasSelectedMatch, Mode=OneWay}" />
     </Grid>
 </UserControl>

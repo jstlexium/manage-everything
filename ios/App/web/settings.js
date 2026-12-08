@@ -20,7 +20,12 @@ function accountSwitcher(list, active, actions, addLabel = 'Ajouter un compte') 
     h('button.btn' + (list.length ? '.ghost' : ''), { onclick: act(actions.add) }, addLabel));
 }
 
-async function renderSettings() {
+const DISCORD_INVITE = 'https://discord.gg/u7thkYxHq4';
+const joinDiscord = () => call('open', { url: DISCORD_INVITE }).catch(() => window.open(DISCORD_INVITE, '_blank'));
+
+async function renderSettings({ extra }) {
+  // Serveur Discord Track Anything : en haut à droite, comme sur le PC.
+  extra.prepend(h('button.chip.discord', { onclick: joinDiscord }, img('icons/discord.svg'), 'Discord'));
   // Comptes : Riot par les cookies de chaque compte (trousseau), Epic par la « deviceAuth » de chaque compte (trousseau).
   // Session d'abord : elle enregistre le compte ouvert d'une ancienne version (un seul compte, pas encore dans la liste).
   const riot = await Riot.session().catch(() => null);
@@ -34,7 +39,20 @@ async function renderSettings() {
     h('button' + (PREFS.theme === p.id ? '.on' : ''), {
       onclick: () => { setPref('theme', p.id); applyTheme(p.id); refresh(); },
     }, h('span.sw', { style: { background: p.accent, borderColor: p.bg } }), p.name)));
+  const all = GAMES.filter((g) => g.id !== 'settings');
   return [
+    // Jeux en premier : sinon on croit qu'il n'y a que ceux des onglets du bas.
+    h('h2', 'Mes jeux', h('span.small.muted', { style: { marginLeft: '8px', fontWeight: 400 } },
+      `${PREFS.games.filter((id) => all.some((g) => g.id === id)).length} / ${all.length}`)),
+    h('p.small.muted', 'Touche un jeu pour l\'ajouter ou le retirer des onglets du bas. Tu peux en suivre plusieurs.'),
+    h('div.seg', { style: { flexWrap: 'wrap' } }, all.map((g) =>
+      h('button' + (PREFS.games.includes(g.id) ? '.on' : ''), {
+        onclick: () => {
+          setPref('games', PREFS.games.includes(g.id) ? PREFS.games.filter((x) => x !== g.id) : [...PREFS.games, g.id]);
+          renderTabs();
+          refresh();
+        },
+      }, (PREFS.games.includes(g.id) ? '✓ ' : '+ ') + g.label))),
     h('h2', img('icons/valorant.png', 'mini'), 'Valorant'),
     accountSwitcher(riotA.list.map((x) => ({ id: x.puuid, name: x.player, expired: x.puuid === riotA.active && !riot })), riotA.active,
       { use: (id) => Riot.use(id), add: () => Riot.add(), remove: (id) => Riot.remove(id) }, 'Ajouter un compte Riot'),
@@ -43,17 +61,6 @@ async function renderSettings() {
       { use: epicUse, add: epicConnect, remove: epicDisconnect }, 'Ajouter un compte Epic'),
     h('p.small.muted', 'Les connexions se font sur les pages officielles : l\'app ne voit jamais tes mots de passe.'),
     window.android ? discordSection() : null,
-    window.android ? await appSection() : null,
-    h('h2', 'Jeux affichés'),
-    h('div.seg', GAMES.filter((g) => g.id !== 'settings').map((g) =>
-      h('button' + (PREFS.games.includes(g.id) ? '.on' : ''), {
-        onclick: () => {
-          setPref('games', PREFS.games.includes(g.id) ? PREFS.games.filter((x) => x !== g.id) : [...PREFS.games, g.id]);
-          renderTabs();
-          refresh();
-        },
-      }, g.label))),
-    h('p.small.muted', 'Seuls les jeux choisis apparaissent en bas de l\'écran.'),
     h('h2', 'Langue'),
     choice('lang', [['fr', 'Français'], ['en', 'English']]),
     h('p.small.muted', 'Les noms des skins, cartes et objets suivent aussi la langue choisie.'),
@@ -62,6 +69,7 @@ async function renderSettings() {
     themes(false),
     h('p.small.muted', 'Clair'),
     themes(true),
+    window.android ? await appSection() : null,
   ];
 }
 
@@ -80,15 +88,18 @@ async function appSection() {
   return [h('h2', 'Application'), h('p.small.muted', `Version installée : ${version || '?'}`), btn];
 }
 
-/** Favoris Valorant en boutique : la notification part toujours ; ici, en plus, un MP du bot Discord (compte lié par un code). */
+/** Favoris Valorant / Fortnite en boutique : la notification part toujours ; ici, en plus, un MP du bot Discord (compte lié par un code). */
 function discordSection() {
   const d = discordLink();
   const status = h('p.small.muted', d.token
-    ? `Lié (ID ${d.id}) : le bot t'envoie aussi un MP quand un favori Valorant est en boutique.`
-    : 'Ton téléphone te prévient quand un favori Valorant arrive en boutique. En plus, le bot Discord peut t\'envoyer un MP : il faut être sur le serveur Discord Track Anything. ID : Discord → Paramètres → Avancés → Mode développeur, puis appui long sur ton profil → Copier l\'identifiant.');
-  const done = async (msg) => { await syncWatch(); refresh(); if (msg) alert(tr(msg)); };
+    ? `Lié (ID ${d.id}) : le bot t'envoie aussi un MP quand un favori Valorant ou Fortnite est en boutique.`
+    : 'Ton téléphone te prévient quand un skin Valorant ou Fortnite que tu trackes arrive en boutique. Le bot Discord peut aussi t\'envoyer un MP : suis les 4 étapes.');
+  const title = h('h2', 'Alertes Discord', h('span.small', { style: { marginLeft: '8px', fontWeight: 400, color: d.token ? 'var(--accent)' : 'var(--dim)' } },
+    d.token ? '● Activé' : '○ Pas lié'));
+  // Liaison changée : les deux tâches de fond (Valorant, Fortnite) relisent l'ID et le jeton.
+  const done = async (msg) => { await syncWatch(); await syncFnWatch(); refresh(); if (msg) alert(tr(msg)); };
   if (d.token) {
-    return [h('h2', 'Discord'), status,
+    return [title, status,
       h('button.btn.ghost', { onclick: () => { localStorage.removeItem('discord'); done(); } }, 'Délier')];
   }
   const id = h('input.search', { type: 'text', inputMode: 'numeric', placeholder: tr('Ton ID Discord'), value: d.id || '' });
@@ -99,13 +110,20 @@ function discordSection() {
     try { await fn(); } catch (err) { alert(errorText(err)); }
     btn.disabled = false;
   };
-  return [h('h2', 'Discord'), status, id,
+  const step = (text) => h('p.small', text);
+  return [title, status,
+    step('1. Tracke des skins : Boutique Valorant ou Fortnite › « Tracker un skin », puis l\'étoile ★ sur ceux que tu veux.'),
+    step('2. Rejoins le serveur Discord Track Anything : le bot ne peut t\'écrire qu\'aux membres.'),
+    h('button.btn', { style: { background: '#5865F2', color: '#fff' }, onclick: joinDiscord }, 'Rejoindre le serveur Discord'),
+    step('3. Copie ton ID Discord (Paramètres Discord › Avancés › Mode développeur, puis appui long sur ton profil › Copier l\'identifiant) et colle-le ici :'),
+    id,
     h('div.actions',
       h('button.btn.ghost', { onclick: run(async () => {
         await relay('/link', { discordId: id.value.trim() });
         localStorage.setItem('discord', JSON.stringify({ id: id.value.trim() }));
         alert(tr('Code envoyé en MP par le bot Track Anything : tape-le ci-dessous.'));
       }) }, 'Recevoir le code')),
+    step('4. Le bot t\'envoie un code à 6 chiffres en MP : tape-le et valide.'),
     code,
     h('button.btn', { onclick: run(async () => {
       const x = await relay('/verify', { discordId: id.value.trim(), code: code.value.trim() });
