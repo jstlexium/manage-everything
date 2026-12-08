@@ -73,6 +73,7 @@ final class MainViewController: UIViewController, WKScriptMessageHandlerWithRepl
         case "secretSet":
             secretSet(body["key"] as? String ?? "", body["value"] as? String)
             replyHandler(true, nil)
+        case "version": replyHandler(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String, nil) // = VERSION (ios.yml)
         case "open":
             if let s = body["url"] as? String, let url = URL(string: s) { UIApplication.shared.open(url) }
             replyHandler(true, nil)

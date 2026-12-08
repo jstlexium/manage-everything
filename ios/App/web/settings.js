@@ -69,7 +69,7 @@ async function renderSettings({ extra }) {
     themes(false),
     h('p.small.muted', 'Clair'),
     themes(true),
-    window.android ? await appSection() : null,
+    NATIVE ? await appSection() : null, // Android et iPhone
   ];
 }
 
@@ -141,11 +141,13 @@ const newer = (a, b) => {
   for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
   return false;
 };
+// Releases de la plateforme : android-v2.2 (APK) ou ios-v2.2 (IPA).
+const TAG = window.android ? 'android-v' : 'ios-v';
 const GH_HEADERS = { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ManageEverything-Android' } };
 // Premier lancement d'une nouvelle version : nouveautés (notes de sa release GitHub, une ligne = un point), une seule fois.
 async function showChangelog(current) {
   if (localStorage.getItem('last-version') === current) return;
-  const rel = parseOk(await http(`https://api.github.com/repos/jstlexium/track-anything/releases/tags/android-v${current}`, GH_HEADERS));
+  const rel = parseOk(await http(`https://api.github.com/repos/jstlexium/track-anything/releases/tags/${TAG}${current}`, GH_HEADERS));
   const notes = (rel.body || '').split('\n').map((l) => l.trim().replace(/^[-*•]\s*/, '')).filter(Boolean);
   localStorage.setItem('last-version', current);
   if (!notes.length) return;
@@ -163,15 +165,17 @@ async function checkAndroidUpdate(manual = false) {
   }
   if (!manual && await showChangelog(current).catch(() => false)) return; // hors ligne : réessayé au prochain lancement
   const releases = parseOk(await http('https://api.github.com/repos/jstlexium/track-anything/releases?per_page=20', GH_HEADERS));
-  const last = releases.find((r) => (r.tag_name || '').startsWith('android-v'));
-  const apk = last && (last.assets || []).find((a) => a.name.endsWith('.apk'));
-  const latest = last && last.tag_name.slice('android-v'.length);
+  const last = releases.find((r) => (r.tag_name || '').startsWith(TAG));
+  const apk = last && (last.assets || []).find((a) => a.name.endsWith(window.android ? '.apk' : '.ipa'));
+  const latest = last && last.tag_name.slice(TAG.length);
   if (!apk || !newer(latest, current)) {
     if (manual) alert(tr('Tu as déjà la dernière version.'));
     return;
   }
   const btn = h('button.btn', {
     onclick: async () => {
+      // iPhone : l'IPA s'ouvre dans Safari, à installer avec ton app d'installation d'IPA.
+      if (!window.android) return call('open', { url: apk.browser_download_url });
       btn.disabled = true;
       btn.textContent = tr('Téléchargement…');
       try {
@@ -187,4 +191,4 @@ async function checkAndroidUpdate(manual = false) {
   }, 'Mettre à jour');
   openSheet(h('h3', 'Mise à jour disponible'), h('p.muted', `Version ${latest} (installée : ${current})`), btn);
 }
-if (window.android) setTimeout(() => checkAndroidUpdate().catch(() => {}), 2000);
+if (NATIVE) setTimeout(() => checkAndroidUpdate().catch(() => {}), 2000);
