@@ -1,11 +1,11 @@
 name: iOS IPA
 
 # Compile l'app iPhone (dossier ios/) sur un Mac de GitHub et produit une IPA NON signée,
-# publiée dans une release GitHub « Manage Everything iPhone <version> », à installer avec une app d'installation d'IPA.
+# publiée dans une release GitHub « Track Anything iPhone <version> », à installer avec une app d'installation d'IPA.
 on:
   push:
     branches: [main]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', '.github/workflows/ios.yml', 'VERSION']  # VERSION : chaque update.ps1 sort aussi l'IPA, comme l'APK
   workflow_dispatch:
 
 permissions:
@@ -16,6 +16,9 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Version
+        # Même numéro que le PC et l'APK (1.0, 1.1, 1.1.1…), augmenté par update.ps1.
+        run: echo "APP_VERSION=$(cat VERSION 2>/dev/null || echo 1.0)" >> "$GITHUB_ENV"
       - name: Outils
         run: brew install xcodegen
       - name: Icône 1024 px
@@ -45,10 +48,51 @@ jobs:
       - name: Publier l'IPA
         env:
           GH_TOKEN: ${{ github.token }}
+        # Notes = message du commit, sans Co-Authored-By (comme l'APK). Rebuild sans nouvelle version : release remplacée.
         run: |
-          VERSION=$(date -u +%Y.%-m.%-d.%H%M)
-          gh release create "ios-v$VERSION" ios/ManageEverything.ipa --latest=false --target "$GITHUB_SHA" \
-            --title "Track Anything iPhone $VERSION" \
-            --notes "IPA de la version iPhone (jeux seulement). Télécharger ManageEverything.ipa ci-dessous et l'ouvrir avec ton app d'installation d'IPA. $(git log -1 --pretty=%s)"
-          gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^ios-v' | grep -vx "ios-v$VERSION" \
+          git log -1 --pretty=%B | grep -iv '^co-authored-by:' > notes.md
+          gh release delete "ios-v$APP_VERSION" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "ios-v$APP_VERSION" ios/ManageEverything.ipa --latest=false --target "$GITHUB_SHA" \
+            --title "Track Anything iPhone $APP_VERSION" --notes-file notes.md
+          gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^ios-v' | grep -vx "ios-v$APP_VERSION" \
             | xargs -r -n1 gh release delete --yes --cleanup-tag
+      # Annonce dans le salon Changelog du Discord (ping « Notif iOS »), même format que l'APK. Sans DISCORD_TOKEN : rien.
+      - name: Annonce Discord
+        continue-on-error: true
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+        run: |
+          [ -n "$DISCORD_TOKEN" ] || exit 0
+          ROLE=1579950867069665402
+          shopt -s nullglob  # pas de capture : liste vide
+          LOG=$(git log -1 --pretty=%B | grep -iv '^co-authored-by:' | sed '/^[[:space:]]*$/d' | awk '
+            NR == 1 { printf "**%s**", $0; next }
+            { sub(/^[[:space:]]*[-*][[:space:]]*/, ""); pin = sub(/^📌[[:space:]]*/, "")
+              i = index($0, " : "); if (i) $0 = "**" substr($0, 1, i - 1) "** : " substr($0, i + 3)
+              printf "\n\n%s %s", (pin ? "📌" : "•"), $0 }')
+          jq -n --arg c "<@&$ROLE> 🍎 **Nouvelle version iPhone : $APP_VERSION**
+
+          ${LOG:0:1700}
+
+          <https://github.com/$GITHUB_REPOSITORY/releases/tag/ios-v$APP_VERSION>" --arg r "$ROLE" \
+            '{content: $c, allowed_mentions: {roles: [$r]},
+              attachments: ($ARGS.positional | to_entries | map({id: .key, filename: (.value | split("/") | last)}))}' \
+            --args announce/"$APP_VERSION"/ios-*.png > payload.json
+          # Captures des nouveautés : announce/<version>/ios-*.png, jointes sous le texte.
+          FILES=(); i=0
+          for f in announce/"$APP_VERSION"/ios-*.png; do FILES+=(-F "files[$i]=@$f"); i=$((i + 1)); done
+          curl -fsS -X POST https://discord.com/api/v10/channels/1579098272298045541/messages \
+            -H "Authorization: Bot $DISCORD_TOKEN" -A 'DiscordBot (https://github.com/jstlexium/track-anything, 1.0)' \
+            -F "payload_json=<payload.json;type=application/json" "${FILES[@]}" > /dev/null
+      # Met à jour le lien iPhone du message fixe du salon Téléchargement (ancien tag ios-v… → nouveau).
+      - name: Lien du salon Téléchargement
+        continue-on-error: true
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+        run: |
+          [ -n "$DISCORD_TOKEN" ] || exit 0
+          URL=https://discord.com/api/v10/channels/1579098275204567083/messages/1579129053041139812
+          A=(-H "Authorization: Bot $DISCORD_TOKEN" -A 'DiscordBot (https://github.com/jstlexium/track-anything, 1.0)')
+          curl -fsS "${A[@]}" "$URL" \
+          | jq --arg v "ios-v$APP_VERSION" '{content: (.content | gsub("ios-v[0-9.]+"; $v))}' \
+          | curl -fsS -X PATCH "${A[@]}" -H 'Content-Type: application/json' "$URL" -d @- > /dev/null
