@@ -32,7 +32,7 @@ public sealed partial class MainWindow : Window
         ["Settings"] = (typeof(SettingsPage), 13),
     };
 
-    private static readonly string IconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+    private static readonly string IconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon2.ico");
 
     private readonly TrayIcon _tray;
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(10) };

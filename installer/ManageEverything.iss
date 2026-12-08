@@ -25,7 +25,7 @@ DisableDirPage=auto
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
-SetupIconFile={#SourceDir}\Assets\AppIcon.ico
+SetupIconFile={#SourceDir}\Assets\AppIcon2.ico
 UninstallDisplayIcon={app}\ManageEverything.exe
 UninstallDisplayName=Track Anything
 OutputDir=..\dist
@@ -54,10 +54,12 @@ Type: filesandordirs; Name: "{app}\*"
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\Track Anything"; Filename: "{app}\ManageEverything.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Assets\AppIcon.ico"
-Name: "{userdesktop}\Track Anything"; Filename: "{app}\ManageEverything.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Assets\AppIcon.ico"; Tasks: desktopicon
+Name: "{userprograms}\Track Anything"; Filename: "{app}\ManageEverything.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Assets\AppIcon2.ico"
+Name: "{userdesktop}\Track Anything"; Filename: "{app}\ManageEverything.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Assets\AppIcon2.ico"; Tasks: desktopicon
 
 [Run]
+; Icône renommée (AppIcon2.ico) + rafraîchissement : sinon le cache d'icônes de Windows garde l'ancien logo.
+Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden nowait
 Filename: "{app}\ManageEverything.exe"; Description: "Lancer Track Anything"; Flags: nowait postinstall skipifsilent
 
 [Code]
