@@ -284,6 +284,27 @@ async function renderStore(ctx) {
     const now = Date.now();
     const cost = (c) => (c && c[V.vp]) || 0;
     const offerItem = (o) => ((o.Rewards && o.Rewards[0]) || {}).ItemID || o.OfferID;
+    // Marché nocturne : onglet à part sur PC (comme l'ancienne app), en bas de la boutique sur le téléphone.
+    const nightPart = async () => {
+      const out = [];
+      const bonus = store.BonusStore;
+      if (bonus && bonus.BonusStoreOffers) {
+        const end = now + (bonus.BonusStoreRemainingDurationInSeconds || 0) * 1000;
+        // Clé du marché comme sur PC : puuid + fin arrondie à l'heure, pour ne révéler qu'une fois par marché.
+        const market = `${s.puuid}:${Math.round(end / 3600000)}:`;
+        out.push(h('h2', 'Marché nocturne', h('span.muted', 'fin dans ', countdown(end))),
+          h('div.grid', bonus.BonusStoreOffers.map((o) => nightCard(market + offerItem(o.Offer || {}),
+            skinTile(cat, offerItem(o.Offer || {}), cost(o.DiscountCosts), cost((o.Offer || {}).Cost), `-${o.DiscountPercent}%`)))));
+      } else {
+        // Riot ne donne pas la date avant l'ouverture : tenue à la main dans docs/nightmarket.json du dépôt (comme sur PC).
+        const next = await http('https://raw.githubusercontent.com/jstlexium/track-anything/main/docs/nightmarket.json')
+          .then((x) => Date.parse(parseOk(x).start)).catch(() => NaN);
+        if (next > now) out.push(h('div.night-soon', h('div.muted.small', 'Le marché nocturne ouvre dans'), h('div.big', countdown(next)), h('div.muted.small', fmtDate(next))));
+      }
+      if (ctx.night && !out.length) out.push(h('p.muted', "Pas de marché nocturne en ce moment : Riot n'a pas encore annoncé le prochain."));
+      return out;
+    };
+    if (ctx.night) return nightPart();
     const out = [];
     // Porte-monnaie en tête de page : l'en-tête n'a pas la place à côté du compte et du zoom.
     if (wallet && wallet.Balances) {
@@ -335,20 +356,7 @@ async function renderStore(ctx) {
           h('div.row.small', priceTag(price, cost(b.TotalBaseCost)), h('span.muted', 'fin dans ', countdown(now + (seconds || 0) * 1000))))));
     }
 
-    const bonus = store.BonusStore;
-    if (bonus && bonus.BonusStoreOffers) {
-      const end = now + (bonus.BonusStoreRemainingDurationInSeconds || 0) * 1000;
-      // Clé du marché comme sur PC : puuid + fin arrondie à l'heure, pour ne révéler qu'une fois par marché.
-      const market = `${s.puuid}:${Math.round(end / 3600000)}:`;
-      out.push(h('h2', 'Marché nocturne', h('span.muted', 'fin dans ', countdown(end))),
-        h('div.grid', bonus.BonusStoreOffers.map((o) => nightCard(market + offerItem(o.Offer || {}),
-          skinTile(cat, offerItem(o.Offer || {}), cost(o.DiscountCosts), cost((o.Offer || {}).Cost), `-${o.DiscountPercent}%`)))));
-    } else {
-      // Riot ne donne pas la date avant l'ouverture : tenue à la main dans docs/nightmarket.json du dépôt (comme sur PC).
-      const next = await http('https://raw.githubusercontent.com/jstlexium/track-anything/main/docs/nightmarket.json')
-        .then((x) => Date.parse(parseOk(x).start)).catch(() => NaN);
-      if (next > now) out.push(h('div.night-soon', h('div.muted.small', 'Le marché nocturne ouvre dans'), h('div.big', countdown(next)), h('div.muted.small', fmtDate(next))));
-    }
+    if (!window.PC) out.push(...await nightPart());
     return out;
   });
 }
@@ -364,7 +372,7 @@ function nightCard(key, tile) {
       try { localStorage.setItem('val-night', JSON.stringify([...seen.slice(-50), key])); } catch { /* sans stockage */ }
       card.classList.add('open');
     },
-  }, h('div.q', '?'), h('div.small', 'Toucher pour révéler')));
+  }, h('div.q', '?'), h('div.small', window.PC ? 'Clique pour révéler' : 'Toucher pour révéler')));
   return card;
 }
 
@@ -667,7 +675,7 @@ function cosmeticSheet(st, g, cosmetics, draw) {
   const show = () => {
     const eq = equippedIds(st.loadout);
     const tap = canEquip ? (i) => () => (eq.has(i.id) && g.kind !== 'spray' && g.kind !== 'flex' ? null : pick(i)) : () => null;
-    openSheet(h('h3', g.label), canEquip ? h('p.muted.small', 'Touche un objet pour l\'équiper.') : null, g.text
+    openSheet(h('h3', g.label), canEquip ? h('p.muted.small', window.PC ? 'Clic sur un objet pour l\'équiper.' : 'Touche un objet pour l\'équiper.') : null, g.text
       ? h('div.chips', { style: { gap: '6px' } }, g.items.map((i) => h('button', {
         style: { fontSize: '13px', padding: '6px 10px', outline: eq.has(i.id) ? '2px solid var(--accent)' : null }, onclick: tap(i),
       }, i.name)))
@@ -1370,7 +1378,7 @@ async function liveContent(s) {
     nodes: [
       h('div.hero', img(map.splash || map.image), h('div.over', h('div.name', map.name || 'Carte'),
         h('div.small', `${c.queueName(queueId)} · ${inGame ? 'en partie' : 'sélection d\'agents'}${onConsole ? ' · console' : ''}`))),
-      h('p.small.muted', 'Touche un joueur pour voir ses skins, son nom pour ouvrir son tracker. K/D, ACS et HS % : ses 20 dernières parties compétitives de l\'acte.'),
+      h('p.small.muted', window.PC ? 'Clique sur un joueur pour voir ses skins, son nom pour ouvrir son tracker. K/D, ACS et HS % : ses 20 dernières parties compétitives de l\'acte.' : 'Touche un joueur pour voir ses skins, son nom pour ouvrir son tracker. K/D, ACS et HS % : ses 20 dernières parties compétitives de l\'acte.'),
       h('h2', 'Ton équipe'), h('div.list', allies.map(card)),
       enemies.length ? [h('h2', 'Adversaires'), h('div.list', enemies.map(card))] : null,
     ],
@@ -1411,9 +1419,10 @@ GAMES.push({
   id: 'valorant', name: 'Valorant', label: 'Valorant', zoom: 0.75,
   tabs: [
     { id: 'store', label: 'Boutique', render: renderStore },
+    window.PC && { id: 'night', label: 'Marché nocturne', render: (ctx) => renderStore({ ...ctx, night: true }) },
     { id: 'locker', label: 'Casier', render: renderLocker },
     { id: 'career', label: 'Carrière', render: renderCareer },
     { id: 'tracker', label: 'Tracker', render: renderTracker },
     { id: 'live', label: 'Tracker Live', render: renderLive },
-  ],
+  ].filter(Boolean),
 });

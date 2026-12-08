@@ -8,7 +8,6 @@
 param([switch]$NoInstall, [string]$Version)
 
 $ErrorActionPreference = 'Stop'
-$project = Join-Path $PSScriptRoot 'src\AppBureau\AppBureau.csproj'
 $iss     = Join-Path $PSScriptRoot 'installer\ManageEverything.iss'
 $setup   = Join-Path $PSScriptRoot 'dist\ManageEverything-Setup.exe'
 
@@ -16,10 +15,26 @@ $setup   = Join-Path $PSScriptRoot 'dist\ManageEverything-Setup.exe'
 $versionFile = Join-Path $PSScriptRoot 'VERSION'
 if (-not $Version) { $Version = if (Test-Path $versionFile) { (Get-Content $versionFile -Raw).Trim() } else { '1.0' } }
 
-# « dotnet build » et pas « publish » : publish oublie ManageEverything.pri (XAML compilé) et l'app plante au lancement.
-dotnet build $project -c Release -p:Platform=x64 -p:Version=$version --nologo -v q
+# App Rust (dossier rust) : numéro posé dans Cargo.toml (semver : 2.3 → 2.3.0 ; l'app le rend en 2.3), puis compilation.
+$rust = Join-Path $PSScriptRoot 'rust'
+$cargo = Join-Path $rust 'Cargo.toml'
+$semver = (@($Version.Split('.')) + @('0', '0'))[0..2] -join '.'
+$toml = [IO.File]::ReadAllText($cargo)
+[IO.File]::WriteAllText($cargo, ([regex]'(?m)^version = ".*"').Replace($toml, "version = `"$semver`"", 1))  # UTF-8 sans BOM
+Get-Process track-anything, ManageEverything -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$rust\*" } | Stop-Process -Force
+Push-Location $rust
+# Par cmd : PowerShell 5.1 prend la sortie stderr de cargo (sa progression) pour des erreurs.
+try { cmd /c "cargo build --release 2>&1" | Select-Object -Last 3 } finally { Pop-Location }
 if ($LASTEXITCODE -ne 0) { throw 'La compilation a échoué.' }
-$output = Join-Path $PSScriptRoot 'src\AppBureau\bin\x64\Release\net9.0-windows10.0.26100.0\win-x64'
+
+# Dossier installé : l'exe garde le nom de l'app C# (raccourcis et épingles de la barre des tâches restent valides),
+# l'icône du setup et des raccourcis, et les fonds intégrés (lus à côté de l'exe).
+$output = Join-Path $PSScriptRoot 'dist\stage'
+if (Test-Path $output) { Remove-Item $output -Recurse -Force }
+New-Item -ItemType Directory -Force (Join-Path $output 'Assets') | Out-Null
+Copy-Item (Join-Path $rust 'target\release\track-anything.exe') (Join-Path $output 'ManageEverything.exe')
+Copy-Item (Join-Path $PSScriptRoot 'src\AppBureau\Assets\AppIcon2.ico') (Join-Path $output 'Assets')
+Copy-Item (Join-Path $PSScriptRoot 'src\AppBureau\Assets\Wallpapers') (Join-Path $output 'Wallpapers') -Recurse
 
 # Inno Setup (compilateur de l'installeur), installé pour l'utilisateur s'il manque.
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |

@@ -53,7 +53,11 @@ async function renderFnShop(ctx) {
   const shop = (await cachedJson(`fn-shop-${PREFS.lang}.json`, `https://fortnite-api.com/v2/shop?language=${PREFS.lang}`, ctx.force ? 0 : 15 * 60e3)).data;
   const vbuck = shop.vbuckIcon;
   if (await epicDevice()) {
-    epicVbucks().then((n) => ctx.live() && ctx.extra.prepend(h('span.chip', img(vbuck), fmt(n)))).catch(() => {});
+    // PC : encart « MES V-BUCKS » de la barre d'outils de l'ancienne app.
+    epicVbucks().then((n) => ctx.live() && ctx.extra.prepend(window.PC ? h('div.vb', img(vbuck), h('div', h('small', 'MES V-BUCKS'), h('b', fmt(n))))
+      : h('span.chip', img(vbuck), fmt(n)))).catch(() => {});
+  } else if (window.PC) {
+    ctx.extra.prepend(h('button.chip', { onclick: () => go('fortnite', 'account') }, img(vbuck), 'Voir mes V-Bucks'));
   }
   const offers = (shop.entries || []).map(parseOffer).filter(Boolean);
   const sections = new Map();
@@ -124,7 +128,7 @@ function fnTrackSheet() {
   }));
   const favorites = () => {
     const wish = fnWish();
-    status.textContent = tr(wish.length ? 'Tes favoris (signalés quand ils reviennent dans la boutique) :' : 'Aucun favori : cherche un skin, puis touche l\'étoile.');
+    status.textContent = tr(wish.length ? 'Tes favoris (signalés quand ils reviennent dans la boutique) :' : window.PC ? 'Aucun favori : cherche un skin, puis clique sur l\'étoile.' : 'Aucun favori : cherche un skin, puis touche l\'étoile.');
     show(wish);
   };
   const run = async (q) => {
@@ -479,10 +483,92 @@ async function renderFnAccount(ctx) {
   return out;
 }
 
+// PC : historique des parties lues dans les replays de ce PC (port de FortniteTrackerViewModel.cs), sous le tracker Epic.
+async function fnReplays(ctx) {
+  const list = (await call('fn.replays')).map((m) => ({ ...m, date: new Date(m.Date) }));
+  // Relit toutes les 20 s : une partie finie apparaît sans rien toucher.
+  const poll = () => setTimeout(async () => {
+    if (!ctx.live()) return;
+    const n = (await call('fn.replays').catch(() => list)).length;
+    if (n !== list.length) refresh(); else poll();
+  }, 20000);
+  poll();
+  const num = (n, d = 0) => Number(n).toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
+  const pct = (a) => num(a * 100) + ' %';
+  const top10 = (m) => m.Placement > 0 && m.Placement <= 10;
+  const color = (m) => m.Won ? '#f5c518' : top10(m) ? '#3fc17a' : '#6b6b7a';
+  const ago = (d) => {
+    const min = (Date.now() - d) / 60000, time = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+    if (min < 1) return tr("à l'instant");
+    if (min < 60) return tr('il y a {0} min').replace('{0}', Math.floor(min));
+    if (min < 1440) return tr('il y a {0} h').replace('{0}', Math.floor(min / 60));
+    if (min < 2880) return tr('hier à {0}').replace('{0}', time);
+    return d.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + time;
+  };
+  const cell = (k, v, style) => h('div', { style: { textAlign: 'center', minWidth: '70px' } }, h('div.k', { style: { fontSize: '10px' } }, k), h('div', { style: { fontWeight: 700, ...style } }, v));
+  const out = [h('h2', 'Historique des parties', h('span.muted', 'ce PC'))];
+  if (!list.length) out.push(h('p.muted', "Aucune partie trouvée pour l'instant : joue une partie de Battle Royale, elle apparaîtra ici à la fin."));
+  else {
+    const recent = list.slice(0, 20), kills = recent.reduce((s, m) => s + m.Kills, 0), deaths = recent.filter((m) => !m.Won).length;
+    const placed = recent.filter((m) => m.Placement > 0), avg = (f) => recent.reduce((s, m) => s + f(m), 0) / recent.length;
+    const tile = (k, v) => h('div.stat', h('div.k', k), h('div.v', v));
+    out.push(h('div.grid3',
+      tile('K/D', num(deaths ? kills / deaths : kills, 2)),
+      tile('Élim. / partie', num(avg((m) => m.Kills), 1)),
+      tile('Top 1', recent.filter((m) => m.Won).length),
+      tile('Top 10', recent.filter(top10).length),
+      tile('Classement moy.', placed.length ? '#' + num(placed.reduce((s, m) => s + m.Placement, 0) / placed.length, 1) : '—'),
+      tile('Dégâts / partie', fmt(Math.round(avg((m) => m.DamageDealt)))),
+      tile('Précision', pct(avg((m) => m.Accuracy))),
+      tile("Record d'élim.", Math.max(...recent.map((m) => m.Kills)))),
+    h('p.small.muted', recent.length === 1 ? tr('Moyennes sur ta dernière partie') : tr('Moyennes et totaux sur tes {0} dernières parties').replace('{0}', recent.length)));
+    const days = new Map();
+    for (const m of list) { const k = m.date.toDateString(); days.set(k, [...(days.get(k) || []), m]); }
+    for (const ms of days.values()) {
+      const d = ms[0].date, diff = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+      out.push(h('div.row', { style: { gap: '10px', margin: '16px 4px 6px', flexWrap: 'wrap' } },
+        h('b', { style: { fontSize: '16px' } }, diff === 0 ? tr("Aujourd'hui") : diff === 1 ? tr('Hier') : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })),
+        h('span.chip', ms.length),
+        h('b.grow', h('span', { style: { color: '#f5c518' } }, `${ms.filter((m) => m.Won).length} TOP 1`), h('span.muted', '  //  '), h('span', { style: { color: '#3fc17a' } }, `${ms.filter(top10).length} TOP 10`)),
+        cell('Élim.', ms.reduce((s, m) => s + m.Kills, 0)),
+        cell('Dégâts', fmt(ms.reduce((s, m) => s + m.DamageDealt, 0))),
+        cell('Précision', pct(ms.reduce((s, m) => s + m.Accuracy, 0) / ms.length))));
+      out.push(h('div.list', ms.map((m) => {
+        const c = color(m), [hh, mm, ss] = m.Duration.split(':').map(parseFloat);
+        return h('div.card.row', { title: m.date.toLocaleString(LOCALE), style: { gap: '8px', padding: '8px 14px 8px 0', overflow: 'hidden', background: `linear-gradient(${c}1f, ${c}1f), var(--panel)`, borderLeft: `4px solid ${c}` } },
+          h('div.grow', { style: { paddingLeft: '12px' } },
+            h('div.small.muted', `${m.Date.startsWith('0001') ? '' : ago(m.date) + ' · '}${tr('{0} min').replace('{0}', Math.round(hh * 60 + mm + ss / 60))}`),
+            h('div.row', { style: { gap: '8px' } },
+              h('b', { style: { fontSize: '18px' } }, m.Placement > 0 ? '#' + m.Placement : '—'),
+              m.TotalPlayers > 0 ? h('span.small.muted', tr('sur {0}').replace('{0}', m.TotalPlayers)) : null,
+              h('span.small', { style: { border: `1px solid ${c}`, color: c, borderRadius: '4px', padding: '0 6px', fontWeight: 600 } },
+                m.Won ? tr('VICTOIRE') : top10(m) ? tr('TOP {0}').replace('{0}', m.Placement) : tr('ÉLIMINÉ')))),
+          cell('Élim.', m.Kills, { color: c, fontSize: '17px' }),
+          cell('Dégâts', fmt(m.DamageDealt)),
+          cell('Précision', pct(m.Accuracy)),
+          cell('Subis', fmt(m.DamageTaken), { color: 'var(--dim)' }),
+          cell('Matériaux', fmt(m.MaterialsUsed), { color: 'var(--dim)' }));
+      })));
+    }
+  }
+  out.push(h('p.small.muted', { style: { marginTop: '12px' } }, "Les parties viennent des replays que Fortnite enregistre sur ce PC (Réglages › Jeu › Replays : « Enregistrer les replays » activé). Fortnite n'en garde que quelques-uns : l'app garde le résumé de chaque partie lue."));
+  return out;
+}
+const renderFnTracker = async (ctx) => {
+  const main = await renderFnAccount(ctx);
+  return window.PC ? [main, await fnReplays(ctx)].flat() : main;
+};
+
 GAMES.push({
   id: 'fortnite', name: 'Fortnite', label: 'Fortnite', zoom: 0.65,
   tabs: [
     { id: 'shop', label: 'Boutique', render: renderFnShop },
-    { id: 'account', label: 'Tracker', render: renderFnAccount },
-  ],
+    // PC : onglet « Sauver le monde » de l'ancienne app (GamesPage.xaml).
+    window.PC && { id: 'stw', label: 'Sauver le monde', render: async () => h('div.pc-card', { style: { maxWidth: '640px' } },
+      h('div.cap', 'Missions V-Bucks de Sauver le monde'),
+      h('p.small.muted', "Pas encore disponible dans l'app : FortniteDB n'a pas d'API publique (son site bloque les programmes), et Epic ne donne les missions de Sauver le monde qu'à un compte Epic connecté."),
+      h('p.small.muted', "En attendant, FortniteDB s'ouvre dans ton navigateur avec les missions du jour."),
+      h('button.btn', { onclick: () => call('open', { url: 'https://fortnitedb.com/' }) }, 'Ouvrir FortniteDB')) },
+    { id: 'account', label: 'Tracker', render: renderFnTracker },
+  ].filter(Boolean),
 });

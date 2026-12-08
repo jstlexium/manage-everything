@@ -1,0 +1,4 @@
+{
+  "identifier": "com.jstlexium.manageeverything.games",
+  "bundle": { "resources": [], "iOS": { "minimumSystemVersion": "15.0" } }
+}

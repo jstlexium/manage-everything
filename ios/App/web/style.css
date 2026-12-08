@@ -326,3 +326,16 @@ input.search { width: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius:
   border: 2px solid transparent; font-weight: 650; }
 .themes button.on { border-color: var(--accent); }
 .themes .sw { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 6px solid; box-shadow: 0 0 0 1px var(--line); }
+
+/* ---- PC (app Rust, rust/) : menu à gauche au lieu des onglets du bas ---- */
+.pc-card { background: var(--panel); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+.pc-card .cap { font-size: 11px; font-weight: 700; letter-spacing: .5px; color: var(--dim); margin-bottom: 8px; }
+.pc-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.pc-row:first-of-type { border-top: 0; }
+.pc-row .grow { flex: 1; min-width: 0; }
+.pc-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.pc-tiles .stat .v { font-size: 26px; font-weight: 650; }
+.bar { height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; margin-top: 12px; }
+.bar > i { display: block; height: 100%; background: var(--accent); transition: width .15s; }
+.big { font-size: 48px; font-weight: 700; line-height: 1; }
+.ok { color: var(--good); }

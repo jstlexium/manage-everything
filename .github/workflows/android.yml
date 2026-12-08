@@ -1,11 +1,11 @@
 name: Android APK
 
-# Compile l'app Android (dossier android/, interface ios/App/web) sur Ubuntu et publie un APK signé
+# Compile l'app Android en Rust (Tauri : rust/, projet Android rust/gen/android, interface ios/App/web) sur Ubuntu et publie un APK signé
 # dans une release GitHub « Track Anything Android <version> », à installer directement depuis le téléphone.
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'ios/App/web/**', '.github/workflows/android.yml', 'VERSION']  # VERSION : chaque update.ps1 sort aussi l'APK
+    paths: ['rust/**', 'ios/App/web/**', '.github/workflows/android.yml', 'VERSION']  # VERSION : chaque update.ps1 sort aussi l'APK
   workflow_dispatch:
 
 permissions:
@@ -20,12 +20,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          gradle-version: '8.11.1'
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
       - name: Version
         # Même numéro que le PC (1.0, 1.1, 1.1.1…), augmenté par update.ps1.
         run: echo "APP_VERSION=$(cat VERSION 2>/dev/null || echo 1.0)" >> "$GITHUB_ENV"
+      - name: Numéro dans Cargo.toml
+        # semver : 2.3 → 2.3.0 (l'app l'affiche en 2.3).
+        run: |
+          V=$(echo "$APP_VERSION.0.0" | cut -d. -f1-3)
+          sed -i "0,/^version = \".*\"/s//version = \"$V\"/" rust/Cargo.toml
       - name: Clé de signature
         env:
           ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
@@ -33,9 +41,11 @@ jobs:
       - name: Compilation
         env:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: gradle -p android assembleRelease
+          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        working-directory: rust
+        run: npx -y @tauri-apps/cli@2 android build --apk --target aarch64 --target x86_64 --ci
       - name: APK
-        run: cp android/build/outputs/apk/release/ManageEverything-release.apk ManageEverything.apk
+        run: cp rust/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk ManageEverything.apk
       - uses: actions/upload-artifact@v4
         with:
           name: ManageEverything-apk

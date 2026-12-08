@@ -25,7 +25,7 @@ const joinDiscord = () => call('open', { url: DISCORD_INVITE }).catch(() => wind
 
 async function renderSettings({ extra }) {
   // Serveur Discord Track Anything : en haut à droite, comme sur le PC.
-  extra.prepend(h('button.chip.discord', { onclick: joinDiscord }, img('icons/discord.svg'), 'Discord'));
+  if (!window.PC) extra.prepend(h('button.chip.discord', { onclick: joinDiscord }, img('icons/discord.svg'), 'Discord'));
   // Comptes : Riot par les cookies de chaque compte (trousseau), Epic par la « deviceAuth » de chaque compte (trousseau).
   // Session d'abord : elle enregistre le compte ouvert d'une ancienne version (un seul compte, pas encore dans la liste).
   const riot = await Riot.session().catch(() => null);
@@ -39,12 +39,13 @@ async function renderSettings({ extra }) {
     h('button' + (PREFS.theme === p.id ? '.on' : ''), {
       onclick: () => { setPref('theme', p.id); applyTheme(p.id); refresh(); },
     }, h('span.sw', { style: { background: p.accent, borderColor: p.bg } }), p.name)));
-  const all = GAMES.filter((g) => g.id !== 'settings');
+  const all = GAMES.filter((g) => g.id !== 'settings' && !g.pc);
   return [
     // Jeux en premier : sinon on croit qu'il n'y a que ceux des onglets du bas.
     h('h2', 'Mes jeux', h('span.small.muted', { style: { marginLeft: '8px', fontWeight: 400 } },
       `${PREFS.games.filter((id) => all.some((g) => g.id === id)).length} / ${all.length}`)),
-    h('p.small.muted', 'Touche un jeu pour l\'ajouter ou le retirer des onglets du bas. Tu peux en suivre plusieurs.'),
+    h('p.small.muted', window.PC ? 'Clique sur un jeu pour l\'ajouter ou le retirer du menu. Tu peux en suivre plusieurs.'
+      : 'Touche un jeu pour l\'ajouter ou le retirer des onglets du bas. Tu peux en suivre plusieurs.'),
     h('div.seg', { style: { flexWrap: 'wrap' } }, all.map((g) =>
       h('button' + (PREFS.games.includes(g.id) ? '.on' : ''), {
         onclick: () => {
@@ -60,7 +61,7 @@ async function renderSettings({ extra }) {
     accountSwitcher(epicA.list.map((x) => ({ id: x.accountId, name: x.name })), epicA.active,
       { use: epicUse, add: epicConnect, remove: epicDisconnect }, 'Ajouter un compte Epic'),
     h('p.small.muted', 'Les connexions se font sur les pages officielles : l\'app ne voit jamais tes mots de passe.'),
-    window.android ? discordSection() : null,
+    window.android || window.PC ? discordSection() : null,
     h('h2', 'Langue'),
     choice('lang', [['fr', 'Français'], ['en', 'English']]),
     h('p.small.muted', 'Les noms des skins, cartes et objets suivent aussi la langue choisie.'),
@@ -69,7 +70,8 @@ async function renderSettings({ extra }) {
     themes(false),
     h('p.small.muted', 'Clair'),
     themes(true),
-    NATIVE ? await appSection() : null, // Android et iPhone
+    NATIVE ? await appSection() : null, // Android, iPhone et PC
+    window.PC ? h('button.btn.ghost', { style: { marginTop: '10px' }, title: tr('Ouvre les Paramètres Windows'), onclick: () => call('settings', { page: 'windows' }) }, 'Paramètres Windows') : null,
   ];
 }
 
@@ -93,6 +95,7 @@ function discordSection() {
   const d = discordLink();
   const status = h('p.small.muted', d.token
     ? `Lié (ID ${d.id}) : le bot t'envoie aussi un MP quand un favori Valorant ou Fortnite est en boutique.`
+    : window.PC ? 'Une notification Windows te prévient quand un skin Valorant ou Fortnite que tu trackes arrive en boutique. Le bot Discord peut aussi t\'envoyer un MP : suis les 4 étapes.'
     : 'Ton téléphone te prévient quand un skin Valorant ou Fortnite que tu trackes arrive en boutique. Le bot Discord peut aussi t\'envoyer un MP : suis les 4 étapes.');
   const title = h('h2', 'Alertes Discord', h('span.small', { style: { marginLeft: '8px', fontWeight: 400, color: d.token ? 'var(--accent)' : 'var(--dim)' } },
     d.token ? '● Activé' : '○ Pas lié'));
@@ -115,7 +118,8 @@ function discordSection() {
     step('1. Tracke des skins : Boutique Valorant ou Fortnite › « Tracker un skin », puis l\'étoile ★ sur ceux que tu veux.'),
     step('2. Rejoins le serveur Discord Track Anything : le bot ne peut t\'écrire qu\'aux membres.'),
     h('button.btn', { style: { background: '#5865F2', color: '#fff' }, onclick: joinDiscord }, 'Rejoindre le serveur Discord'),
-    step('3. Copie ton ID Discord (Paramètres Discord › Avancés › Mode développeur, puis appui long sur ton profil › Copier l\'identifiant) et colle-le ici :'),
+    step(window.PC ? '3. Copie ton ID Discord (Paramètres Discord › Avancés › Mode développeur, puis clic droit sur ton profil › Copier l\'identifiant) et colle-le ici :'
+      : '3. Copie ton ID Discord (Paramètres Discord › Avancés › Mode développeur, puis appui long sur ton profil › Copier l\'identifiant) et colle-le ici :'),
     id,
     h('div.actions',
       h('button.btn.ghost', { onclick: run(async () => {
@@ -142,7 +146,8 @@ const newer = (a, b) => {
   return false;
 };
 // Releases de la plateforme : android-v2.2 (APK) ou ios-v2.2 (IPA).
-const TAG = window.android ? 'android-v' : 'ios-v';
+// Releases GitHub : android-v…, ios-v…, et v… pour le PC.
+const TAG = window.android ? 'android-v' : window.PC ? 'v' : 'ios-v';
 const GH_HEADERS = { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ManageEverything-Android' } };
 // Premier lancement d'une nouvelle version : nouveautés (notes de sa release GitHub, une ligne = un point), une seule fois.
 async function showChangelog(current) {
@@ -166,7 +171,7 @@ async function checkAndroidUpdate(manual = false) {
   if (!manual && await showChangelog(current).catch(() => false)) return; // hors ligne : réessayé au prochain lancement
   const releases = parseOk(await http('https://api.github.com/repos/jstlexium/track-anything/releases?per_page=20', GH_HEADERS));
   const last = releases.find((r) => (r.tag_name || '').startsWith(TAG));
-  const apk = last && (last.assets || []).find((a) => a.name.endsWith(window.android ? '.apk' : '.ipa'));
+  const apk = last && (last.assets || []).find((a) => a.name.endsWith(window.android ? '.apk' : window.PC ? '-Setup.exe' : '.ipa'));
   const latest = last && last.tag_name.slice(TAG.length);
   if (!apk || !newer(latest, current)) {
     if (manual) alert(tr('Tu as déjà la dernière version.'));
@@ -175,11 +180,12 @@ async function checkAndroidUpdate(manual = false) {
   const btn = h('button.btn', {
     onclick: async () => {
       // iPhone : l'IPA s'ouvre dans Safari, à installer avec ton app d'installation d'IPA.
-      if (!window.android) return call('open', { url: apk.browser_download_url });
+      if (!window.android && !window.PC) return call('open', { url: apk.browser_download_url });
       btn.disabled = true;
       btn.textContent = tr('Téléchargement…');
       try {
-        await call('installApk', { url: apk.browser_download_url });
+        // PC : l'app télécharge le setup, se ferme, l'installe en silencieux puis se relance.
+        await call(window.PC ? 'installSetup' : 'installApk', { url: apk.browser_download_url });
         btn.textContent = tr('Confirme l\'installation');
       } catch (e) {
         btn.disabled = false;

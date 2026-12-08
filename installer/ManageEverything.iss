@@ -1,6 +1,6 @@
 ﻿; Installeur de Track Anything (Inno Setup 6). Ne pas compiler à la main :
 ; install.ps1 compile l'app puis appelle ISCC avec /DAppVersion et /DSourceDir.
-; Le .NET et le Windows App SDK sont embarqués dans l'app (self-contained) : rien d'autre à installer.
+; App Rust (Tauri) : un seul exe, l'interface est dedans ; WebView2 vient avec Windows 10/11.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0.0"

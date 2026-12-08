@@ -1,0 +1,12 @@
+# Partie iPhone du plugin « native » (code Swift dans ios/) ; la partie Android est dans gen/android (NativePlugin.kt).
+[package]
+name = "tauri-plugin-native"
+version = "0.1.0"
+edition = "2021"
+links = "tauri-plugin-native"
+
+[dependencies]
+tauri = "2"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

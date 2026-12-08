@@ -9,7 +9,13 @@ function nativeReply(id, [value, error]) {
   ANDROID_WAIT.delete(id);
   if (p) error ? p.ko(new Error(error)) : p.ok(value);
 }
+// App Rust (Tauri) : window.TAURI ; window.PC = version PC (pages Windows), sinon téléphone (comme l'ancienne app).
+window.TAURI = window.__TAURI__;
+window.PC = !!window.TAURI && !/Android|iPhone|iPad/.test(navigator.userAgent);
+if (window.TAURI && /Android/.test(navigator.userAgent)) window.android = { tauri: true };
 const NATIVE = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native)
+  // App Rust (rust/) : l'erreur arrive en texte, remise en Error comme sur Android / iPhone.
+  || (window.TAURI && { postMessage: (m) => window.TAURI.core.invoke('native', { m }).catch((e) => { throw new Error(e); }) })
   || (window.android && {
     postMessage: (m) => new Promise((ok, ko) => {
       const id = ++androidSeq;
@@ -254,6 +260,17 @@ function openYouTube(id) {
     + '<style>html,body{margin:0;height:100%;background:#000;display:flex;align-items:center}iframe{border:0;width:100%;aspect-ratio:16/9}</style>'
     + `</head><body><iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen `
     + 'referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>';
+  if (window.PC) {
+    // PC : la page de l'app a une origine, YouTube accepte l'iframe ici ; voile par-dessus tout (même une fiche ouverte).
+    const veil = h('div', { style: { position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,.85)', display: 'flex', alignItems: 'center', justifyContent: 'center' } },
+      h('iframe', { src, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowFullscreen: true, referrerPolicy: 'strict-origin-when-cross-origin',
+        style: { border: 0, width: 'min(90vw, 160vh)', aspectRatio: '16/9', borderRadius: '10px' } }));
+    const close = (e) => { if (e.type === 'click' ? e.target === veil : e.key === 'Escape') { veil.remove(); removeEventListener('keydown', close); } };
+    veil.onclick = close;
+    addEventListener('keydown', close);
+    document.body.append(veil);
+    return Promise.resolve();
+  }
   return call('video', { html }).catch(() => call('open', { url: 'https://www.youtube.com/watch?v=' + id }));
 }
 
@@ -285,11 +302,11 @@ const state = { game: null, tab: null, token: 0 };
 const $ = (id) => document.getElementById(id);
 
 /** Onglets du bas : les jeux cochés dans les Réglages, dans l'ordre choisi (appui long + glisser), puis les Réglages. */
-const shownGames = () => [...PREFS.games, 'settings'].map((id) => GAMES.find((g) => g.id === id)).filter(Boolean);
+const shownGames = () => [...GAMES.filter((g) => g.pc).map((g) => g.id), ...PREFS.games, 'settings'].map((id) => GAMES.find((g) => g.id === id)).filter(Boolean);
 
 /** Appui long (400 ms) sur un onglet de jeu, puis glisser : change sa place ; ordre gardé dans PREFS.games. */
 function dragTab(btn, game) {
-  if (game.id === 'settings') return;
+  if (game.id === 'settings' || game.pc) return;
   let timer = 0;
   let dragging = false;
   let moved = false;
@@ -342,6 +359,9 @@ function renderTabs() {
     dragTab(b, g);
     return b;
   });
+  // PC : titres de groupe dans le menu de gauche (réglages du PC, puis jeux).
+  const nPc = GAMES.filter((g) => g.pc).length;
+  if (nPc) tabs.splice(nPc, 0, h('div.sep', 'JEUX')), tabs.unshift(h('div.sep', 'MON PC'));
   // Jeux cachés : « + Ajouter » avant Réglages, sinon on croit qu'il n'y a que les jeux affichés.
   if (shownGames().length < GAMES.length) tabs.splice(-1, 0, h('button', { onclick: () => go('settings') }, h('span.ic', '+'), 'Ajouter'));
   $('tabs').replaceChildren(...tabs);
@@ -377,10 +397,12 @@ async function refresh(force = false) {
   const token = ++state.token;
   const main = $('main');
   const extra = $('extra');
-  extra.replaceChildren(h('button.chip', { onclick: () => refresh(true) }, '↻'));
+  // PC : bouton « Actualiser » de la barre d'outils de l'ancienne app.
+  extra.replaceChildren(h('button.chip', { onclick: () => refresh(true) }, window.PC ? [h('i.ic-f', ''), 'Actualiser'] : '↻'));
   applyZoom(extra);
   main.replaceChildren(spinner());
   window.scrollTo(0, 0);
+  main.scrollTop = 0; // PC : c'est <main> qui défile
   const live = () => token === state.token;
   try {
     const nodes = await state.tab.render({ force, live, extra });
@@ -391,6 +413,15 @@ async function refresh(force = false) {
 }
 
 async function start() {
+  // Téléphone, premier lancement de l'app Rust : reprend le stockage de l'ancienne app (favoris, comptes, réglages), puis recharge.
+  if (window.TAURI && !window.PC && !localStorage.getItem('ls-migrated')) {
+    try {
+      const old = await call('legacyStorage');
+      for (const [k, v] of Object.entries(old || {})) if (localStorage.getItem(k) == null) localStorage.setItem(k, v);
+    } catch { /* rien à reprendre */ }
+    localStorage.setItem('ls-migrated', '1');
+    return location.reload();
+  }
   // Premier lancement : jeux installés sur le téléphone (Android). Valorant n'a pas de version mobile : toujours gardé.
   if (!PREFS.scanned) {
     try {
