@@ -45,8 +45,9 @@ const Riot = {
   async session(interactive = false, token = null) {
     if (!token && this.s && this.s.exp > Date.now() + 60e3) return this.s;
     // PC : un compte ajouté depuis le Riot Client se relit toujours là (pas de cookies Riot pour lui).
+    // Sans puuid : si un autre compte est ouvert dans le Riot Client, l'app passe dessus (il devient le compte actif).
     const cur = window.PC && !token && !interactive ? await this.accounts().then((a) => a.list.find((x) => x.puuid === a.active)) : null;
-    const t = token || (cur && cur.client ? await riotClientToken(cur.puuid) : await call('riotAuth', { interactive }));
+    const t = token || (cur && cur.client ? await riotClientToken() : await call('riotAuth', { interactive }));
     const auth = { Authorization: 'Bearer ' + t.access_token };
     const json = { ...auth, 'Content-Type': 'application/json' };
     const [ent, info, version] = await Promise.all([
@@ -96,6 +97,8 @@ const Riot = {
     const acc = a.list.find((x) => x.puuid === puuid);
     if (!acc) return this.session();
     this.s = null;
+    // Choix explicite d'un compte Riot Client : refuse s'il n'est pas celui ouvert dans le client.
+    if (acc.client && window.PC) return this.session(false, await riotClientToken(puuid));
     await call('riotCookies', { set: acc.cookies || null });
     a.active = puuid;
     await this.save(a);
@@ -714,6 +717,8 @@ function cosmeticSheet(st, g, cosmetics, draw) {
 
 // ======================= Carrière =======================
 let cCat = null;
+const careerFresh = new Map(); // fichier → « Riot limite » de la mise à jour qui vient de finir
+const careerJobs = {}; // fichier → mise à jour en cours
 async function careerCatalog() {
   if (cCat) return cCat;
   const q = `?language=${V.lang}`;
@@ -872,18 +877,24 @@ async function careerBody(s, me) {
         }
       }
     };
-    // Toujours limité (la limite de Riot dure ~40 s) : rang gardé en cache, si on a déjà vu ce joueur.
-    let mmrLimited = false;
-    const mmr = await getRetry(`${s.pd}/mmr/v1/players/${me}`, ph)
-      .catch((e) => { if (e.status === 429 && saved.mmr) { mmrLimited = true; return saved.mmr; } throw e; });
-    saved.mmr = mmr;
-    const rank = rankInfo(mmr, c);
-    const [xp, mastery] = await Promise.all([
-      Riot.get(`${s.pd}/account-xp/v1/players/${me}`).catch(() => null),
-      Riot.get(`${s.pd}/bloomline/v0/players/${me}`).catch(() => null),
-    ]);
-    // Autre joueur : account-xp répond 403 → niveau lu dans ses parties (accountLevel), gardé dans le cache.
-    if (xp && xp.Progress) saved.level = xp.Progress.Level;
+    let xp = null;
+    const update = async () => {
+      // Toujours limité (la limite de Riot dure ~40 s) : rang gardé en cache, si on a déjà vu ce joueur.
+      let mmrLimited = false;
+      saved.mmr = await getRetry(`${s.pd}/mmr/v1/players/${me}`, ph)
+        .catch((e) => { if (e.status === 429 && saved.mmr) { mmrLimited = true; return saved.mmr; } throw e; });
+      let mastery;
+      [xp, mastery] = await Promise.all([
+        Riot.get(`${s.pd}/account-xp/v1/players/${me}`).catch(() => null),
+        Riot.get(`${s.pd}/bloomline/v0/players/${me}`).catch(() => null),
+      ]);
+      // Autre joueur : account-xp répond 403 → niveau lu dans ses parties (accountLevel), gardé dans le cache.
+      if (xp && xp.Progress) saved.level = xp.Progress.Level;
+      if (mastery) saved.mastery = mastery;
+      const lim = mmrLimited || await loadMatches(0);
+      await writeJson(file, saved);
+      return lim;
+    };
 
     const loadMatches = async (startIndex) => {
       if (startIndex) waited = 0; // « Charger plus » : nouvelle réserve d'attente
@@ -924,7 +935,18 @@ async function careerBody(s, me) {
       await writeJson(file, saved);
       return limited;
     };
-    const limited = mmrLimited || await loadMatches(0);
+    // Déjà vu : cache affiché tout de suite, Riot relu en arrière-plan puis l'onglet redessiné (depuis le cache à jour).
+    let limited = careerFresh.get(file) || false;
+    const fresh = careerFresh.delete(file);
+    if (!saved.mmr) limited = await update();
+    else if (!fresh && !careerJobs[file]) {
+      const tok = state.token;
+      careerJobs[file] = update()
+        .then((lim) => { if (tok === state.token) { careerFresh.set(file, lim); refresh(); } })
+        .catch(() => {}).finally(() => { delete careerJobs[file]; });
+    }
+    const { mmr, mastery } = saved;
+    const rank = rankInfo(mmr, c);
     if (window.PC) return pcCareer({ s, me, c, saved, mmr, rank, mastery, limited, loadMatches, onConsole });
 
     const cur = c.tier(c.currentAct, rank.tier);

@@ -262,7 +262,8 @@ async function showChangelog(current) {
   return true;
 }
 // manual : bouton des Réglages ; dit aussi « à jour », et les erreurs remontent à l'appelant.
-async function checkAndroidUpdate(manual = false) {
+// quiet : revérification périodique, allume seulement le bouton « Mise à jour » de la barre du haut.
+async function checkAndroidUpdate(manual = false, quiet = false) {
   const current = await call('version').catch(() => null);
   if (!current || !/^\d/.test(current)) { // build local « dev » : rien à comparer
     if (manual) alert(tr('Version de développement : pas de mise à jour.'));
@@ -295,6 +296,17 @@ async function checkAndroidUpdate(manual = false) {
       }
     },
   }, 'Mettre à jour');
-  openSheet(h('h3', 'Mise à jour disponible'), h('p.muted', `Version ${latest} (installée : ${current})`), btn);
+  const show = () => openSheet(h('h3', 'Mise à jour disponible'), h('p.muted', `Version ${latest} (installée : ${current})`), btn);
+  // Bouton toujours visible en haut (menu principal) tant que la mise à jour n'est pas faite : peu de gens vont dans les Réglages.
+  const upd = $('upd');
+  upd.hidden = false;
+  upd.lastChild.textContent = tr('Mise à jour');
+  upd.title = `${tr('Mise à jour disponible')} : ${latest}`;
+  upd.onclick = show;
+  if (!quiet) show();
 }
-if (NATIVE) setTimeout(() => checkAndroidUpdate().catch(() => {}), 2000);
+if (NATIVE) {
+  setTimeout(() => checkAndroidUpdate().catch(() => {}), 2000);
+  // PC : l'app reste des jours dans la zone de notification ; revérifiée toutes les 6 h (sans rouvrir la fiche).
+  setInterval(() => checkAndroidUpdate(false, true).catch(() => {}), 6 * 3600e3);
+}

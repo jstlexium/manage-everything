@@ -95,11 +95,12 @@ class HttpError extends Error {
 
 /** Requête sans CORS (faite par l'app) : {status, text}. */
 function http(url, { method = 'GET', headers = {}, body = null } = {}) {
-  return call('http', { url, method, headers, body });
+  // url gardée : affichée sous une erreur (overlay) pour savoir quel appel a échoué.
+  return call('http', { url, method, headers, body }).then((r) => ({ ...r, url }));
 }
 
 function parseOk(r) {
-  if (r.status < 200 || r.status >= 300) throw new HttpError(r.status, r.text);
+  if (r.status < 200 || r.status >= 300) throw Object.assign(new HttpError(r.status, r.text), { url: r.url });
   return JSON.parse(r.text);
 }
 
@@ -301,6 +302,7 @@ function youtubeButton(query, preferChannel, label = '▶ Présentation YouTube'
 // ---- Navigation : un jeu par onglet du bas, des sous-onglets en haut ----
 const GAMES = [];
 const state = { game: null, tab: null, token: 0 };
+const shownPages = new WeakMap(); // onglet → nœuds de sa dernière page, montrés tout de suite au retour
 const $ = (id) => document.getElementById(id);
 
 /** Onglets du bas : les jeux cochés dans les Réglages, dans l'ordre choisi (appui long + glisser), puis les Réglages. */
@@ -405,13 +407,23 @@ async function refresh(force = false) {
   // PC : bouton « Actualiser » de la barre d'outils de l'ancienne app.
   extra.replaceChildren(h('button.chip', { onclick: () => refresh(true) }, window.PC ? [h('i.ic-f', ''), 'Actualiser'] : '↻'));
   applyZoom(extra);
-  main.replaceChildren(spinner());
-  window.scrollTo(0, 0);
-  main.scrollTop = 0; // PC : c'est <main> qui défile
+  // Onglet déjà vu pendant cette session : sa dernière page reste affichée pendant le rechargement (pas de roue).
+  const tab = state.tab;
+  const last = !force && shownPages.get(tab);
+  const again = last && main.contains(last[0]); // même onglet redessiné (ex. mise à jour finie) : on garde le défilement
+  if (!again) {
+    main.replaceChildren(...(last || [spinner()]));
+    window.scrollTo(0, 0);
+    main.scrollTop = 0; // PC : c'est <main> qui défile
+  }
   const live = () => token === state.token;
   try {
-    const nodes = await state.tab.render({ force, live, extra });
-    if (live()) main.replaceChildren(...[nodes].flat(Infinity).filter(Boolean));
+    const nodes = [await tab.render({ force, live, extra })].flat(Infinity).filter(Boolean);
+    if (!live()) return;
+    const top = main.scrollTop;
+    main.replaceChildren(...nodes);
+    if (last) main.scrollTop = top;
+    shownPages.set(tab, nodes);
   } catch (e) {
     if (live()) main.replaceChildren(errorBox(e), h('div.center', h('button.btn.ghost', { onclick: () => refresh(true) }, 'Réessayer')));
   }

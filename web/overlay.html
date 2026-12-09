@@ -91,7 +91,8 @@ async function loop() {
     next = out.next;
     nodes = out.nodes;
   } catch (e) {
-    nodes = h('div.empty', h('p', needsLogin(e) ? 'Connecte ton compte Riot dans Track Anything.' : errorText(e)));
+    nodes = h('div.empty', h('p', needsLogin(e) ? 'Connecte ton compte Riot dans Track Anything.' : errorText(e)),
+      e.url && h('p.small.muted', e.url.split('?')[0]));
   }
   const y = $('main').scrollTop;
   $('main').replaceChildren(...[nodes].flat(Infinity).filter(Boolean));

@@ -36,6 +36,12 @@ img { display: block; max-width: 100%; }
 #discord { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 999px;
   background: #5865F2; color: #fff; font-size: 15px; font-weight: 750; box-shadow: 0 4px 16px rgba(88,101,242,.45); }
 #discord img { width: 24px; height: 18px; }
+#upd { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 999px;
+  background: var(--accent); color: var(--onaccent); font-size: 15px; font-weight: 750; }
+#upd[hidden] { display: none; }
+#upd .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: upd 1.4s ease-in-out infinite; }
+@keyframes upd { 50% { opacity: .25; } }
+@media (max-width: 420px) { #upd { padding: 0 12px; font-size: 13px; } }
 #extra { display: flex; gap: 8px; align-items: center; min-width: 0; width: 100%; justify-content: flex-end; }
 #extra .chip { white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 #sub { position: sticky; top: var(--headh, calc(64px + var(--safe-top))); z-index: 4; display: flex; gap: 6px; overflow-x: auto;

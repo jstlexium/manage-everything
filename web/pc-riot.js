@@ -20,7 +20,8 @@ if (window.PC) (() => {
   async function friends() {
     if (!me) me = (await local('/chat/v1/session').catch(() => ({}))).puuid || null;
     const [f, p] = await Promise.all([local('/chat/v4/friends'), local('/chat/v4/presences')]);
-    const online = new Map((p.presences || []).filter((x) => x.puuid && x.state && x.state !== 'offline').map((x) => [x.puuid, x]));
+    // Seuls chat / away / dnd sont en ligne : « mobile » (et le reste) = hors ligne, même si Riot laisse product league_of_legends.
+    const online = new Map((p.presences || []).filter((x) => x.puuid && ['chat', 'away', 'dnd'].includes(x.state)).map((x) => [x.puuid, x]));
     return (f.friends || []).filter((x) => x.puuid && x.pid).map((x) => {
       const pr = online.get(x.puuid);
       return { puuid: x.puuid, pid: x.pid, name: x.game_name || '?', tag: x.game_tag || '', online: !!pr, state: pr ? pr.state : 'offline', status: pr ? status(pr) : tr('Hors ligne') };

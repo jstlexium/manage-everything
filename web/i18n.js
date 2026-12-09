@@ -54,7 +54,7 @@ const EN = {
   'Acte actuel': 'Current act', 'Tous les actes': 'All acts (lifetime)', 'Aucune partie classée sur cette période.': 'No ranked matches in this period.',
 'Dégâts / manche': 'Damage / round', 'Victoires %': 'Win %', 'V / D': 'W / L',
   'Présentation': 'Showcase',
-  'Mise à jour disponible': 'Update available', 'Mettre à jour': 'Update', 'Téléchargement…': 'Downloading…',
+  'Mise à jour disponible': 'Update available', 'Mise à jour': 'Update', 'Mettre à jour': 'Update', 'Téléchargement…': 'Downloading…',
   'Confirme l\'installation': 'Confirm the install',
   'Application': 'App', 'Rechercher une mise à jour': 'Check for updates', 'Tu as déjà la dernière version.': 'You already have the latest version.',
   'Version de développement : pas de mise à jour.': 'Development build: no updates.',

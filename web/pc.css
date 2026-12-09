@@ -196,8 +196,9 @@ html.pc .vcell .v { font-size: 15px; font-weight: 700; color: var(--text); white
 html.pc .vhero { position: relative; height: 184px; flex: none; border-radius: 12px; overflow: hidden; background: #0f1923; color: #fff;
   display: grid; grid-template-columns: 1fr auto auto; gap: 24px; align-items: center; padding: 18px 22px; }
 html.pc .vhero > img.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-html.pc .vhero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #0f1923e6, #0f192399 55%, #0f1923f2); }
-html.pc .vhero > div { position: relative; min-width: 0; }
+/* z-index : sinon l'image (après ::before dans le DOM) recouvre le voile */
+html.pc .vhero::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, #0f1923e6, #0f192399 55%, #0f1923f2); }
+html.pc .vhero > div { position: relative; z-index: 2; min-width: 0; text-shadow: 0 1px 3px #000c; }
 html.pc .vhero .nm { font: 700 26px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html.pc .vhero .ttl { font-size: 13px; color: #ff4655; margin-top: 2px; }
 html.pc .vhero .lv { display: flex; gap: 10px; align-items: center; margin-top: 6px; font-size: 12px; color: #ffffffcc; }
@@ -209,7 +210,7 @@ html.pc .vhero .rk img.ic { width: 84px; height: 84px; object-fit: contain; }
 html.pc .vhero .rk .tn { font: 700 22px var(--display); }
 html.pc .vhero .rk .rr { font-size: 13px; font-weight: 600; margin: 2px 0 6px; }
 html.pc .vhero .rk .bar { width: 150px; }
-html.pc .vhero .pk { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 110px; padding: 10px 14px; border-radius: 10px; background: #ffffff26; text-align: center; }
+html.pc .vhero .pk { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 110px; padding: 10px 14px; border-radius: 10px; background: #0f1923b3; backdrop-filter: blur(6px); text-align: center; }
 html.pc .vhero .pk img { width: 46px; height: 46px; object-fit: contain; }
 html.pc .vhero .pk .tn { font-size: 14px; font-weight: 600; }
 html.pc .vhero .pk .act { font-size: 10px; color: #ffffff99; max-width: 130px; }
