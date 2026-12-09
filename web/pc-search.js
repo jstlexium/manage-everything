@@ -28,8 +28,6 @@ if (window.PC) (() => {
     ['Applications de démarrage de Windows', 'Ouvre les Paramètres Windows', 'Windows', 'ms-settings:startupapps', 'startup démarrage'],
     ['Boutique Fortnite', 'Toute la boutique du jour, mise à jour à minuit UTC', 'Jeux', 'fortnite', 'fortnite shop skins vbucks v-bucks'],
     ['Boutique Valorant', 'Tes 4 skins du jour, packs et marché nocturne', 'Jeux', 'valorant', 'valorant riot shop skins vp marché nocturne night market'],
-    ['Wuthering Waves', 'Bannières en cours, à venir et version du jeu', 'Jeux', 'wuwa', 'wuwa gacha bannière banner convene invocation'],
-    ['Zenless Zone Zero', 'Bannières en cours, à venir et version du jeu', 'Jeux', 'zzz', 'zzz gacha bannière banner signal search recherche agent w-engine'],
     ['Paramètres son de Windows', 'Ouvre les Paramètres Windows', 'Windows', 'ms-settings:sound', 'audio'],
     ['Mélangeur de volume de Windows', 'Ouvre les Paramètres Windows', 'Windows', 'ms-settings:apps-volume', 'audio'],
     ["Paramètres d'affichage de Windows", 'Ouvre les Paramètres Windows', 'Windows', 'ms-settings:display', 'écran'],

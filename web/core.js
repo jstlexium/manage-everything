@@ -358,10 +358,8 @@ function go(gameId, tabId) {
 
 function renderTabs() {
   const tabs = shownGames().map((g) => {
-    // Jeux cachés : pastille « +N » sur Réglages, où on les ajoute (Mes jeux, en haut).
-    const hidden = g.id === 'settings' && !window.PC && GAMES.length - shownGames().length;
     const b = h('button' + (g === state.game ? '.on' : ''), { onclick: () => go(g.id) },
-      h('span.ic', g.glyph || img('icons/' + g.id + '.png')), hidden ? h('span.nb', '+' + hidden) : null, g.label);
+      h('span.ic', g.glyph || img('icons/' + g.id + '.png')), g.label);
     b.dataset.game = g.id;
     dragTab(b, g);
     return b;
@@ -405,7 +403,7 @@ async function refresh(force = false) {
   const main = $('main');
   const extra = $('extra');
   // PC : bouton « Actualiser » de la barre d'outils de l'ancienne app.
-  extra.replaceChildren(h('button.chip', { onclick: () => refresh(true) }, window.PC ? [h('i.ic-f', ''), 'Actualiser'] : '↻'));
+  extra.replaceChildren(h('button.chip.rf', { onclick: () => refresh(true) }, window.PC ? [h('i.ic-f', ''), 'Actualiser'] : '↻'));
   applyZoom(extra);
   // Onglet déjà vu pendant cette session : sa dernière page reste affichée pendant le rechargement (pas de roue).
   const tab = state.tab;

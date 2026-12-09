@@ -72,8 +72,6 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
     // Jeux mobiles installés (ids des onglets) ; paquets déclarés dans <queries> du manifeste.
     @Command fun installedGames(invoke: Invoke) = reply(invoke, listOf(
         "fortnite" to "com.epicgames.fortnite",
-        "wuwa" to "com.kurogame.wutheringwaves.global",
-        "zzz" to "com.HoYoverse.Nap",
     ).filter { (_, pkg) -> try { activity.packageManager.getPackageInfo(pkg, 0); true } catch (_: Exception) { false } }.map { it.first }, null)
 
     @Command fun secretGet(invoke: Invoke) = bg(invoke) { reply(invoke, secretGet(args(invoke).optString("key")), null) }

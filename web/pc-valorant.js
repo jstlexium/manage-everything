@@ -112,8 +112,6 @@ async function pcCareer({ s, me, c, saved, mmr, rank, mastery, limited, loadMatc
   }
 
   // ---- Statistiques : plateforme, période, mode ----
-  const actStart = (c.season[c.currentAct] || {}).start || 0;
-  const lifetime = () => localStorage.getItem('val-career-period') === 'all';
   const queueOf = () => localStorage.getItem('val-career-queue') || 'ranked';
   const ranked = (m) => /competitive/.test(m.queue);
   const select = (opts, value, change) => {
@@ -128,7 +126,8 @@ async function pcCareer({ s, me, c, saved, mmr, rank, mastery, limited, loadMatc
   const days = h('div.vdays');
   const draw = () => {
     const q = queueOf();
-    const matches = saved.matches.filter((m) => (lifetime() || m.start >= actStart)
+    const act = careerAct(c);
+    const matches = saved.matches.filter((m) => inCareerAct(c, act, m)
       && (q === 'all' || (q === 'ranked' ? ranked(m) : q === 'unrated' ? !ranked(m) : m.queue === q)));
     // Le deathmatch fausse victoires et ACS : compté seulement s'il est choisi exprès.
     const counted = q === 'all' ? matches.filter((m) => !isDm(m)) : matches;
@@ -138,7 +137,7 @@ async function pcCareer({ s, me, c, saved, mmr, rank, mastery, limited, loadMatc
     let wr = vStats.win(counted);
     let avg = n ? `${(counted.reduce((t, m) => t + m.kills, 0) / n).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} / ${(counted.reduce((t, m) => t + m.deaths, 0) / n).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} / ${(counted.reduce((t, m) => t + m.assists, 0) / n).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} en moyenne` : '';
     // Classé : parties et victoires comptées par Riot pour chaque acte (au-delà des 100 parties lues).
-    const rows = Object.entries(compSeasons(mmr)).filter(([k, v]) => lifetime() || (v.SeasonID || k) === c.currentAct).map(([, v]) => v);
+    const rows = Object.entries(compSeasons(mmr)).filter(([k, v]) => !act || (v.SeasonID || k) === act).map(([, v]) => v);
     const actGames = rows.reduce((t, v) => t + (v.NumberOfGames || 0), 0);
     if (q === 'ranked' && actGames > n) {
       const actWins = rows.reduce((t, v) => t + (v.NumberOfWinsWithPlacements || v.NumberOfWins || 0), 0);
@@ -207,7 +206,7 @@ async function pcCareer({ s, me, c, saved, mmr, rank, mastery, limited, loadMatc
   const loading = h('div.load');
   out.push(h('div.vstathd', h('div.vsec', 'STATISTIQUES'),
     select([['pc', 'PC'], ['console', 'Console']], onConsole ? 'console' : 'pc', (v) => { localStorage.setItem('val-platform', v); refresh(); }),
-    select([['act', c.currentAct ? `Acte actuel · ${c.act(c.currentAct)}` : 'Acte actuel'], ['all', 'Tous les actes']], lifetime() ? 'all' : 'act',
+    select(careerPeriods(c, mmr, saved.matches), localStorage.getItem('val-career-period') || 'act',
       (v) => { localStorage.setItem('val-career-period', v); draw(); }),
     select([['ranked', 'Classé'], ['unrated', 'Non classé (tous les autres modes)'], ...queues.map((x) => [x, c.queueName(x)]), ['all', 'Tous les modes']],
       queueOf(), (v) => { localStorage.setItem('val-career-queue', v); draw(); }),
@@ -289,7 +288,7 @@ function pcLive({ s, c, cat, match, map, inGame, id, raw, party, key, names, que
     const agent = c.agent[(p.CharacterID || '').toLowerCase()] || {};
     const locked = inGame || p.CharacterSelectionState === 'locked';
     const hidden = ident.Incognito && !me;
-    const nameText = names[p.Subject] || (hidden && agent.name ? agent.name : 'Nom caché');
+    const nameText = hidden ? agent.name || 'Joueur caché' : names[p.Subject] || 'Nom caché';
     let sub = !agent.name ? 'Choix en cours' : locked ? agent.name : `${agent.name} (pas verrouillé)`;
     if (hidden) sub = locked ? 'Nom caché' : 'Pas verrouillé';
     if (!(ident.HideAccountLevel && !me) && ident.AccountLevel) sub += ` · Niveau ${ident.AccountLevel}`;

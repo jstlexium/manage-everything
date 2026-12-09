@@ -21,7 +21,10 @@ function accountSwitcher(list, active, actions, addLabel = 'Ajouter un compte') 
 }
 
 const DISCORD_INVITE = 'https://discord.gg/u7thkYxHq4';
-const joinDiscord = () => call('open', { url: DISCORD_INVITE }).catch(() => window.open(DISCORD_INVITE, '_blank'));
+const openUrl = (url) => call('open', { url }).catch(() => window.open(url, '_blank'));
+const joinDiscord = () => openUrl(DISCORD_INVITE);
+// Nos réseaux : comptes officiels Track Anything (Réglages PC et téléphone).
+const X_URL = 'https://x.com/trackanyything';
 
 // Téléphone : réglages en groupes (jeux, comptes, Discord, apparence, application), façon Réglages iOS / Android.
 async function renderSettings(ctx) {
@@ -77,6 +80,8 @@ async function renderSettings(ctx) {
       h('button', { onclick: joinDiscord }, 'Rejoindre')),
     window.android ? h('details.set-card.alerts', h('summary', h('b', 'Alertes Discord en MP'),
       h('small', discordLink().token ? '● Activé' : '○ Pas lié')), discordSection().slice(1)) : null,
+    ...group('Nos réseaux',
+      row('icons/x.svg', 'X (Twitter)', '@trackanyything', h('button.btn.small', { onclick: () => openUrl(X_URL) }, 'Suivre'))),
     ...group('Comptes',
       ...accounts('icons/valorant.png', riotA.list.map((x) => ({ id: x.puuid, name: x.player, expired: x.puuid === riotA.active && !riot })), riotA.active,
         { use: (id) => Riot.use(id), add: () => Riot.add(), remove: (id) => Riot.remove(id) }, 'Ajouter un compte Riot'),
@@ -128,6 +133,10 @@ async function renderSettingsPc({ extra }) {
     accountSwitcher(epicA.list.map((x) => ({ id: x.accountId, name: x.name })), epicA.active,
       { use: epicUse, add: epicConnect, remove: epicDisconnect }, 'Ajouter un compte Epic'),
     h('p.small.muted', 'Les connexions se font sur les pages officielles : l\'app ne voit jamais tes mots de passe.'),
+    h('h2', 'Nos réseaux'),
+    h('div.seg', { style: { flexWrap: 'wrap' } },
+      h('button', { onclick: joinDiscord }, 'Discord'),
+      h('button', { onclick: () => openUrl(X_URL) }, 'X (Twitter) · @trackanyything')),
     window.android || window.PC ? discordSection() : null,
     window.PC ? await overlaySection() : null,
     h('h2', 'Langue'),
@@ -256,9 +265,10 @@ async function showChangelog(current) {
   const notes = (rel.body || '').split('\n').map((l) => l.trim().replace(/^[-*•]\s*/, '')).filter(Boolean);
   localStorage.setItem('last-version', current);
   if (!notes.length) return;
-  openSheet(h('h3', `Nouveautés de la version ${current}`),
-    h('ul.changelog', notes.map((n) => h('li', n))),
-    h('button.btn', { onclick: closeSheet }, 'OK'));
+  openSheet(h('div.news-hd', h('div.news-ring', h('img', { src: 'icons/logo.png', alt: '' })),
+      h('span.news-pill', 'Nouveautés'), h('div.news-ver', `Version ${current}`)),
+    h('ol.changelog', notes.map((n, i) => h('li', h('span.news-n', String(i + 1)), h('span', n)))),
+    h('div.news-foot', h('button.btn', { onclick: closeSheet }, "C'est parti")));
   return true;
 }
 // manual : bouton des Réglages ; dit aussi « à jour », et les erreurs remontent à l'appelant.

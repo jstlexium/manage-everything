@@ -792,6 +792,23 @@ function compSeasons(mmr) {
   return pick('competitive') || pick('console_competitive') || {};
 }
 
+/** Acte choisi pour les stats de carrière : null = tous les actes, sinon id de l'acte ('act' = acte en cours). */
+function careerAct(c) {
+  const p = localStorage.getItem('val-career-period') || 'act';
+  return p === 'all' ? null : p !== 'act' && c.season[p] ? p : c.currentAct;
+}
+const inCareerAct = (c, id, m) => !id || (c.season[id] && m.start >= c.season[id].start && m.start < c.season[id].end);
+
+/** Choix de période : tous les actes, acte actuel, puis chaque acte passé du plus récent au premier joué par le compte. */
+function careerPeriods(c, mmr, matches) {
+  const now = Date.now();
+  const played = [...Object.entries(compSeasons(mmr)).map(([k, v]) => (c.season[v.SeasonID || k] || {}).start), ...matches.map((m) => m.start)].filter(Boolean);
+  const first = played.length ? Math.min(...played) : now;
+  const past = Object.entries(c.season).filter(([id, s]) => s.type.endsWith('Act') && id !== c.currentAct && s.start <= now && s.end > first)
+    .sort((a, b) => b[1].start - a[1].start).map(([id]) => [id, c.act(id)]);
+  return [['all', 'Tous les actes'], ['act', c.currentAct ? `Acte actuel · ${c.act(c.currentAct)}` : 'Acte actuel'], ...past];
+}
+
 /** Rang actuel et pic d'après une réponse mmr/v1/players. */
 function rankInfo(mmr, c) {
   const seasons = compSeasons(mmr);
@@ -891,11 +908,17 @@ async function careerBody(s, me) {
       // Autre joueur : account-xp répond 403 → niveau lu dans ses parties (accountLevel), gardé dans le cache.
       if (xp && xp.Progress) saved.level = xp.Progress.Level;
       if (mastery) saved.mastery = mastery;
-      const lim = mmrLimited || await loadMatches(0);
+      // Stats sur tout l'historique gardé par Riot : toutes les pages lues d'un coup (parties déjà en cache non redemandées).
+      let lim = mmrLimited;
+      for (let i = 0; !lim; i += 20) {
+        lim = await loadMatches(i);
+        if (i + 20 >= histTotal) break;
+      }
       await writeJson(file, saved);
       return lim;
     };
 
+    let histTotal = 0, compSeen = 0;
     const loadMatches = async (startIndex) => {
       if (startIndex) waited = 0; // « Charger plus » : nouvelle réserve d'attente
       // 404 RESOURCE_NOT_FOUND = aucune partie sur cette plateforme (ex. Console sans partie console) : historique vide.
@@ -903,7 +926,10 @@ async function careerBody(s, me) {
       const hist = await getRetry(`${s.pd}/match-history/v1/history/${me}?startIndex=${startIndex}&endIndex=${startIndex + 20}`, ph)
         .catch((e) => { if (e.status === 404) return { History: [], Total: 0 }; if (e.status === 429) return null; throw e; });
       if (!hist) return true;
-      const compStart = saved.matches.filter((m) => /competitive/.test(m.queue)).length * (startIndex ? 1 : 0);
+      histTotal = (hist.History || []).length ? hist.Total || 0 : 0; // page vide : fin de l'historique
+      if (!startIndex) compSeen = 0;
+      const compStart = compSeen; // index dans competitiveupdates = parties classées des pages précédentes
+      compSeen += (hist.History || []).filter((x) => onConsole || x.QueueID === 'competitive').length;
       const updates = await Riot.get(`${s.pd}/mmr/v1/players/${me}/competitiveupdates?startIndex=${compStart}&endIndex=${compStart + 20}${onConsole ? '' : '&queue=competitive'}`, ph).catch(() => null);
       const rr = {};
       for (const u of (updates && updates.Matches) || []) if (u.TierAfterUpdate > 0) rr[u.MatchID] = u.RankedRatingEarned;
@@ -930,7 +956,7 @@ async function careerBody(s, me) {
       };
       await Promise.all([worker(), worker(), worker(), worker()]);
       for (const [id, earned] of Object.entries(rr)) if (known[id] && known[id].rr == null) known[id].rr = earned;
-      saved.matches = Object.values(known).sort((a, b) => b.start - a.start).slice(0, 100);
+      saved.matches = Object.values(known).sort((a, b) => b.start - a.start); // pas de plafond : les parties lues restent, « Tous les actes » s'enrichit avec le temps
       saved.total = Math.max(hist.Total || 0, saved.matches.length);
       await writeJson(file, saved);
       return limited;
@@ -968,15 +994,13 @@ async function careerBody(s, me) {
           h('div.stat', h('div.k', 'Victoires (acte)'), h('div.v', rank.info.NumberOfWinsWithPlacements || rank.info.NumberOfWins || 0)),
           h('div.stat', h('div.k', 'Parties (acte)'), h('div.v', rank.info.NumberOfGames || 0)))),
     ];
-    // Période : acte en cours ou tous les actes (lifetime). Stats façon tracker sur les parties classées gardées en cache (100 max) ;
+    // Période : tous les actes (lifetime), acte en cours ou n'importe quel acte passé. Stats façon tracker sur les parties classées gardées en cache (100 max) ;
     // victoires et parties classées comptées par Riot pour chaque acte (vrai lifetime, au-delà des 100 parties lues).
-    const actStart = (c.season[c.currentAct] || {}).start || 0;
-    const lifetime = () => localStorage.getItem('val-career-period') === 'all';
-    const inPeriod = (m) => lifetime() || m.start >= actStart;
+    const inPeriod = (m) => inCareerAct(c, careerAct(c), m);
     const statsBox = h('div');
     const drawStats = () => {
       const comp = saved.matches.filter((m) => /competitive/.test(m.queue) && inPeriod(m));
-      const rows = Object.entries(compSeasons(mmr)).filter(([k, v]) => lifetime() || (v.SeasonID || k) === c.currentAct).map(([, v]) => v);
+      const rows = Object.entries(compSeasons(mmr)).filter(([k, v]) => !careerAct(c) || (v.SeasonID || k) === careerAct(c)).map(([, v]) => v);
       const actGames = rows.reduce((t, v) => t + (v.NumberOfGames || 0), 0);
       const actWins = rows.reduce((t, v) => t + (v.NumberOfWinsWithPlacements || v.NumberOfWins || 0), 0);
       if (!comp.length && !actGames) return statsBox.replaceChildren(h('p.muted', 'Aucune partie classée sur cette période.'));
@@ -999,16 +1023,10 @@ async function careerBody(s, me) {
         stat('KDA', comp.length ? `${(kills / n).toFixed(1)} / ${(deaths / n).toFixed(1)} / ${(sum('assists') / n).toFixed(1)}` : '—')),
       h('p.small.muted', `K/D, HS, dégâts, ACS : sur ${comp.length} parties classées lues par l'app.`));
     };
-    const period = (value, label) => {
-      const b = h('button' + (lifetime() === (value === 'all') ? '.on' : ''), {
-        onclick: () => { localStorage.setItem('val-career-period', value); for (const x of b.parentNode.children) x.classList.toggle('on', x === b); drawStats(); fill(); },
-      }, label);
-      return b;
-    };
-    out.push(h('h2', 'Statistiques (classé)'),
-      h('div.seg', { style: { marginBottom: '10px' } },
-        period('act', c.currentAct ? `Acte actuel · ${c.act(c.currentAct)}` : 'Acte actuel'), period('all', 'Tous les actes')),
-      statsBox);
+    const period = h('select', { style: { marginBottom: '10px' }, onchange: () => { localStorage.setItem('val-career-period', period.value); drawStats(); fill(); } },
+      careerPeriods(c, mmr, saved.matches).map(([v, l]) => h('option', { value: v }, l)));
+    period.value = localStorage.getItem('val-career-period') || 'act';
+    out.push(h('h2', 'Statistiques (classé)'), period, statsBox);
     // Rang de chaque acte joué, du plus récent au plus ancien.
     // Maîtrise des agents, façon écran Riot : grande carte pour le 1er, lignes pour les suivants
     // (bloomline : BonsaiID = id de l'agent, Flourish.LongLevel = niveau, Flourish.Points = MP).

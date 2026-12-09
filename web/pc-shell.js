@@ -10,7 +10,6 @@ if (window.PC) (() => {
   const SUBTITLE = {
     valorant: 'Boutiques et infos du jour de tes jeux, mises à jour toutes seules',
     fortnite: 'Boutiques et infos du jour de tes jeux, mises à jour toutes seules',
-    wuwa: 'Bannières en cours, à venir et version du jeu', zzz: 'Bannières en cours, à venir et version du jeu',
     settings: "Tes jeux, tes comptes, les alertes Discord et l'apparence",
   };
 

@@ -379,7 +379,7 @@ html.pc #vbar[hidden] { display: none; }
 #vbar button.ic:hover { background: var(--hover); color: var(--text); }
 #vbar #vbarfriends { flex: 1; display: flex; align-items: center; margin-left: 4px; }
 #vbar #vbarfriends .chip { height: 32px; padding: 0 12px; border-radius: 4px; background: var(--card); border: 1px solid var(--border); font-weight: 400; font-size: 13px; }
-#vbar .vwallet { display: flex; align-items: center; padding: 4px; border-radius: 8px; background: var(--card); border: 1px solid var(--border); }
+#vbar .vwallet { display: flex; align-items: center; padding: 4px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); }
 #vbar .vwallet[hidden] { display: none; }
 #vbar .cur { display: flex; align-items: center; gap: 9px; padding: 2px 12px; }
 #vbar .cur .ti { width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; }

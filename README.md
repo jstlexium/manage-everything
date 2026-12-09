@@ -32,7 +32,7 @@
 | **Réseau** | Test de débit (Speedtest d'Ookla), liste et connexion Wi-Fi. |
 | **Fond d'écran** | 17 photos libres de droits incluses, tes propres images, et pilotage de Wallpaper Engine (bibliothèque, Workshop, désabonnement groupé). |
 | **Applications** | Applis de la zone de notification, programmes et tâches lancés au démarrage. |
-| **Jeux** | Fortnite : boutique du jour, V-Bucks, rangs, dernières parties lues dans les replays. Valorant : boutique, casier, carrière et plusieurs comptes. Wuthering Waves : bannières en cours et à venir. |
+| **Jeux** | Fortnite : boutique du jour, V-Bucks, rangs, dernières parties lues dans les replays. Valorant : boutique, casier, carrière et plusieurs comptes. |
 
 Et partout : recherche de réglages avec <kbd>Ctrl</kbd>+<kbd>K</kbd>, thème clair ou sombre, interface en français ou en anglais.
 
@@ -52,7 +52,7 @@ Et partout : recherche de réglages avec <kbd>Ctrl</kbd>+<kbd>K</kbd>, thème cl
 
 ## iPhone
 
-Version iPhone avec seulement la page **Jeux** (Valorant, Fortnite, Wuthering Waves, Zenless Zone Zero).
+Version iPhone avec seulement la page **Jeux** (Valorant, Fortnite).
 
 1. Ouvrir les [releases iPhone](https://github.com/jstlexium/track-anything/releases?q=iPhone&expanded=true) et télécharger `ManageEverything.ipa` dans la release.
 2. L'ouvrir sur l'iPhone avec ton app d'installation d'IPA. Pas besoin de PC.

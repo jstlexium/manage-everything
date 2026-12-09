@@ -25,25 +25,28 @@ body { padding-bottom: calc(64px + var(--safe-bottom)); -webkit-user-select: non
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 img { display: block; max-width: 100%; }
 
-#top { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+#top { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px;
   padding: calc(10px + var(--safe-top)) 16px 8px; background: var(--glass); backdrop-filter: blur(14px); }
 .ttl { flex: 1; min-width: 0; }
 /* Téléphone : le nom de l'app en grand à la place du nom du jeu (déjà dans la barre du bas). */
-.brand { display: flex; align-items: center; gap: 10px; font-size: 23px; font-weight: 850; letter-spacing: -.3px; white-space: nowrap; }
-.brand img { width: 36px; height: 36px; }
+.brand { display: flex; align-items: center; gap: 10px; height: 40px; font-size: 22px; line-height: 1; font-weight: 850; letter-spacing: -.3px; white-space: nowrap; }
+.brand img { width: 34px; height: 34px; flex: none; }
 :root[data-theme="light"] .brand img { filter: invert(1); } /* logo blanc */
 #top h1 { display: none; }
-#discord { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 999px;
-  background: #5865F2; color: #fff; font-size: 15px; font-weight: 750; box-shadow: 0 4px 16px rgba(88,101,242,.45); }
-#discord img { width: 24px; height: 18px; }
-#upd { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 999px;
+#discord { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; line-height: 1;
+  background: #5865F2; color: #fff; font-size: 15px; font-weight: 750; box-shadow: 0 2px 10px rgba(88,101,242,.35); }
+#discord img { width: 22px; height: 17px; }
+#upd { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; line-height: 1;
   background: var(--accent); color: var(--onaccent); font-size: 15px; font-weight: 750; }
 #upd[hidden] { display: none; }
 #upd .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: upd 1.4s ease-in-out infinite; }
 @keyframes upd { 50% { opacity: .25; } }
 @media (max-width: 420px) { #upd { padding: 0 12px; font-size: 13px; } }
-#extra { display: flex; gap: 8px; align-items: center; min-width: 0; width: 100%; justify-content: flex-end; }
-#extra .chip { white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+#extra { display: flex; gap: 8px; align-items: center; min-width: 0; width: 100%; }
+/* Téléphone : compte à gauche, outils (↻, zoom) à droite, tout à 32 px de haut. */
+#extra .chip { height: 32px; padding: 0 12px; line-height: 1; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+html:not(.pc) #extra .rf { margin-left: auto; width: 32px; padding: 0; justify-content: center; font-size: 16px; }
+#extra .zoom button { height: 32px; }
 #sub { position: sticky; top: var(--headh, calc(64px + var(--safe-top))); z-index: 4; display: flex; gap: 6px; overflow-x: auto;
   padding: 4px 16px 10px; background: var(--glass); backdrop-filter: blur(14px); scrollbar-width: none; }
 #sub:empty { display: none; }
@@ -63,8 +66,6 @@ main { padding: 4px 16px 24px; }
 #tabs button .ic { overflow: hidden; opacity: .55; }
 #tabs button.on .ic { opacity: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
 #tabs button { position: relative; }
-#tabs .nb { position: absolute; top: -2px; left: calc(50% + 6px); padding: 1px 5px; border-radius: 999px;
-  background: var(--accent); color: var(--onaccent); font-size: 10px; font-weight: 800; }
 #tabs button.drag { opacity: .6; transform: scale(1.08); } /* appui long : onglet en cours de déplacement */
 .chip.discord { background: #5865F2; color: #fff; }
 .chip.discord img { width: 16px; height: 12px; }
@@ -292,9 +293,27 @@ img.vic.killer { outline: 1.5px solid var(--bad); }
 input.search { width: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
   background: var(--panel); color: var(--text); font: inherit; -webkit-user-select: text; user-select: text; }
 .sheet-body .seg { margin-bottom: 10px; }
-.sheet-card:has(.changelog) { height: 92vh; } /* pop-up « Nouveautés » : prend l'écran */
-.changelog { margin: 0 0 16px; padding-left: 20px; font-size: 15px; line-height: 1.4; }
-.changelog li { margin-bottom: 8px; }
+/* Pop-up « Nouveautés » (1er lancement d'une version) : prend l'écran, en-tête logo + version, points en cartes, bouton fixe en bas. */
+.sheet-card:has(.changelog) { height: 92vh; padding-bottom: 0; display: flex; flex-direction: column;
+  background: radial-gradient(120% 40% at 50% 0, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), var(--bg); }
+.sheet-body:has(.changelog) { flex: 1; display: flex; flex-direction: column; }
+.news-hd { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: -14px 0 20px; text-align: center; }
+.news-ring { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 15%, transparent); border: 2px solid var(--accent);
+  box-shadow: 0 0 36px color-mix(in srgb, var(--accent) 45%, transparent); }
+.news-ring img { width: 46px; height: 46px; }
+:root[data-theme="light"] .news-ring img { filter: invert(1); } /* logo blanc */
+.news-pill { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent2);
+  font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.news-ver { font-size: 30px; font-weight: 900; letter-spacing: -.5px; }
+.changelog { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.changelog li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--line); font-size: 15px; line-height: 1.4; }
+.news-n { flex: none; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; margin-top: -1px;
+  background: var(--accent); color: var(--onaccent); font-size: 12px; font-weight: 800; }
+.news-foot { position: sticky; bottom: 0; margin: auto -16px 0; padding: 30px 16px calc(14px + var(--safe-bottom));
+  background: linear-gradient(transparent, var(--bg) 35%); }
+.news-foot .btn { width: 100%; height: 50px; border-radius: 25px; font-size: 16px; }
 .chips button { border-radius: 999px; background: var(--panel2); }
 /* Partie en cours : carte joueur façon tracker (K/D, ACS, HS %, pic, 5 dernières) */
 .pcard { background: var(--panel); border-radius: 14px; padding: 10px 12px; border-left: 4px solid transparent; }

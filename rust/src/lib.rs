@@ -252,7 +252,7 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
             Ok(json!(true))
         }
         #[cfg(desktop)]
-        "installedGames" => Ok(json!(["fortnite", "wuwa", "zzz"])), // PC : tous les jeux, comme l'app C# ; Valorant ajouté par le JS
+        "installedGames" => Ok(json!(["fortnite"])), // PC : tous les jeux, comme l'app C# ; Valorant ajouté par le JS
         #[cfg(desktop)]
         "video" => Err("video".into()), // le JS ouvre alors YouTube dans le navigateur
         // Favoris en boutique : vérifiés toutes les heures tant que l'app tourne (icône de la zone de notification).
