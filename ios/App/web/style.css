@@ -203,7 +203,7 @@ img.ticon { width: 28px; height: 28px; object-fit: contain; flex: none; }
 .chips span { padding: 1px 6px; border-radius: 999px; background: var(--panel2); font-size: 11px; }
 .rounds { display: flex; flex-direction: column; gap: 5px; }
 .rcard { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--bad); border-radius: 10px; padding: 5px 9px; }
-.rcard.won { background: linear-gradient(rgba(34,255,122,.16), rgba(34,255,122,.16)), var(--panel); border-color: rgba(34,255,122,.55); border-left-color: #22ff7a; }
+.rcard.won { border-left-color: #22ff7a; }
 .rtop, .rstats { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rstats { margin-top: 3px; gap: 10px; }
 .rscore { font-size: 16px; }
