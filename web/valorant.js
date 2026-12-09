@@ -932,7 +932,7 @@ async function careerBody(s, me) {
       compSeen += (hist.History || []).filter((x) => onConsole || x.QueueID === 'competitive').length;
       const updates = await Riot.get(`${s.pd}/mmr/v1/players/${me}/competitiveupdates?startIndex=${compStart}&endIndex=${compStart + 20}${onConsole ? '' : '&queue=competitive'}`, ph).catch(() => null);
       const rr = {};
-      for (const u of (updates && updates.Matches) || []) if (u.TierAfterUpdate > 0) rr[u.MatchID] = u.RankedRatingEarned;
+      for (const u of (updates && updates.Matches) || []) if (u.TierAfterUpdate > 0) rr[u.MatchID] = u;
       const todo = (hist.History || []).map((x) => x.MatchID).filter((id) => !known[id]);
       let limited = false;
       // 4 à la fois ; sur 429, attente de la fin de la limite puis on reprend la même partie.
@@ -955,7 +955,8 @@ async function careerBody(s, me) {
         }
       };
       await Promise.all([worker(), worker(), worker(), worker()]);
-      for (const [id, earned] of Object.entries(rr)) if (known[id] && known[id].rr == null) known[id].rr = earned;
+      // Rang après la partie (logo à côté du ±RR) : complété aussi pour les parties déjà en cache.
+      for (const [id, u] of Object.entries(rr)) if (known[id] && known[id].tier == null) Object.assign(known[id], { rr: u.RankedRatingEarned, tier: u.TierAfterUpdate, season: u.SeasonID });
       saved.matches = Object.values(known).sort((a, b) => b.start - a.start); // pas de plafond : les parties lues restent, « Tous les actes » s'enrichit avec le temps
       saved.total = Math.max(hist.Total || 0, saved.matches.length);
       await writeJson(file, saved);
@@ -1100,6 +1101,9 @@ async function careerBody(s, me) {
   }
 }
 
+/** Logo du rang atteint après la partie classée (null si inconnu : vieux cache sans `tier`). */
+const rankIcon = (m, c) => (m.tier > 0 ? img(c.tier(m.season, m.tier).icon, 'rkic') : null);
+
 function matchRow(m, c, puuid) {
   const agent = c.agent[m.agentId] || {};
   const map = c.map[m.mapId] || {};
@@ -1108,7 +1112,7 @@ function matchRow(m, c, puuid) {
     img(agent.icon, 'agent'),
     h('div.grow',
       h('div.row', h('span.score', m.enemy == null ? `#${m.placement}` : `${m.ours}-${m.enemy}`),
-        h('span.ellipsis', map.name || ''), m.rr != null ? h('span.small' + (m.rr >= 0 ? '.win-t' : '.loss-t'), `${m.rr >= 0 ? '+' : ''}${m.rr} RR`) : null),
+        h('span.ellipsis', map.name || ''), m.rr != null ? h('span.small.rrk' + (m.rr >= 0 ? '.win-t' : '.loss-t'), `${m.rr >= 0 ? '+' : ''}${m.rr} RR`, rankIcon(m, c)) : null),
       h('div.small.muted.ellipsis', `${c.queueName(m.queue)} · ${new Date(m.start).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })}`)),
     h('div.small', { style: { textAlign: 'right' } },
       h('div', h('b', `${m.kills}/${m.deaths}/${m.assists}`)),

@@ -247,7 +247,7 @@ function pcMatchRow(m, c, me) {
   h('div.tx', h('div.sub', `${vAgo(m.start)} // ${c.queueName(m.queue)}`),
     h('div.mp', h('b', map.name || ''), badge ? h('span.bd', { style: { color: badge[1], borderColor: badge[1] } }, badge[0]) : null)),
   h('div.vcell.sc', h('div.k', 'Score'), h('div.v', { style: { color: col } }, dm ? (m.result > 0 ? 'Victoire' : `${m.placement}e`) : `${m.ours} : ${m.enemy}`)),
-  h('div.rr', { style: { color: m.rr > 0 ? VC.win : m.rr < 0 ? VC.loss : VC.draw } }, m.rr != null ? `${m.rr > 0 ? '+' : ''}${m.rr} RR` : ''),
+  h('div.rr', { style: { color: m.rr > 0 ? VC.win : m.rr < 0 ? VC.loss : VC.draw } }, m.rr != null ? `${m.rr > 0 ? '+' : ''}${m.rr} RR` : '', m.rr != null ? rankIcon(m, c) : null),
   cell('K/D', vRatio(kd), m.kills >= m.deaths ? VC.win : VC.loss),
   h('div.vcell.kda', h('div.k', 'K / D / A'), h('div.v', `${m.kills} / ${m.deaths} / ${m.assists}`)),
   cell('ADR', !dm && m.adr ? m.adr : '—'), cell('HS', m.shots ? `${m.hs} %` : '—'), cell('ACS', dm ? '—' : m.acs),
@@ -288,7 +288,7 @@ function pcLive({ s, c, cat, match, map, inGame, id, raw, party, key, names, que
     const agent = c.agent[(p.CharacterID || '').toLowerCase()] || {};
     const locked = inGame || p.CharacterSelectionState === 'locked';
     const hidden = ident.Incognito && !me;
-    const nameText = hidden ? agent.name || 'Joueur caché' : names[p.Subject] || 'Nom caché';
+    const nameText = names[p.Subject] || (hidden && agent.name ? agent.name : 'Nom caché');
     let sub = !agent.name ? 'Choix en cours' : locked ? agent.name : `${agent.name} (pas verrouillé)`;
     if (hidden) sub = locked ? 'Nom caché' : 'Pas verrouillé';
     if (!(ident.HideAccountLevel && !me) && ident.AccountLevel) sub += ` · Niveau ${ident.AccountLevel}`;

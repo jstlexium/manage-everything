@@ -290,9 +290,16 @@ function renderMatch(r) {
 
   const board = (list, title) => [h('h2', title), h('div.card', list.map((p) => h('div.trow' + (p.isMe ? '.me' : ''),
     img(p.agentIcon, 'ticon'),
-    // Touche le nom → son tracker (comme dans Tracker Live). Pseudo masqué par Riot : on garde le nom de l'agent (pas de name-service, ToS).
-    h('div.grow', h('button.pname.link.ellipsis', { style: { fontWeight: 650, display: 'block', maxWidth: '100%' }, onclick: () => {
-      const player = p.name ? `${p.name}${p.tag ? '#' + p.tag : ''}` : p.agent;
+    // Touche le nom → son tracker (comme dans Tracker Live). Riot masque les pseudos dans le détail : Riot ID relu par name-service.
+    h('div.grow', h('button.pname.link.ellipsis', { style: { fontWeight: 650, display: 'block', maxWidth: '100%' }, onclick: async () => {
+      let player = p.name ? `${p.name}${p.tag ? '#' + p.tag : ''}` : p.agent;
+      if (!p.name) {
+        try {
+          const s = await Riot.session();
+          const [n] = await Riot.get(`${s.pd}/name-service/v2/players`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify([p.id]) });
+          if (n && n.GameName) player = n.TagLine ? `${n.GameName}#${n.TagLine}` : n.GameName;
+        } catch { /* nom de l'agent */ }
+      }
       localStorage.setItem('val-tracker', JSON.stringify({ puuid: p.id, player }));
       closeSheet(); go('valorant', 'tracker');
     } }, p.name ? `${p.name}${p.tag ? '#' + p.tag : ''}` : p.agent),

@@ -276,7 +276,7 @@ html.pc .vline .rt b { font-size: 13px; font-weight: 600; } html.pc .vline .rt s
 html.pc .vdays { display: flex; flex-direction: column; gap: 14px; }
 html.pc .vday { display: flex; flex-direction: column; gap: 6px; }
 html.pc .vdh, html.pc .vmatch { display: grid; align-items: center; column-gap: 10px;
-  grid-template-columns: 44px minmax(0, 1fr) 80px 64px 46px 110px 46px 46px 46px 12px; }
+  grid-template-columns: 44px minmax(0, 1fr) 80px 96px 46px 110px 46px 46px 46px 12px; }
 html.pc .vdh { padding: 4px 39px 0 4px; grid-template-columns: auto auto minmax(0, 1fr) 46px 110px 46px 46px 46px; }
 html.pc .vdh .dt { font-size: 16px; }
 html.pc .vdh .cnt { padding: 0 6px 1px; border-radius: 4px; border: 1px solid var(--t3); font-size: 11px; font-weight: 600; color: var(--t2); }
@@ -301,7 +301,7 @@ html.pc .vmatch .chev { font-size: 12px; color: var(--t3); }
 html.pc .vmore { align-self: center; }
 @media (max-width: 1180px) {
   html.pc .vdh { grid-template-columns: auto auto minmax(0, 1fr) 46px 110px 46px; } html.pc .vdh > .vcell:nth-last-child(2), html.pc .vdh > .vcell:nth-last-child(3) { display: none; }
-  html.pc .vmatch { grid-template-columns: 44px minmax(0, 1fr) 80px 64px 46px 110px 46px 12px; } html.pc .vmatch > .vcell:nth-last-child(3), html.pc .vmatch > .vcell:nth-last-child(4) { display: none; }
+  html.pc .vmatch { grid-template-columns: 44px minmax(0, 1fr) 80px 96px 46px 110px 46px 12px; } html.pc .vmatch > .vcell:nth-last-child(3), html.pc .vmatch > .vcell:nth-last-child(4) { display: none; }
   html.pc .vtiles { grid-template-columns: repeat(3, 1fr); }
   html.pc .vsplit { grid-template-columns: 1fr; }
 }
@@ -439,3 +439,6 @@ html.pc .vlweap[style*="--tc"]::after { content: ""; position: absolute; left: 0
 /* Vignettes de skins (Tracker Live, fiches) plus grandes */
 html.pc .grid3 { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
 html.pc .vplayer .grid3 .tile .name { font-size: 13px !important; }
+
+html.pc .vmatch .rr { display: flex; align-items: center; justify-content: center; gap: 6px; }
+html.pc .vmatch .rr .rkic { width: 26px; height: 26px; }

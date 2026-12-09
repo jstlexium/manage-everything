@@ -412,3 +412,7 @@ details.alerts .btn { margin: 4px 0 8px; }
 .bar > i { display: block; height: 100%; background: var(--accent); transition: width .15s; }
 .big { font-size: 48px; font-weight: 700; line-height: 1; }
 .ok { color: var(--good); }
+
+/* Logo du rang après la partie, à côté du ±RR (historique carrière / tracker) */
+.rrk { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.rkic { width: 20px; height: 20px; object-fit: contain; vertical-align: middle; }
