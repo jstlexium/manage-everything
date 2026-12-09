@@ -56,7 +56,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         # Notes = message du commit (une ligne = un point du pop-up « Nouveautés » de l'app), sans Co-Authored-By.
         run: |
-          git log -1 --pretty=%B | grep -iv '^co-authored-by:' > notes.md
+          git log -1 --pretty=%B | grep -ivE '^(co-authored-by|skip-checks):' > notes.md
           gh release delete "android-v$APP_VERSION" --yes --cleanup-tag 2>/dev/null || true
           gh release create "android-v$APP_VERSION" ManageEverything.apk --latest=false --target "$GITHUB_SHA" \
             --title "Track Anything Android $APP_VERSION" --notes-file notes.md
@@ -74,7 +74,7 @@ jobs:
           # Même mise en forme aérée que update.ps1 (announce.ps1) : titre en gras, ligne vide entre les puces,
           # « Titre : texte » → « **Titre** : texte », puce 📌 sans « • ». Vides et Co-Authored-By retirés.
           # Lien entre <> : pas d'aperçu GitHub qui répète le texte.
-          LOG=$(git log -1 --pretty=%B | grep -iv '^co-authored-by:' | sed '/^[[:space:]]*$/d' | awk '
+          LOG=$(git log -1 --pretty=%B | grep -ivE '^(co-authored-by|skip-checks):' | sed '/^[[:space:]]*$/d' | awk '
             NR == 1 { printf "**%s**", $0; next }
             { sub(/^[[:space:]]*[-*][[:space:]]*/, ""); pin = sub(/^📌[[:space:]]*/, "")
               i = index($0, " : "); if (i) $0 = "**" substr($0, 1, i - 1) "** : " substr($0, i + 3)

@@ -51,7 +51,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         # Notes = message du commit, sans Co-Authored-By (comme l'APK). Rebuild sans nouvelle version : release remplacée.
         run: |
-          git log -1 --pretty=%B | grep -iv '^co-authored-by:' > notes.md
+          git log -1 --pretty=%B | grep -ivE '^(co-authored-by|skip-checks):' > notes.md
           gh release delete "ios-v$APP_VERSION" --yes --cleanup-tag 2>/dev/null || true
           gh release create "ios-v$APP_VERSION" ios/ManageEverything.ipa --latest=false --target "$GITHUB_SHA" \
             --title "Track Anything iPhone $APP_VERSION" --notes-file notes.md
@@ -66,7 +66,7 @@ jobs:
           [ -n "$DISCORD_TOKEN" ] || exit 0
           ROLE=1579950867069665402
           shopt -s nullglob  # pas de capture : liste vide
-          LOG=$(git log -1 --pretty=%B | grep -iv '^co-authored-by:' | sed '/^[[:space:]]*$/d' | awk '
+          LOG=$(git log -1 --pretty=%B | grep -ivE '^(co-authored-by|skip-checks):' | sed '/^[[:space:]]*$/d' | awk '
             NR == 1 { printf "**%s**", $0; next }
             { sub(/^[[:space:]]*[-*][[:space:]]*/, ""); pin = sub(/^📌[[:space:]]*/, "")
               i = index($0, " : "); if (i) $0 = "**" substr($0, 1, i - 1) "** : " substr($0, i + 3)
