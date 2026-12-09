@@ -28,13 +28,25 @@ const vapi = async (path) => (await getJson('https://valorant-api.com' + path)).
 const vapiCached = async (name, path) => (await cachedJson(name.replace('.json', `-${V.lang}.json`), 'https://valorant-api.com' + path, 3 * DAY)).data;
 
 // ======================= Session Riot =======================
+/** PC : jetons du compte ouvert dans le Riot Client (API locale). `puuid` : refuse un autre compte. */
+async function riotClientToken(puuid) {
+  const t = await call('riotLocal', { path: '/entitlements/v1/token' })
+    .catch(() => { throw new Error('Ouvre le Riot Client et connecte-toi sur ce compte, puis réessaie.'); });
+  if (puuid && t.subject !== puuid) throw new Error("Ce compte n'est pas celui ouvert dans le Riot Client : connecte-le dans le Riot Client, puis réessaie.");
+  const loc = await call('riotLocal', { path: '/riotclient/region-locale' }).catch(() => ({}));
+  const region = ['na', 'latam', 'br', 'eu', 'ap', 'kr'].find((r) => r === (loc.region || '').toLowerCase()) || 'eu';
+  return { access_token: t.accessToken, expires_in: 1800, region, client: true, puuid: t.subject };
+}
+
 const Riot = {
   s: null,
 
   /** Session valide ; `interactive` ouvre la page de connexion de Riot. Rejette « login » s'il faut se connecter. */
-  async session(interactive = false) {
-    if (this.s && this.s.exp > Date.now() + 60e3) return this.s;
-    const t = await call('riotAuth', { interactive });
+  async session(interactive = false, token = null) {
+    if (!token && this.s && this.s.exp > Date.now() + 60e3) return this.s;
+    // PC : un compte ajouté depuis le Riot Client se relit toujours là (pas de cookies Riot pour lui).
+    const cur = window.PC && !token && !interactive ? await this.accounts().then((a) => a.list.find((x) => x.puuid === a.active)) : null;
+    const t = token || (cur && cur.client ? await riotClientToken(cur.puuid) : await call('riotAuth', { interactive }));
     const auth = { Authorization: 'Bearer ' + t.access_token };
     const json = { ...auth, 'Content-Type': 'application/json' };
     const [ent, info, version] = await Promise.all([
@@ -62,9 +74,9 @@ const Riot = {
       },
     };
     // Cookies de ce compte gardés à chaque connexion (Riot peut les renouveler) : de quoi revenir dessus plus tard.
-    const cookies = await call('riotCookies').catch(() => null);
+    const cookies = t.client ? null : await call('riotCookies').catch(() => null);
     const a = await this.accounts();
-    a.list = a.list.filter((x) => x.puuid !== this.s.puuid).concat({ puuid: this.s.puuid, player: this.s.player, cookies });
+    a.list = a.list.filter((x) => x.puuid !== this.s.puuid).concat({ puuid: this.s.puuid, player: this.s.player, cookies, client: !!t.client });
     a.active = this.s.puuid;
     await this.save(a);
     syncWatch();
@@ -92,6 +104,11 @@ const Riot = {
   /** Nouveau compte : page Riot sans cookies (sinon Riot reconnecte le compte ouvert). Annulé : retour au compte d'avant. */
   async add() {
     const a = await this.accounts();
+    // PC : la page Riot refuse parfois le mot de passe dans l'app ; d'abord le compte ouvert dans le Riot Client s'il est nouveau.
+    if (window.PC) {
+      const t = await riotClientToken().catch(() => null);
+      if (t && !a.list.some((x) => x.puuid === t.puuid)) return this.session(false, t);
+    }
     this.s = null;
     await call('riotCookies', { set: null });
     try {

@@ -75,7 +75,8 @@ async fn http(m: &Value) -> Result<Value, String> {
 #[cfg(desktop)]
 async fn riot_local(m: &Value) -> Result<Value, String> {
     let path = s(m, "path").unwrap_or_default();
-    if !path.starts_with("/chat/") {
+    // Chat + jetons du compte ouvert dans le Riot Client (ajout de compte sans la page Riot).
+    if !path.starts_with("/chat/") && path != "/entitlements/v1/token" && path != "/riotclient/region-locale" {
         return Err("chemin refusé".into());
     }
     let lockfile = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join(r"Riot Games\Riot Client\Config\lockfile");
@@ -210,6 +211,16 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
         "overlay.key" => Ok(json!(overlay::key(&app))),
         #[cfg(desktop)]
         "overlay.setKey" => overlay::set_key(&app, s(&m, "key").unwrap_or_default()).map(|_| json!(true)),
+        #[cfg(desktop)]
+        "overlay.open" => {
+            overlay::open(&app, s(&m, "game").unwrap_or_default(), s(&m, "tab").unwrap_or_default());
+            Ok(json!(true))
+        }
+        #[cfg(desktop)]
+        "overlay.glass" => {
+            overlay::glass(&app, m.get("on").and_then(Value::as_bool).unwrap_or(false));
+            Ok(json!(true))
+        }
         #[cfg(desktop)]
         "overlay.toggle" => {
             overlay::toggle(&app);
@@ -445,6 +456,11 @@ pub fn run() {
                 if w.label() == "main" {
                     api.prevent_close();
                     _ = w.hide();
+                }
+                // Overlay : caché, jamais détruit (réapparition immédiate).
+                if w.label() == "overlay" {
+                    api.prevent_close();
+                    overlay::toggle(w.app_handle());
                 }
             }
         });

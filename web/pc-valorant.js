@@ -395,10 +395,10 @@ async function pcValBar(s, force) {
     menu.replaceChildren(...[h('div.mh', h('span', 'COMPTES RIOT'), h('span', `${a.list.length} compte${a.list.length > 1 ? 's' : ''}`)),
       a.list.length ? a.list.map((x) => {
         const on = s && x.puuid === s.puuid;
-        const col = on ? '#22c55e' : x.cookies ? '#8b5cf6' : '#80808c';
+        const col = on ? '#22c55e' : x.cookies || x.client ? '#8b5cf6' : '#80808c';
         return h('button.acc', { onclick: () => { menu.hidden = true; if (!on) act(() => Riot.use(x.puuid)); } },
           vAvatar(x.puuid, x.player, col), h('div.grow', h('div.nm', vNameTag(x.player)), h('div.sub', on ? 'Compte ouvert' : 'Un clic pour y passer')),
-          h('span.st', { style: { color: col, borderColor: col } }, on ? 'Connecté' : x.cookies ? 'Bascule 1 clic' : 'Session expirée'));
+          h('span.st', { style: { color: col, borderColor: col } }, on ? 'Connecté' : x.client ? 'Via Riot Client' : x.cookies ? 'Bascule 1 clic' : 'Session expirée'));
       }) : h('p.small.muted', "Aucun compte pour l'instant : connecte-toi, il s'ajoutera ici."),
       h('button.btn.add', { onclick: () => { menu.hidden = true; act(() => Riot.add()); } }, h('i.ic-f', ''), 'Ajouter un compte'),
       h('p.hint', 'Coche « Rester connecté » à la connexion : ensuite, un clic sur le compte suffit pour y revenir.')].flat());

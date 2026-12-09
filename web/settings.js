@@ -145,7 +145,7 @@ async function renderSettingsPc({ extra }) {
 
 /** PC : overlay en jeu (rust/src/overlay.rs, web/overlay.html) : un raccourci global ouvre le Tracker Live par-dessus le jeu. */
 async function overlaySection() {
-  let key = await call('overlay.key').catch(() => 'Alt+F');
+  let key = await call('overlay.key').catch(() => 'Alt+T');
   const btn = h('button.btn.ghost', { title: tr('Change le raccourci') }, key);
   const msg = h('p.small.muted', 'Clique sur le raccourci puis appuie sur la nouvelle combinaison.');
   btn.onclick = () => {
