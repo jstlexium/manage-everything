@@ -13,7 +13,7 @@ npx.cmd wrangler secret put LINK_SECRET       # longue chaîne aléatoire ; la c
 npx.cmd wrangler deploy                       # affiche l'URL https://manage-everything-discord.<sous-domaine>.workers.dev
 ```
 
-Puis mettre cette URL dans `src/AppBureau/Games/DiscordAlerts.cs` (`Relay`).
+Puis mettre cette URL dans `web/valorant.js` (`RELAY`).
 
 ## Test
 

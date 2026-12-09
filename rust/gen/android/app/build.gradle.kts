@@ -26,10 +26,10 @@ android {
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toInt()?.plus(1000) ?: 1
         versionName = System.getenv("APP_VERSION") ?: "dev"
     }
-    // Même clé que l'ancienne app (android/release.p12, secret GitHub), sinon pas de mise à jour par-dessus.
+    // Même clé que l'ancienne app (rust/gen/android/release.p12, écrit depuis le secret GitHub), sinon pas de mise à jour par-dessus.
     signingConfigs {
         create("release") {
-            storeFile = file("../../../../android/release.p12")
+            storeFile = file("../release.p12")
             storeType = "pkcs12"
             storePassword = System.getenv("KEYSTORE_PASSWORD")
             keyAlias = "manage"

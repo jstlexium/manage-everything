@@ -1,6 +1,6 @@
 [package]
 name = "track-anything"
-version = "3.0.1"
+version = "3.1.0"
 edition = "2021"
 
 [build-dependencies]
@@ -29,6 +29,7 @@ keyring = { version = "3", features = ["windows-native"] }
 open = "5"
 aes = "0.8"
 tauri-plugin-single-instance = "2"
+tauri-plugin-global-shortcut = "2" # overlay en jeu (raccourci Alt+F)
 
 [profile.release]
 lto = true

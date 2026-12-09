@@ -1,6 +1,0 @@
-build/
-Payload/
-*.ipa
-*.xcodeproj/
-App/Info.plist
-App/Assets.xcassets/AppIcon.appiconset/icon.png

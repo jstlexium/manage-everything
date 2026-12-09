@@ -1,14 +1,7 @@
-bin/
-obj/
-.vs/
-*.user
-graphify-out/
 dist/
 
 # captures de travail (la capture publiée est dans docs/)
 /apercu-*.png
 
-# Android
-android/.gradle/
-android/build/
-android/release.p12
+# Android : clé de signature écrite par android.yml
+rust/gen/android/release.p12

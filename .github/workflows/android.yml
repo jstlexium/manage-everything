@@ -1,11 +1,11 @@
 name: Android APK
 
-# Compile l'app Android en Rust (Tauri : rust/, projet Android rust/gen/android, interface ios/App/web) sur Ubuntu et publie un APK signé
+# Compile l'app Android en Rust (Tauri : rust/, projet Android rust/gen/android, interface web) sur Ubuntu et publie un APK signé
 # dans une release GitHub « Track Anything Android <version> », à installer directement depuis le téléphone.
 on:
   push:
     branches: [main]
-    paths: ['rust/**', 'ios/App/web/**', '.github/workflows/android.yml', 'VERSION']  # VERSION : chaque update.ps1 sort aussi l'APK
+    paths: ['rust/**', 'web/**', '.github/workflows/android.yml', 'VERSION']  # VERSION : chaque update.ps1 sort aussi l'APK
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
       - name: Clé de signature
         env:
           ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
-        run: echo "$ANDROID_KEYSTORE" | base64 -d > android/release.p12
+        run: echo "$ANDROID_KEYSTORE" | base64 -d > rust/gen/android/release.p12
       - name: Compilation
         env:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

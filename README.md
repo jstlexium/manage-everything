@@ -6,12 +6,10 @@
 
 **Tout ton PC Windows dans une seule app : son, écrans, réseau, fonds d'écran, applications et jeux.**
 
-[![Build](https://github.com/jstlexium/track-anything/actions/workflows/build.yml/badge.svg)](https://github.com/jstlexium/track-anything/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/jstlexium/track-anything?label=t%C3%A9l%C3%A9charger)](https://github.com/jstlexium/track-anything/releases/latest)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows)
-![.NET 9](https://img.shields.io/badge/.NET-9-512BD4?logo=dotnet)
-![WinUI 3](https://img.shields.io/badge/WinUI-3-6D5BF0)
+![Rust](https://img.shields.io/badge/Rust-Tauri%202-CE422B?logo=rust)
 
 [Télécharger](#installation) · [iPhone](#iphone) · [Android](#android) · [Fonctions](#fonctions) · [Compiler](#compiler-depuis-les-sources) · [Signaler un bug](https://github.com/jstlexium/track-anything/issues/new/choose)
 
@@ -46,7 +44,7 @@ Et partout : recherche de réglages avec <kbd>Ctrl</kbd>+<kbd>K</kbd>, thème cl
 > [!NOTE]
 > Le setup n'est pas signé. Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires** puis **Exécuter quand même**.
 
-**Configuration requise :** Windows 10 (version 2004 ou plus récente) ou Windows 11, 64 bits. .NET et le Windows App SDK sont fournis avec l'app.
+**Configuration requise :** Windows 10 (version 2004 ou plus récente) ou Windows 11, 64 bits, avec WebView2 (déjà présent sur Windows 11).
 
 **Outils facultatifs**, installés par l'app via `winget` quand une page en a besoin :
 - [Speedtest CLI](https://www.speedtest.net/apps/cli) pour le test de débit ;
@@ -59,8 +57,6 @@ Version iPhone avec seulement la page **Jeux** (Valorant, Fortnite, Wuthering Wa
 1. Ouvrir les [releases iPhone](https://github.com/jstlexium/track-anything/releases?q=iPhone&expanded=true) et télécharger `ManageEverything.ipa` dans la release.
 2. L'ouvrir sur l'iPhone avec ton app d'installation d'IPA. Pas besoin de PC.
 
-Étapes détaillées : [ios/README.md](ios/README.md).
-
 ## Android
 
 Même version que l'iPhone (page **Jeux** seulement).
@@ -68,22 +64,30 @@ Même version que l'iPhone (page **Jeux** seulement).
 1. Ouvrir les [releases Android](https://github.com/jstlexium/track-anything/releases?q=Android&expanded=true) et télécharger `ManageEverything.apk` dans la release.
 2. L'ouvrir sur le téléphone (autoriser « Installer des apps inconnues » la première fois). Pas besoin de PC.
 
-Étapes détaillées : [android/README.md](android/README.md).
-
 ## Compiler depuis les sources
 
-Il faut le [SDK .NET 9](https://dotnet.microsoft.com/download/dotnet/9.0) sur Windows.
+Il faut [Rust](https://rustup.rs) sur Windows.
 
 ```powershell
 git clone https://github.com/jstlexium/track-anything.git
-cd manage-everything
-dotnet build src/AppBureau/AppBureau.csproj -c Release -p:Platform=x64
+cd track-anything\rust
+cargo build --release
 ```
 
-L'exe se trouve dans `src/AppBureau/bin/x64/Release/net9.0-windows10.0.26100.0/win-x64/ManageEverything.exe`.
+L'exe se trouve dans `rust/target/release/track-anything.exe`. Pour tester l'interface dans un navigateur : `node tools/web-server.js` puis http://localhost:8765.
 
-> [!IMPORTANT]
-> Utilise `dotnet build`, pas `dotnet publish` : `publish` oublie `ManageEverything.pri` (le XAML compilé) et l'app plante au lancement.
+### Organisation du dépôt
+
+| Dossier | Contenu |
+|---------|---------|
+| `web/` | Toute l'interface (HTML/CSS/JS), commune au PC, à Android et à l'iPhone. |
+| `rust/` | L'app (Tauri) : `src/` code Rust, `plugins/native/` pont Android/iPhone, `gen/android/` projet Android, `assets/` fonds d'écran, `icons/`. |
+| `tools/` | Serveur de test de l'interface, test des traductions. |
+| `discord-relay/` | Relais Cloudflare des MP Discord. |
+| `installer/` | Script Inno Setup du setup Windows. |
+| `announce/` | Captures jointes aux annonces Discord, par version. |
+| `docs/` | Logo, aperçu, `nightmarket.json` (lu par l'app : ne pas déplacer). |
+| `install.ps1` · `update.ps1` · `announce.ps1` | Compiler + installer · publier une version · annonces Discord. |
 
 Pour fabriquer l'installeur (`dist/ManageEverything-Setup.exe`, avec [Inno Setup 6](https://jrsoftware.org/isinfo.php)) :
 
@@ -109,4 +113,4 @@ Les issues et les pull requests sont les bienvenues. Lis d'abord [CONTRIBUTING.m
 
 ## Licence
 
-[MIT](LICENSE). Les photos de `src/AppBureau/Assets/Wallpapers` viennent de Wikimedia Commons, sous licence CC0.
+[MIT](LICENSE). Les photos de `rust/assets/Wallpapers` viennent de Wikimedia Commons, sous licence CC0.

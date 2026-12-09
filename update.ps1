@@ -54,7 +54,7 @@ if ($LASTEXITCODE -ne 0) { throw 'La release GitHub a échoué.' }
 # Annonce dans le salon Changelog du Discord (ping « Notif PC »). Token du bot lu dans discord-server\.env (hors dépôt).
 # Un échec ici n'annule rien : la release est déjà publiée.
 try {
-    $envFile = Join-Path $PSScriptRoot '..\..\discord-server\.env'
+    $envFile = Join-Path $PSScriptRoot '..\discord-server\.env'
     $token = (Get-Content $envFile -Encoding UTF8 | ConvertFrom-StringData).DISCORD_TOKEN
     $content = Format-Announce $Message "💻 **Nouvelle version PC : $version**" "<https://github.com/jstlexium/track-anything/releases/tag/v$version>" '1579097187722338374'  # rôle « Notif PC »
     # Captures des nouveautés : announce\<version>\pc-*.png, jointes au message (affichées sous le texte).

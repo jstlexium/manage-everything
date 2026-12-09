@@ -3,7 +3,7 @@
   "productName": "Track Anything",
   "identifier": "com.jstlexium.trackanything",
   "build": {
-    "frontendDist": "../ios/App/web"
+    "frontendDist": "../web"
   },
   "app": {
     "withGlobalTauri": true,
@@ -35,7 +35,7 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "../src/AppBureau/Assets/Wallpapers/*": "Wallpapers/"
+      "assets/Wallpapers/*": "Wallpapers/"
     }
   }
 }

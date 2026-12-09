@@ -1,11 +1,11 @@
 name: iOS IPA
 
-# Compile l'app iPhone en Rust (Tauri : rust/, plugin Swift rust/plugins/native, interface ios/App/web) sur un Mac
+# Compile l'app iPhone en Rust (Tauri : rust/, plugin Swift rust/plugins/native, interface web) sur un Mac
 # de GitHub et produit une IPA NON signée, publiée dans une release GitHub « Track Anything iPhone <version> ».
 on:
   push:
     branches: [main]
-    paths: ['rust/**', 'ios/App/web/**', '.github/workflows/ios.yml', 'VERSION']  # VERSION : chaque update.ps1 sort aussi l'IPA, comme l'APK
+    paths: ['rust/**', 'web/**', '.github/workflows/ios.yml', 'VERSION']  # VERSION : chaque update.ps1 sort aussi l'IPA, comme l'APK
   workflow_dispatch:
 
 permissions:
@@ -34,16 +34,16 @@ jobs:
         working-directory: rust
         run: |
           npm install && npm run tauri -- ios init --ci
-          npm run tauri -- icon ../ios/App/icon-256.png
+          npm run tauri -- icon icons/icon-mobile.png
       - name: Compilation Rust + IPA (sans signature)
         working-directory: rust
         run: npm run tauri -- ios build --target aarch64 --no-sign --ci
       - name: IPA
-        run: cp rust/gen/apple/build/arm64/*.ipa ios/ManageEverything.ipa
+        run: cp rust/gen/apple/build/arm64/*.ipa ManageEverything.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: ManageEverything-ipa
-          path: ios/ManageEverything.ipa
+          path: ManageEverything.ipa
       # Une release par build, comme celles du PC (tag ios-v<date-heure>), sans prendre la place de « Latest » (setup Windows).
       # Puis supprime les anciennes releases iPhone (et leur tag) : il n'en reste qu'une.
       - name: Publier l'IPA
@@ -53,7 +53,7 @@ jobs:
         run: |
           git log -1 --pretty=%B | grep -ivE '^(co-authored-by|skip-checks):' > notes.md
           gh release delete "ios-v$APP_VERSION" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "ios-v$APP_VERSION" ios/ManageEverything.ipa --latest=false --target "$GITHUB_SHA" \
+          gh release create "ios-v$APP_VERSION" ManageEverything.ipa --latest=false --target "$GITHUB_SHA" \
             --title "Track Anything iPhone $APP_VERSION" --notes-file notes.md
           gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^ios-v' | grep -vx "ios-v$APP_VERSION" \
             | xargs -r -n1 gh release delete --yes --cleanup-tag

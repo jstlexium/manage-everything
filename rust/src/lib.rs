@@ -1,4 +1,4 @@
-// Track Anything en Rust (Tauri 2) : même page web que l'iPhone / l'APK (ios/App/web), même pont « native ».
+// Track Anything en Rust (Tauri 2) : même page web que l'iPhone / l'APK (web/), même pont « native ».
 // Le JS appelle invoke('native', {m: {action, ...}}) ; réponse = valeur, ou erreur = message (comme nativeReply).
 
 #[cfg(mobile)]
@@ -17,6 +17,8 @@ pub mod fps;
 pub mod network;
 #[cfg(desktop)]
 pub mod optimize;
+#[cfg(desktop)]
+pub mod overlay;
 #[cfg(desktop)]
 pub mod reg;
 #[cfg(desktop)]
@@ -106,6 +108,58 @@ fn secret(key: &str) -> Result<keyring::Entry, String> {
     keyring::Entry::new("TrackAnything", key).map_err(|e| e.to_string())
 }
 
+/// Windows limite un secret à 2560 octets (1280 caractères UTF-16) : au-delà, la valeur est coupée en
+/// morceaux `key#0`, `key#1`… et l'entrée `key` ne garde que "\u{1}N" (nombre de morceaux).
+#[cfg(desktop)]
+const SECRET_CHUNK: usize = 1200;
+
+#[cfg(desktop)]
+fn secret_get(key: &str) -> Result<Option<String>, String> {
+    let Ok(v) = secret(key)?.get_password() else { return Ok(None) };
+    let Some(n) = v.strip_prefix('\u{1}') else { return Ok(Some(v)) };
+    let n: usize = n.parse().map_err(|_| "secret illisible".to_string())?;
+    let mut out = String::new();
+    for i in 0..n {
+        let Ok(part) = secret(&format!("{key}#{i}"))?.get_password() else { return Ok(None) };
+        out.push_str(&part);
+    }
+    Ok(Some(out))
+}
+
+#[cfg(desktop)]
+fn secret_set(key: &str, value: Option<&str>) -> Result<(), String> {
+    // Efface les anciens morceaux (et l'entrée) avant d'écrire.
+    if let Ok(v) = secret(key)?.get_password() {
+        if let Some(n) = v.strip_prefix('\u{1}').and_then(|n| n.parse::<usize>().ok()) {
+            for i in 0..n {
+                _ = secret(&format!("{key}#{i}"))?.delete_credential();
+            }
+        }
+    }
+    let e = secret(key)?;
+    let Some(v) = value else {
+        _ = e.delete_credential();
+        return Ok(());
+    };
+    if v.encode_utf16().count() <= SECRET_CHUNK {
+        return e.set_password(v).map_err(|e| e.to_string());
+    }
+    let mut parts: Vec<String> = vec![String::new()];
+    let mut len = 0;
+    for c in v.chars() {
+        if len + c.len_utf16() > SECRET_CHUNK {
+            parts.push(String::new());
+            len = 0;
+        }
+        len += c.len_utf16();
+        parts.last_mut().unwrap().push(c);
+    }
+    for (i, p) in parts.iter().enumerate() {
+        secret(&format!("{key}#{i}"))?.set_password(p).map_err(|e| e.to_string())?;
+    }
+    e.set_password(&format!("\u{1}{}", parts.len())).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
     let action = s(&m, "action").unwrap_or_default();
@@ -130,14 +184,10 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
             Ok(json!(true))
         }
         #[cfg(desktop)]
-        "secretGet" => Ok(secret(s(&m, "key").unwrap_or_default())?.get_password().map_or(Value::Null, Value::from)),
+        "secretGet" => Ok(secret_get(s(&m, "key").unwrap_or_default())?.map_or(Value::Null, Value::from)),
         #[cfg(desktop)]
         "secretSet" => {
-            let e = secret(s(&m, "key").unwrap_or_default())?;
-            match s(&m, "value") {
-                Some(v) => e.set_password(v).map_err(|e| e.to_string())?,
-                None => _ = e.delete_credential(),
-            }
+            secret_set(s(&m, "key").unwrap_or_default(), s(&m, "value"))?;
             Ok(json!(true))
         }
         #[cfg(desktop)]
@@ -156,6 +206,15 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
         }
         #[cfg(desktop)]
         "riotLocal" => riot_local(&m).await,
+        #[cfg(desktop)]
+        "overlay.key" => Ok(json!(overlay::key(&app))),
+        #[cfg(desktop)]
+        "overlay.setKey" => overlay::set_key(&app, s(&m, "key").unwrap_or_default()).map(|_| json!(true)),
+        #[cfg(desktop)]
+        "overlay.toggle" => {
+            overlay::toggle(&app);
+            Ok(json!(true))
+        }
         #[cfg(desktop)]
         "installSetup" => {
             let url = s(&m, "url").unwrap_or_default();
@@ -373,9 +432,11 @@ pub fn run() {
     let b = b
         // Deuxième lancement : ramène la fenêtre de l'app déjà ouverte.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show(app)))
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             tray::build(app.handle())?;
             shopwatch::start(app.handle().clone());
+            overlay::init(app.handle());
             Ok(())
         })
         // Fermer la fenêtre la range dans la zone de notification ; « Quitter » dans le menu de l'icône arrête l'app.
@@ -398,4 +459,20 @@ pub fn run() {
 #[cfg(desktop)]
 pub fn profiles_path() -> PathBuf {
     PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default()).join("ManageEverything").join("profiles.json")
+}
+
+#[cfg(all(test, desktop))]
+mod tests {
+    // Écrit dans le vrai Gestionnaire d'identification (clé de test effacée à la fin).
+    #[test]
+    fn long_secret_round_trip() {
+        let key = "selftest-long-secret";
+        let long: String = (0..5000).map(|i| char::from(b'a' + (i % 26) as u8)).chain("é😀".chars()).collect();
+        super::secret_set(key, Some(&long)).unwrap();
+        assert_eq!(super::secret_get(key).unwrap().as_deref(), Some(long.as_str()));
+        super::secret_set(key, Some("court")).unwrap();
+        assert_eq!(super::secret_get(key).unwrap().as_deref(), Some("court"));
+        super::secret_set(key, None).unwrap();
+        assert_eq!(super::secret_get(key).unwrap(), None);
+    }
 }

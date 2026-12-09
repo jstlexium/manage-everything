@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr" class="pc">
+<head>
+<meta charset="utf-8">
+<title>Track Anything — overlay</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pc.css">
+<style>
+  /* Overlay en jeu (rust/src/overlay.rs) : fenêtre transparente, panneau sombre semi-opaque, rien de cliquable. */
+  html.pc, html.pc body { background: transparent; overflow: hidden; }
+  html.pc body { display: block; padding: 0; }
+  #main { max-height: calc(100vh - 2px); overflow: hidden; margin: 0; padding: 12px 14px; border-radius: 12px;
+    background: color-mix(in srgb, var(--bg) 86%, transparent); border: 1px solid var(--border); zoom: .85; }
+  #ovhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font: 600 12px var(--display); letter-spacing: .06em; color: var(--t3); }
+  #ovhead img { width: 16px; height: 16px; vertical-align: -3px; margin-right: 6px; }
+  .vfoot, .empty .btn, .vplayer .skins { display: none !important; }
+  #top, #sub, #tabs, #sheet { display: none !important; }
+</style>
+</head>
+<body>
+<header id="top"><h1 id="title"></h1><div id="extra"></div></header>
+<nav id="sub"></nav>
+<main id="main"></main>
+<nav id="tabs"></nav>
+<div id="sheet" hidden><div class="sheet-card"><button class="sheet-close"></button><div class="sheet-body"></div></div></div>
+<script src="core.js"></script>
+<script src="i18n.js"></script>
+<script src="pc-i18n.js"></script>
+<script src="valorant.js"></script>
+<script src="valorant-match.js"></script>
+<script src="pc-valorant.js"></script>
+<script>
+// Tracker Live Valorant, actualisé au rythme de l'onglet (4 s en sélection d'agents, 30 s en partie, 10 s sans partie).
+(async function loop() {
+  let next = 10e3, nodes;
+  try {
+    const out = await liveContent(await Riot.session());
+    next = out.next;
+    nodes = out.nodes;
+  } catch (e) {
+    nodes = h('div.empty', h('p', needsLogin(e) ? 'Connecte ton compte Riot dans Track Anything.' : errorText(e)));
+  }
+  const key = h('span.muted.small');
+  call('overlay.key').then((k) => { key.textContent = `${k} pour fermer`; }).catch(() => {});
+  $('main').replaceChildren(h('div', { id: 'ovhead' }, h('span', img('icons/logo.png'), 'TRACK ANYTHING · TRACKER LIVE'), key),
+    ...[nodes].flat(Infinity).filter(Boolean));
+  setTimeout(loop, next);
+})();
+</script>
+</body>
+</html>

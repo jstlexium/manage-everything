@@ -33,8 +33,8 @@ $output = Join-Path $PSScriptRoot 'dist\stage'
 if (Test-Path $output) { Remove-Item $output -Recurse -Force }
 New-Item -ItemType Directory -Force (Join-Path $output 'Assets') | Out-Null
 Copy-Item (Join-Path $rust 'target\release\track-anything.exe') (Join-Path $output 'ManageEverything.exe')
-Copy-Item (Join-Path $PSScriptRoot 'src\AppBureau\Assets\AppIcon2.ico') (Join-Path $output 'Assets')
-Copy-Item (Join-Path $PSScriptRoot 'src\AppBureau\Assets\Wallpapers') (Join-Path $output 'Wallpapers') -Recurse
+Copy-Item (Join-Path $rust 'icons\icon.ico') (Join-Path $output 'Assets\AppIcon2.ico')
+Copy-Item (Join-Path $rust 'assets\Wallpapers') (Join-Path $output 'Wallpapers') -Recurse
 
 # Inno Setup (compilateur de l'installeur), installé pour l'utilisateur s'il manque.
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
