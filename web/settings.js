@@ -32,7 +32,7 @@ async function renderSettings(ctx) {
   const riot = await Riot.session().catch(() => null);
   const riotA = await Riot.accounts();
   const epicA = await epicAccounts().catch(() => ({ active: null, list: [] }));
-  const all = GAMES.filter((g) => g.id !== 'settings' && !g.pc);
+  const all = GAMES.filter((g) => g.id !== 'settings' && !g.pc && !g.always);
   const group = (title, ...rows) => [h('div.set-h', title), h('div.set-card', ...rows)];
   const row = (icon, title, sub, ...right) => h('div.set-row',
     icon ? h('span.ico', typeof icon === 'string' ? img(icon) : icon) : null,
@@ -111,7 +111,7 @@ async function renderSettingsPc({ extra }) {
     h('button' + (PREFS.theme === p.id ? '.on' : ''), {
       onclick: () => { setPref('theme', p.id); applyTheme(p.id); refresh(); },
     }, h('span.sw', { style: { background: p.accent, borderColor: p.bg } }), p.name)));
-  const all = GAMES.filter((g) => g.id !== 'settings' && !g.pc);
+  const all = GAMES.filter((g) => g.id !== 'settings' && !g.pc && !g.always);
   return [
     // Jeux en premier : sinon on croit qu'il n'y a que ceux des onglets du bas.
     h('h2', 'Mes jeux', h('span.small.muted', { style: { marginLeft: '8px', fontWeight: 400 } },

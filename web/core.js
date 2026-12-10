@@ -306,11 +306,11 @@ const shownPages = new WeakMap(); // onglet → nœuds de sa dernière page, mon
 const $ = (id) => document.getElementById(id);
 
 /** Onglets du bas : les jeux cochés dans les Réglages, dans l'ordre choisi (appui long + glisser), puis les Réglages. */
-const shownGames = () => [...GAMES.filter((g) => g.pc).map((g) => g.id), ...PREFS.games, 'settings'].map((id) => GAMES.find((g) => g.id === id)).filter(Boolean);
+const shownGames = () => [...GAMES.filter((g) => g.pc).map((g) => g.id), ...PREFS.games, ...GAMES.filter((g) => g.always).map((g) => g.id), 'settings'].map((id) => GAMES.find((g) => g.id === id)).filter(Boolean);
 
 /** Appui long (400 ms) sur un onglet de jeu, puis glisser : change sa place ; ordre gardé dans PREFS.games. */
 function dragTab(btn, game) {
-  if (game.id === 'settings' || game.pc) return;
+  if (game.id === 'settings' || game.pc || game.always) return;
   let timer = 0;
   let dragging = false;
   let moved = false;

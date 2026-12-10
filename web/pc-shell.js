@@ -10,6 +10,8 @@ if (window.PC) (() => {
   const SUBTITLE = {
     valorant: 'Boutiques et infos du jour de tes jeux, mises à jour toutes seules',
     fortnite: 'Boutiques et infos du jour de tes jeux, mises à jour toutes seules',
+    sens: 'Convertis ta sensi d\'un jeu à l\'autre, au cm/360 près',
+    gcfg: 'Les meilleurs réglages de chaque jeu, appliqués en un clic',
     settings: "Tes jeux, tes comptes, les alertes Discord et l'apparence",
   };
 
@@ -74,10 +76,10 @@ if (window.PC) (() => {
     const list = shownGames();
     const pcs = list.filter((g) => g.pc), games = list.filter((g) => !g.pc && g.id !== 'settings');
     const nav = (g) => {
-      const icon = g.pc ? G(GLYPH[g.id] || 0xE7FC) : img('icons/' + g.id + '.png', 'gi');
+      const icon = g.pc || g.fluent ? G(g.fluent || GLYPH[g.id] || 0xE7FC) : img('icons/' + g.id + '.png', 'gi');
       const b = h('button.nav' + (g === state.game ? '.on' : ''), { onclick: () => go(g.id) }, icon, h('span.lbl', g.name), g.pc ? badge(g.id) : null);
       b.dataset.game = g.id;
-      if (!g.pc) dragTab(b, g);
+      if (!g.pc && !g.always) dragTab(b, g);
       return b;
     };
     const kids = [group('pc', 'RÉGLAGES DU PC', state.game.pc)];

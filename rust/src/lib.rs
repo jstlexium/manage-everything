@@ -14,6 +14,8 @@ pub mod fortnite;
 #[cfg(desktop)]
 pub mod fps;
 #[cfg(desktop)]
+pub mod gamecfg;
+#[cfg(desktop)]
 pub mod network;
 #[cfg(desktop)]
 pub mod optimize;
@@ -276,7 +278,7 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
         }
         // Pages PC : tout ce qui touche Windows tourne hors du fil de l'interface.
         #[cfg(desktop)]
-        a if a.starts_with("net.") || a.starts_with("st.") || a.starts_with("disp.") || a.starts_with("wp.") || a.starts_with("opt.") || a.starts_with("apps.") || a.starts_with("snd.") || a.starts_with("prof.") || a.starts_with("fn.") || a == "settings" => {
+        a if a.starts_with("net.") || a.starts_with("st.") || a.starts_with("disp.") || a.starts_with("wp.") || a.starts_with("opt.") || a.starts_with("apps.") || a.starts_with("snd.") || a.starts_with("prof.") || a.starts_with("fn.") || a.starts_with("gc.") || a == "settings" => {
             let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || pc(&app, &m)).await.map_err(|e| e.to_string())?
         }
@@ -287,11 +289,23 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
     }
 }
 
+/// Listes de textes envoyées par la page ([[a, b], …]) ; une ligne incomplète ou non textuelle est ignorée.
+#[cfg(desktop)]
+fn strs(m: &Value, key: &str) -> Vec<Vec<String>> {
+    m.get(key).and_then(Value::as_array).into_iter().flatten()
+        .filter_map(|r| r.as_array()?.iter().map(|x| x.as_str().map(str::to_string)).collect::<Option<Vec<_>>>())
+        .filter(|r| r.len() >= 2).collect()
+}
+
 #[cfg(desktop)]
 fn pc(app: &AppHandle, m: &Value) -> Result<Value, String> {
     let id = s(m, "id").unwrap_or_default();
     match s(m, "action").unwrap_or_default() {
         "fn.replays" => Ok(fortnite::replays()),
+        // Réglages en jeu : keys = [[section, clé]], set = [[section, clé, valeur]] (section vide pour Apex).
+        "gc.find" => gamecfg::find(id, &strs(m, "keys").into_iter().map(|v| (v[0].clone(), v[1].clone())).collect::<Vec<_>>()),
+        "gc.apply" => gamecfg::apply(id, &strs(m, "set").into_iter().filter(|v| v.len() == 3).map(|v| (v[0].clone(), v[1].clone(), v[2].clone())).collect::<Vec<_>>()),
+        "gc.restore" => gamecfg::restore(id),
         "net.connection" => Ok(network::connection()),
         "net.location" => Ok(json!(network::location_allowed())),
         "net.adapters" => Ok(network::adapters()),

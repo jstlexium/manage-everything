@@ -759,7 +759,9 @@ if (window.PC) {
     'Ouvre les Paramètres Windows': 'Opens Windows Settings', 'Historique des parties': 'Match history', 'ce PC': 'this PC',
     'processus': 'processes', 'applications': 'apps', 'fonds': 'wallpapers', 'sur': 'of', 'abonnés': 'subscribers',
     'fonds sur le Workshop': 'wallpapers on the Workshop', 'affichés': 'shown',
-    'Moyennes sur ta dernière partie': 'Averages over your last match', 'Moyennes et totaux sur tes {0} dernières parties': 'Averages and totals over your last {0} matches',
+    'Moyennes sur ta dernière partie': 'Averages over your last match',
+    'Rang actuel': 'Current rank', 'Tous les modes': 'All modes', 'Classement moy.': 'Avg. placement', 'Dégâts / partie': 'Damage / match',
+    'Précision': 'Accuracy', "Record d'élim.": 'Most elims', 'Élim.': 'Elims', 'Dégâts': 'Damage', 'Subis': 'Taken', 'Matériaux': 'Materials', 'Moyennes et totaux sur tes {0} dernières parties': 'Averages and totals over your last {0} matches',
   });
   // « a · b » : chaque morceau traduit à part (avant les motifs C# à {0}, qui avaleraient le reste).
   RULES.push([/^([\d\s,.]+) (Mo|Go|Ko)$/, (m, n, u) => `${n} ${{ Mo: 'MB', Go: 'GB', Ko: 'KB' }[u]}`]);

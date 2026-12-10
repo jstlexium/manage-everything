@@ -24,6 +24,8 @@ if (window.PC) (() => {
     ['Zone de notification', 'Fermer les programmes cachés derrière la flèche', 'Applications', 'apps', 'tray icônes cachées quitter'],
     ['Programmes au démarrage', "Activer ou désactiver le lancement à l'ouverture de session", 'Applications', 'apps', 'startup démarrage automatique'],
     ['Optimisation', 'Profils performance et réseau, avec sauvegarde', 'Page', 'optimize', 'optimiser fps latence animations nvidia boost'],
+    ['Convertisseur de sensi', 'Convertir ta sensibilité souris d\'un jeu à l\'autre', 'Jeux', 'sens', 'sensibilité sensitivity converter dpi edpi cm/360 valorant cs apex fortnite cod overwatch'],
+    ['Réglages en jeu', 'Meilleurs graphismes et touches par jeu, en profils', 'Jeux', 'gcfg', 'settings graphismes graphics bloom fps profil compétitif qualité touches keybinds valorant fortnite apex cs2 overwatch'],
     ["Paramètres de l'application", 'Comptes connectés, langue et thème', 'Page', 'settings', 'paramètres réglages settings jeux games ajouter discord alerte notification compte riot epic connexion langue anglais english thème couleur'],
     ['Applications de démarrage de Windows', 'Ouvre les Paramètres Windows', 'Windows', 'ms-settings:startupapps', 'startup démarrage'],
     ['Boutique Fortnite', 'Toute la boutique du jour, mise à jour à minuit UTC', 'Jeux', 'fortnite', 'fortnite shop skins vbucks v-bucks'],

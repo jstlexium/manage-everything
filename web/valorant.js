@@ -1507,5 +1507,6 @@ GAMES.push({
     { id: 'career', label: 'Carrière', icon: '\uE9D2', render: renderCareer },
     { id: 'tracker', label: 'Tracker', icon: '\uE721', render: renderTracker },
     { id: 'live', label: 'Tracker Live', icon: '\uE7FC', render: renderLive },
+    { id: 'cfg', label: 'Réglages', icon: '\uE713', render: () => renderGameCfg('valorant') },
   ].filter(Boolean),
 });

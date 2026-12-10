@@ -370,7 +370,23 @@ function fnDivision(d) {
   return d === 15 ? 'Élite' : d === 16 ? 'Champion' : 'Unreal';
 }
 
-async function renderFnAccount(ctx) {
+// ---- Carrière (mon compte) et Tracker (autre joueur), découpés comme les onglets Valorant ----
+const fnRankColor = (d) => d < 0 ? '#9a9aa8' : d < 3 ? '#b07a4f' : d < 6 ? '#a8b4c0' : d < 9 ? '#e8b93a' : d < 12 ? '#4fc3c9' : d < 15 ? '#4f8cf0' : d === 15 ? '#c9c9d6' : d === 16 ? '#f07a3a' : '#b36bf0';
+// Icônes officielles des divisions (wiki Fortnite sur Fandom) : Bronze I … Diamant III, Élite, Champion, Unreal.
+const FN_RANK_ICONS = ['4/44/Bronze_I', '9/92/Bronze_II', '7/74/Bronze_III', 'c/c3/Silver_I', '1/1d/Silver_II', '0/0a/Silver_III',
+  '3/37/Gold_I', 'f/fb/Gold_II', 'c/cf/Gold_III', '2/2a/Platinum_I', '3/3e/Platinum_II', '3/30/Platinum_III',
+  '9/98/Diamond_I', 'd/db/Diamond_II', 'e/e1/Diamond_III', '2/2e/Elite', '2/2a/Champion', '6/6c/Unreal'];
+const fnBadge = (d, size) => d >= 0
+  ? h('img', { src: `https://static.wikia.nocookie.net/fortnite/images/${FN_RANK_ICONS[Math.min(d, 17)]}_-_Icon_-_Fortnite.png/revision/latest/scale-to-width-down/128`,
+    alt: '', style: { width: size + 'px', height: size + 'px', objectFit: 'contain', flex: 'none' } })
+  : h('div', { style: { width: size + 'px', height: size + 'px', borderRadius: '50%', flex: 'none', background: 'var(--panel2)' } });
+const fnKd = (m) => (m.matches - m.wins > 0 ? m.kills / (m.matches - m.wins) : m.kills).toFixed(2);
+const fnProgress = (r) => r ? Math.max(0, Math.min(1, r.promotionProgress || 0)) * 100 : 0;
+const fnRankLine = (r) => r.currentDivision >= 17 && r.currentPlayerRanking ? `#${fmt(r.currentPlayerRanking)} Unreal`
+  : `${Math.round(fnProgress(r))} % · meilleur : ${fnDivision(r.highestDivision)}`;
+
+/** Compte Epic ouvert (sinon écran de connexion), puis render(s) ; puce du compte en haut (comme withRiot). */
+async function withEpic(ctx, render) {
   const device = await epicDevice();
   if (!device) {
     return h('div.empty', h('div', { style: { fontSize: '40px' } }, '🔒'),
@@ -387,74 +403,46 @@ async function renderFnAccount(ctx) {
   try {
     s = await epicGetSession();
   } catch (e) {
-    if (e.message === 'epic-login') return renderFnAccount(ctx);
+    if (e.message === 'epic-login') return withEpic(ctx, render);
     throw e;
   }
   if (ctx.live()) ctx.extra.prepend(h('button.chip', { onclick: () => epicAccountSheet() }, s.name || device.name || 'Compte'));
-  // Tracker (façon Valorant) : recherche d'un autre joueur par pseudo Epic, gardé dans fn-tracker.
-  let target = null;
-  try { target = JSON.parse(localStorage.getItem('fn-tracker')); } catch { /* rien */ }
-  const msg = h('p.small.muted');
-  const input = h('input.search', { type: 'search', placeholder: tr("Pseudo d'un autre joueur"), value: target ? target.name : '' });
-  const search = async () => {
-    const name = input.value.trim();
-    if (!name) { localStorage.removeItem('fn-tracker'); refresh(); return; }
-    msg.textContent = tr('Recherche…');
-    try {
-      const a = await epicGet(`${EPIC.account}/public/account/displayName/${encodeURIComponent(name)}`);
-      localStorage.setItem('fn-tracker', JSON.stringify({ id: a.id, name: a.displayName || name }));
-      refresh();
-    } catch (e) { msg.textContent = tr('Aucun compte Epic avec ce pseudo.'); }
-  };
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
-  const me = !target || target.id === s.accountId;
-  const id = me ? s.accountId : target.id;
-  const name = me ? s.name || device.name : target.name;
-  const [vbucks, stats, ranks] = await Promise.all([me ? epicVbucks().catch(() => null) : null, epicStats(id).catch((e) => e), epicRanks(id).catch(() => [])]);
-  const out = [h('div.row', { style: { gap: '8px', marginBottom: '6px' } }, input, h('button.btn', { onclick: search }, 'Chercher'),
-    me ? null : h('button.btn.ghost', { onclick: () => { localStorage.removeItem('fn-tracker'); refresh(); } }, 'Moi')), msg];
+  return render(s, device);
+}
 
-  // Profil : meilleur rang actuel (toutes files) et pic, comme la carte de rang Valorant.
-  const rankColor = (d) => d < 3 ? '#b07a4f' : d < 6 ? '#a8b4c0' : d < 9 ? '#e8b93a' : d < 12 ? '#4fc3c9' : d < 15 ? '#4f8cf0' : d === 15 ? '#c9c9d6' : d === 16 ? '#f07a3a' : '#b36bf0';
-  // Icônes officielles des divisions (wiki Fortnite sur Fandom) : Bronze I … Diamant III, Élite, Champion, Unreal.
-  const FN_RANK_ICONS = ['4/44/Bronze_I', '9/92/Bronze_II', '7/74/Bronze_III', 'c/c3/Silver_I', '1/1d/Silver_II', '0/0a/Silver_III',
-    '3/37/Gold_I', 'f/fb/Gold_II', 'c/cf/Gold_III', '2/2a/Platinum_I', '3/3e/Platinum_II', '3/30/Platinum_III',
-    '9/98/Diamond_I', 'd/db/Diamond_II', 'e/e1/Diamond_III', '2/2e/Elite', '2/2a/Champion', '6/6c/Unreal'];
-  const badge = (d, size) => d >= 0
-    ? h('img', { src: `https://static.wikia.nocookie.net/fortnite/images/${FN_RANK_ICONS[Math.min(d, 17)]}_-_Icon_-_Fortnite.png/revision/latest/scale-to-width-down/128`,
-      alt: '', style: { width: size + 'px', height: size + 'px', objectFit: 'contain', flex: 'none' } })
-    : h('div', { style: { width: size + 'px', height: size + 'px', borderRadius: '50%', flex: 'none', background: 'var(--panel2)' } });
+/** Rangs et stats d'un compte : PC = habillage de la Carrière Valorant (pc-valorant.js), mobile = cartes. */
+async function fnCareerBody(id, name, me) {
+  const [vbucks, stats, ranks] = await Promise.all([me ? epicVbucks().catch(() => null) : null, epicStats(id).catch((e) => e), epicRanks(id).catch(() => [])]);
   const best = ranks.filter((r) => r.currentDivision >= 0).sort((x, y) => y.currentDivision - x.currentDivision || y.promotionProgress - x.promotionProgress)[0];
   const peak = ranks.filter((r) => r.highestDivision >= 0).sort((x, y) => y.highestDivision - x.highestDivision)[0];
+  return (window.PC ? fnPcCareer : fnMobileCareer)({ name, me, vbucks, stats, ranks, best, peak });
+}
+
+function fnMobileCareer({ name, me, vbucks, stats, ranks, best, peak }) {
+  const out = [];
   const all = Array.isArray(stats) && stats.find((m) => m.mode === 'Toutes');
-  const kd = (m) => (m.matches - m.wins > 0 ? m.kills / (m.matches - m.wins) : m.kills).toFixed(2);
   const stat = (k, v, color) => h('div.stat', h('div.k', k), h('div.v', color ? { style: { color } } : null, v));
-  const progress = best ? Math.max(0, Math.min(1, best.promotionProgress || 0)) * 100 : 0;
   out.push(h('div.card.pad',
     h('div.row', h('div.grow', h('div', { style: { fontSize: '20px', fontWeight: 750 } }, name), h('div.small.muted', me ? 'Compte Epic Games' : 'Autre joueur')),
       vbucks != null ? h('span.chip', { style: { fontSize: '16px' } }, img('https://fortnite-api.com/images/vbuck.png'), fmt(vbucks)) : null),
-    h('div.rank', { style: { marginTop: '12px' } }, badge(best ? best.currentDivision : -1, 56),
+    h('div.rank', { style: { marginTop: '12px' } }, fnBadge(best ? best.currentDivision : -1, 56),
       h('div.grow',
-        h('div', { style: { fontSize: '20px', fontWeight: 750, color: best ? rankColor(best.currentDivision) : 'inherit' } }, best ? fnDivision(best.currentDivision) : 'Non classé'),
-        best ? h('div.bar', { style: { margin: '4px 0' } }, h('div', { style: { width: progress + '%' } })) : null,
+        h('div', { style: { fontSize: '20px', fontWeight: 750, color: best ? fnRankColor(best.currentDivision) : 'inherit' } }, best ? fnDivision(best.currentDivision) : 'Non classé'),
+        best ? h('div.bar', { style: { margin: '4px 0' } }, h('div', { style: { width: fnProgress(best) + '%' } })) : null,
         h('div.small.muted', best ? fnQueueName(best.rankingType) : 'Aucune partie classée'))),
     h('div.grid', { style: { marginTop: '12px' } },
-      h('div.stat', h('div.k', 'Pic'), h('div.row', peak ? badge(peak.highestDivision, 26) : null,
+      h('div.stat', h('div.k', 'Pic'), h('div.row', peak ? fnBadge(peak.highestDivision, 26) : null,
         h('div.v', { style: { fontSize: '15px' } }, peak ? fnDivision(peak.highestDivision) : '—'))),
       all ? stat('Parties', fmt(all.matches)) : null,
       all ? stat('Victoires %', (100 * all.wins / all.matches).toFixed(1) + ' %') : null,
-      all ? stat('K/D', kd(all)) : null)));
+      all ? stat('K/D', fnKd(all)) : null)));
 
   if (ranks.length) {
-    out.push(h('h2', 'Rang par file'), h('div.list', ranks.map((r) => {
-      const p = Math.max(0, Math.min(1, r.promotionProgress || 0)) * 100;
-      return h('div.card.pad',
-        h('div.row', badge(r.currentDivision, 36), h('b.grow', fnQueueName(r.rankingType)),
-          h('span', { style: { color: rankColor(r.currentDivision), fontWeight: 650 } }, fnDivision(r.currentDivision))),
-        h('div.bar', { style: { margin: '8px 0 4px' } }, h('div', { style: { width: p + '%' } })),
-        h('div.small.muted', r.currentDivision >= 17 && r.currentPlayerRanking ? `#${fmt(r.currentPlayerRanking)} Unreal`
-          : `${Math.round(p)} % · meilleur : ${fnDivision(r.highestDivision)}`));
-    })));
+    out.push(h('h2', 'Rang par file'), h('div.list', ranks.map((r) => h('div.card.pad',
+      h('div.row', fnBadge(r.currentDivision, 36), h('b.grow', fnQueueName(r.rankingType)),
+        h('span', { style: { color: fnRankColor(r.currentDivision), fontWeight: 650 } }, fnDivision(r.currentDivision))),
+      h('div.bar', { style: { margin: '8px 0 4px' } }, h('div', { style: { width: fnProgress(r) + '%' } })),
+      h('div.small.muted', fnRankLine(r))))));
   }
   out.push(h('h2', 'Statistiques', h('span.muted', 'depuis toujours')));
   if (stats instanceof Error) out.push(errorBox(stats));
@@ -464,7 +452,7 @@ async function renderFnAccount(ctx) {
       stat('Parties', fmt(all.matches)),
       stat('Victoires %', (100 * all.wins / all.matches).toFixed(1) + ' %'),
       stat('Top 1', fmt(all.wins), '#f5c518'),
-      stat('K/D', kd(all)),
+      stat('K/D', fnKd(all)),
       stat('Éliminations', fmt(all.kills)),
       stat('Élim. / partie', (all.kills / all.matches).toFixed(1)),
       stat('Heures', fmt(Math.round(all.minutes / 60)))));
@@ -473,17 +461,103 @@ async function renderFnAccount(ctx) {
       h('div.grid3', { style: { marginTop: '8px' } },
         stat('Top 1', fmt(m.wins), '#f5c518'),
         stat('% victoire', (100 * m.wins / m.matches).toFixed(1)),
-        stat('K/D', kd(m)),
+        stat('K/D', fnKd(m)),
         stat('Éliminations', fmt(m.kills)),
         stat('Élim. / partie', (m.kills / m.matches).toFixed(1)),
         stat('Heures', fmt(Math.round(m.minutes / 60))))))));
   }
-  out.push(h('div.center', { style: { marginTop: '20px' } },
-    h('button.btn.ghost', { onclick: async () => { await epicDisconnect(); refresh(); } }, 'Se déconnecter')));
   return out;
 }
 
-// PC : historique des parties lues dans les replays de ce PC (port de FortniteTrackerViewModel.cs), sous le tracker Epic.
+// PC : bandeau, rang par file, tuiles et filtre de mode de la Carrière Valorant (classes .v* de pc.css).
+function fnPcCareer({ name, me, vbucks, stats, ranks, best, peak }) {
+  const out = [];
+  const col = best ? fnRankColor(best.currentDivision) : '#fff';
+  out.push(h('div.vhero.fnhero',
+    h('div.who',
+      h('div.nm', name),
+      h('div.lv', h('span.pill', me ? 'Compte Epic Games' : 'Autre joueur'),
+        vbucks != null ? h('span.vb', img('https://fortnite-api.com/images/vbuck.png'), `${fmt(vbucks)} V-Bucks`) : null)),
+    h('div.rk', fnBadge(best ? best.currentDivision : -1, 84),
+      h('div', h('div.cap', 'Rang actuel'), h('div.tn', { style: { color: col } }, best ? fnDivision(best.currentDivision) : 'Non classé'),
+        best ? [h('div.rr', fnQueueName(best.rankingType)), h('div.bar', h('i', { style: { width: fnProgress(best) + '%', background: col } }))]
+          : h('div.rr', 'Aucune partie classée'))),
+    peak ? h('div.pk', h('div.cap', 'Pic'), fnBadge(peak.highestDivision, 46),
+      h('div.tn', { style: { color: fnRankColor(peak.highestDivision) } }, fnDivision(peak.highestDivision)),
+      h('div.act', fnQueueName(peak.rankingType))) : null));
+
+  if (ranks.length) {
+    out.push(h('div.vsec', 'Rang par file'), h('div.vacts', ranks.map((r) => {
+      const c = fnRankColor(r.currentDivision);
+      return h('div.vact', { style: { borderColor: c } }, fnBadge(r.currentDivision, 36),
+        h('div', h('div.k', fnQueueName(r.rankingType)), h('div.tn', { style: { color: c } }, fnDivision(r.currentDivision)), h('div.r', fnRankLine(r))));
+    })));
+  }
+
+  const head = h('div.vstathd', h('div.vsec', 'Statistiques'));
+  out.push(head);
+  if (stats instanceof Error) return h('div.vcareer.fncareer', out, errorBox(stats));
+  if (!stats.length) return h('div.vcareer.fncareer', out, h('p.muted', 'Aucune partie trouvée.'));
+  const tiles = h('div.vtiles');
+  const draw = (mode) => {
+    const m = stats.find((x) => x.mode === mode) || stats[0];
+    const wr = 100 * m.wins / m.matches;
+    const tile = (label, value, extra) => h('div.vtile', h('div.k', label), h('div.v', value), extra);
+    tiles.replaceChildren(
+      tile('Parties', fmt(m.matches), h('div.r', `${fmt(m.wins)} TOP 1`)),
+      tile('Victoires %', wr.toFixed(1) + ' %', h('div.bar', h('i', { style: { width: wr + '%' } }))),
+      tile('K/D', fnKd(m)),
+      tile('Éliminations', fmt(m.kills)),
+      tile('Élim. / partie', (m.kills / m.matches).toFixed(1)),
+      tile('Heures', fmt(Math.round(m.minutes / 60))));
+  };
+  const mode = stats.some((x) => x.mode === localStorage.getItem('fn-career-mode')) ? localStorage.getItem('fn-career-mode') : 'Toutes';
+  const sel = h('select', { onchange: () => { localStorage.setItem('fn-career-mode', sel.value); draw(sel.value); } },
+    stats.map((m) => h('option', { value: m.mode }, m.mode === 'Toutes' ? 'Tous les modes' : m.mode)));
+  sel.value = mode;
+  head.append(sel, h('div.avg', 'depuis toujours'));
+  draw(mode);
+  out.push(tiles);
+  return h('div.vcareer.fncareer', out);
+}
+
+async function renderFnCareer(ctx) {
+  return withEpic(ctx, async (s, device) => {
+    const out = [await fnCareerBody(s.accountId, s.name || device.name, true)];
+    if (window.PC) out.push(await fnReplays(ctx));
+    out.push(h('div.center', { style: { marginTop: '20px' } },
+      h('button.btn.ghost', { onclick: async () => { await epicDisconnect(); refresh(); } }, 'Se déconnecter')));
+    return out.flat();
+  });
+}
+
+// Tracker : un autre joueur, cherché par son pseudo Epic (gardé dans fn-tracker), comme le Tracker Valorant.
+async function renderFnTracker(ctx) {
+  return withEpic(ctx, async () => {
+    let target = null;
+    try { target = JSON.parse(localStorage.getItem('fn-tracker')); } catch { /* rien */ }
+    const msg = h('p.small.muted', 'Écris son pseudo Epic exact. Ses rangs et ses stats se voient seulement s\'il ne les a pas rendus privés.');
+    const input = h('input.search', { type: 'search', placeholder: tr("Pseudo d'un autre joueur"), value: target ? target.name : '' });
+    const search = async () => {
+      const name = input.value.trim();
+      if (!name) { localStorage.removeItem('fn-tracker'); refresh(); return; }
+      msg.textContent = tr('Recherche…');
+      try {
+        const a = await epicGet(`${EPIC.account}/public/account/displayName/${encodeURIComponent(name)}`);
+        localStorage.setItem('fn-tracker', JSON.stringify({ id: a.id, name: a.displayName || name }));
+        refresh();
+      } catch { msg.textContent = tr('Aucun compte Epic avec ce pseudo.'); }
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
+    const bar = [h('div.row', { style: { gap: '8px', marginBottom: '6px' } }, input, h('button.btn', { onclick: search }, 'Chercher')), msg];
+    if (!target) return bar;
+    // Erreur sous la barre : sinon la page plante et on ne peut plus chercher un autre joueur.
+    const body = await fnCareerBody(target.id, target.name, false).catch((e) => h('div.error', errorText(e)));
+    return [bar, body].flat();
+  });
+}
+
+// PC : historique des parties lues dans les replays de ce PC (port de FortniteTrackerViewModel.cs), habillé comme l'historique Valorant.
 async function fnReplays(ctx) {
   const list = (await call('fn.replays')).map((m) => ({ ...m, date: new Date(m.Date) }));
   // Relit toutes les 20 s : une partie finie apparaît sans rien toucher.
@@ -505,14 +579,14 @@ async function fnReplays(ctx) {
     if (min < 2880) return tr('hier à {0}').replace('{0}', time);
     return d.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + time;
   };
-  const cell = (k, v, style) => h('div', { style: { textAlign: 'center', minWidth: '70px' } }, h('div.k', { style: { fontSize: '10px' } }, k), h('div', { style: { fontWeight: 700, ...style } }, v));
-  const out = [h('h2', 'Historique des parties', h('span.muted', 'ce PC'))];
+  const sum = (ms, k) => ms.reduce((s, m) => s + m[k], 0);
+  const out = [h('div.vsec', 'Historique des parties', h('span', { style: { marginLeft: '8px', color: 'var(--t3)' } }, 'ce PC'))];
   if (!list.length) out.push(h('p.muted', "Aucune partie trouvée pour l'instant : joue une partie de Battle Royale, elle apparaîtra ici à la fin."));
   else {
-    const recent = list.slice(0, 20), kills = recent.reduce((s, m) => s + m.Kills, 0), deaths = recent.filter((m) => !m.Won).length;
+    const recent = list.slice(0, 20), kills = sum(recent, 'Kills'), deaths = recent.filter((m) => !m.Won).length;
     const placed = recent.filter((m) => m.Placement > 0), avg = (f) => recent.reduce((s, m) => s + f(m), 0) / recent.length;
-    const tile = (k, v) => h('div.stat', h('div.k', k), h('div.v', v));
-    out.push(h('div.grid3',
+    const tile = (k, v) => h('div.vtile', h('div.k', k), h('div.v', v));
+    out.push(h('div.vtiles', { style: { gridTemplateColumns: 'repeat(4, 1fr)' } },
       tile('K/D', num(deaths ? kills / deaths : kills, 2)),
       tile('Élim. / partie', num(avg((m) => m.Kills), 1)),
       tile('Top 1', recent.filter((m) => m.Won).length),
@@ -524,51 +598,47 @@ async function fnReplays(ctx) {
     h('p.small.muted', recent.length === 1 ? tr('Moyennes sur ta dernière partie') : tr('Moyennes et totaux sur tes {0} dernières parties').replace('{0}', recent.length)));
     const days = new Map();
     for (const m of list) { const k = m.date.toDateString(); days.set(k, [...(days.get(k) || []), m]); }
+    const rows = [];
     for (const ms of days.values()) {
       const d = ms[0].date, diff = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
-      out.push(h('div.row', { style: { gap: '10px', margin: '16px 4px 6px', flexWrap: 'wrap' } },
-        h('b', { style: { fontSize: '16px' } }, diff === 0 ? tr("Aujourd'hui") : diff === 1 ? tr('Hier') : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })),
-        h('span.chip', ms.length),
-        h('b.grow', h('span', { style: { color: '#f5c518' } }, `${ms.filter((m) => m.Won).length} TOP 1`), h('span.muted', '  //  '), h('span', { style: { color: '#3fc17a' } }, `${ms.filter(top10).length} TOP 10`)),
-        cell('Élim.', ms.reduce((s, m) => s + m.Kills, 0)),
-        cell('Dégâts', fmt(ms.reduce((s, m) => s + m.DamageDealt, 0))),
-        cell('Précision', pct(ms.reduce((s, m) => s + m.Accuracy, 0) / ms.length))));
-      out.push(h('div.list', ms.map((m) => {
-        const c = color(m), [hh, mm, ss] = m.Duration.split(':').map(parseFloat);
-        return h('div.card.row', { title: m.date.toLocaleString(LOCALE), style: { gap: '8px', padding: '8px 14px 8px 0', overflow: 'hidden', background: `linear-gradient(${c}1f, ${c}1f), var(--panel)`, borderLeft: `4px solid ${c}` } },
-          h('div.grow', { style: { paddingLeft: '12px' } },
-            h('div.small.muted', `${m.Date.startsWith('0001') ? '' : ago(m.date) + ' · '}${tr('{0} min').replace('{0}', Math.round(hh * 60 + mm + ss / 60))}`),
-            h('div.row', { style: { gap: '8px' } },
-              h('b', { style: { fontSize: '18px' } }, m.Placement > 0 ? '#' + m.Placement : '—'),
-              m.TotalPlayers > 0 ? h('span.small.muted', tr('sur {0}').replace('{0}', m.TotalPlayers)) : null,
-              h('span.small', { style: { border: `1px solid ${c}`, color: c, borderRadius: '4px', padding: '0 6px', fontWeight: 600 } },
+      rows.push(h('div.vday',
+        h('div.vdh.fn', h('b.dt', diff === 0 ? tr("Aujourd'hui") : diff === 1 ? tr('Hier') : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })),
+          h('span.cnt', String(ms.length)),
+          h('span.wl', h('em', { style: { color: '#f5c518' } }, `${ms.filter((m) => m.Won).length} TOP 1`), h('i', '  //  '),
+            h('em', { style: { color: '#3fc17a' } }, `${ms.filter(top10).length} TOP 10`)),
+          cell('Élim.', sum(ms, 'Kills')), cell('Dégâts', fmt(sum(ms, 'DamageDealt'))), cell('Précision', pct(sum(ms, 'Accuracy') / ms.length)),
+          cell('Subis', fmt(sum(ms, 'DamageTaken'))), cell('Matériaux', fmt(sum(ms, 'MaterialsUsed')))),
+        ms.map((m) => {
+          const c = color(m), [hh, mm, ss] = m.Duration.split(':').map(parseFloat);
+          return h('div.vmatch.fn', { style: { '--rc': c }, title: m.date.toLocaleString(LOCALE) },
+            h('div.pl', h('b', { style: { color: c } }, m.Placement > 0 ? '#' + m.Placement : '—'),
+              m.TotalPlayers > 0 ? h('span', tr('sur {0}').replace('{0}', m.TotalPlayers)) : null),
+            h('div.tx', h('div.sub', `${m.Date.startsWith('0001') ? '' : ago(m.date) + ' · '}${tr('{0} min').replace('{0}', Math.round(hh * 60 + mm + ss / 60))}`),
+              h('div.mp', h('span.bd', { style: { color: c, borderColor: c } },
                 m.Won ? tr('VICTOIRE') : top10(m) ? tr('TOP {0}').replace('{0}', m.Placement) : tr('ÉLIMINÉ')))),
-          cell('Élim.', m.Kills, { color: c, fontSize: '17px' }),
-          cell('Dégâts', fmt(m.DamageDealt)),
-          cell('Précision', pct(m.Accuracy)),
-          cell('Subis', fmt(m.DamageTaken), { color: 'var(--dim)' }),
-          cell('Matériaux', fmt(m.MaterialsUsed), { color: 'var(--dim)' }));
-      })));
+            cell('Élim.', m.Kills, c), cell('Dégâts', fmt(m.DamageDealt)), cell('Précision', pct(m.Accuracy)),
+            cell('Subis', fmt(m.DamageTaken), 'var(--t2)'), cell('Matériaux', fmt(m.MaterialsUsed), 'var(--t2)'));
+        })));
     }
+    out.push(h('div.vdays', rows));
   }
-  out.push(h('p.small.muted', { style: { marginTop: '12px' } }, "Les parties viennent des replays que Fortnite enregistre sur ce PC (Réglages › Jeu › Replays : « Enregistrer les replays » activé). Fortnite n'en garde que quelques-uns : l'app garde le résumé de chaque partie lue."));
-  return out;
+  out.push(h('p.small.muted.vfoot', "Les parties viennent des replays que Fortnite enregistre sur ce PC (Réglages › Jeu › Replays : « Enregistrer les replays » activé). Fortnite n'en garde que quelques-uns : l'app garde le résumé de chaque partie lue."));
+  return h('div.vcareer.fncareer', { style: { marginTop: '14px' } }, out);
 }
-const renderFnTracker = async (ctx) => {
-  const main = await renderFnAccount(ctx);
-  return window.PC ? [main, await fnReplays(ctx)].flat() : main;
-};
 
 GAMES.push({
   id: 'fortnite', name: 'Fortnite', label: 'Fortnite', zoom: 0.65,
   tabs: [
-    { id: 'shop', label: 'Boutique', icon: '\uE719', render: renderFnShop },
+    { id: 'shop', label: 'Boutique', icon: '', render: renderFnShop },
     // PC : onglet « Sauver le monde » de l'ancienne app (GamesPage.xaml).
-    window.PC && { id: 'stw', label: 'Sauver le monde', icon: '\uE909', render: async () => h('div.pc-card', { style: { maxWidth: '640px' } },
+    window.PC && { id: 'stw', label: 'Sauver le monde', icon: '', render: async () => h('div.pc-card', { style: { maxWidth: '640px' } },
       h('div.cap', 'Missions V-Bucks de Sauver le monde'),
       h('p.small.muted', "Pas encore disponible dans l'app : FortniteDB n'a pas d'API publique (son site bloque les programmes), et Epic ne donne les missions de Sauver le monde qu'à un compte Epic connecté."),
       h('p.small.muted', "En attendant, FortniteDB s'ouvre dans ton navigateur avec les missions du jour."),
       h('button.btn', { onclick: () => call('open', { url: 'https://fortnitedb.com/' }) }, 'Ouvrir FortniteDB')) },
-    { id: 'account', label: 'Tracker', icon: '\uE9D2', render: renderFnTracker },
+    // id « account » gardé : lien « Voir mes V-Bucks » de la boutique et dernier onglet ouvert.
+    { id: 'account', label: 'Carrière', icon: '', render: renderFnCareer },
+    { id: 'tracker', label: 'Tracker', icon: '', render: renderFnTracker },
+    { id: 'cfg', label: 'Réglages', icon: '', render: () => renderGameCfg('fortnite') },
   ].filter(Boolean),
 });
