@@ -25,8 +25,8 @@ const [s, { token }] = await call('/verify', { discordId: ID, code });
 assert.equal(s, 200);
 assert.equal((await call('/notify', { discordId: ID, token: 'faux', levelIds: ['e8df3725-40de-b8ec-77bd-62a989685a85'] }))[0], 403);
 assert.equal((await call('/notify', { discordId: ID, token, levelIds: ['pas-un-uuid'] }))[0], 400);
-assert.deepEqual(await call('/notify', { discordId: ID, token, player: 'Cute Catboy#2804', levelIds: ['e8df3725-40de-b8ec-77bd-62a989685a85'] }), [200, { ok: true }]);
-assert.match(sent.at(-1).content, /Cute Catboy#2804/);
+assert.deepEqual(await call('/notify', { discordId: ID, token, player: 'Joueur#0000', levelIds: ['e8df3725-40de-b8ec-77bd-62a989685a85'] }), [200, { ok: true }]);
+assert.match(sent.at(-1).content, /Joueur#0000/);
 assert.equal(sent.at(-1).embeds[0].title, 'Vandal Prime');
 await call('/notify', { discordId: ID, token, player: '@everyone', levelIds: ['e8df3725-40de-b8ec-77bd-62a989685a85'] });
 assert.doesNotMatch(sent.at(-1).content, /everyone/, 'pseudo filtré');
@@ -37,5 +37,27 @@ assert.match(sent.at(-1).content, /Fortnite/);
 assert.equal(sent.at(-1).embeds[0].title, 'Écumeuse renégate');
 for (let i = 0; i < 3; i++) await call('/verify', { discordId: ID, code: '999999' });
 assert.equal((await call('/verify', { discordId: ID, code }))[0], 429, '5 essais max');
+
+// Présences : vrai SQLite (node:sqlite) derrière l'API ctx.storage.sql des Durable Objects.
+const { DatabaseSync } = await import('node:sqlite');
+const db = new DatabaseSync(':memory:');
+const sql = { exec: (q, ...args) => { const rows = db.prepare(q).all(...args); return { one: () => rows[0], toArray: () => rows }; } };
+const { Presence } = await import('./worker.js');
+const presence = new Presence({ storage: { sql } });
+env.PRESENCE = { idFromName: () => 'all', get: () => presence };
+env.STATS_KEY = 'admin';
+const req = (path, body) => worker.fetch(new Request('https://w' + path, body ? { method: 'POST', body: JSON.stringify(body) } : {}), env);
+const U1 = crypto.randomUUID(), U2 = crypto.randomUUID();
+assert.equal((await req('/ping', { id: 'x', v: '1', p: 'pc' })).status, 400, 'id filtré');
+for (const [id, p] of [[U1, 'pc'], [U1, 'pc'], [U2, 'android']]) assert.equal((await req('/ping', { id, v: '2.3.0', p })).status, 200);
+await req('/ping', { id: crypto.randomUUID(), v: '<b>', p: 'mac' });
+db.prepare('UPDATE seen SET t = ? WHERE id = ?').run(Date.now() - 864e5 * 2, U2); // vu il y a 2 jours
+assert.equal((await req('/stats?key=faux')).status, 403);
+assert.equal((await req('/stats')).status, 403);
+const st = await (await req('/stats?key=admin')).json();
+assert.equal(st.maintenant, 2);
+assert.equal(st['7j'], 3);
+assert.deepEqual(st.maintenantParPlateforme, { pc: 1, '?': 1 });
+assert.equal(st['7jParVersion']['2.3.0'], 2);
 console.log('worker : tous les tests OK');
 

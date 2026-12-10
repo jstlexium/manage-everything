@@ -66,6 +66,7 @@ const PREFS = (() => {
     lang: p.lang === 'en' ? 'en' : 'fr', theme: PALETTES.some((x) => x.id === theme) ? theme : 'ambre',
     games: Array.isArray(p.games) ? p.games : ['valorant', 'fortnite'], // onglets du bas affichés (Réglages toujours)
     scanned: !!p.scanned, // vrai une fois games rempli par le scan des jeux installés (premier lancement)
+    stats: p.stats !== false, // statistiques anonymes (ping de présence, voir ping() plus bas)
   };
 })();
 const LOCALE = PREFS.lang === 'en' ? 'en-GB' : 'fr-FR';
@@ -451,4 +452,20 @@ async function start() {
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem('nav')) || []; } catch { /* rien */ }
   go(saved[0], saved[1]);
+  if (NATIVE) { ping(); setInterval(ping, 10 * 6e4); }
+}
+
+/** Statistiques anonymes : identifiant tiré au hasard (jamais lié au PC ni aux comptes) + version + plateforme,
+ *  toutes les 10 min, au relais (discord-relay/worker.js, /ping). Coupé dans Réglages → PREFS.stats. */
+async function ping() {
+  if (!PREFS.stats) return;
+  let id = localStorage.getItem('install-id');
+  // randomUUID exige un contexte sécurisé (pas garanti sur le schéma tauri:// d'iOS) : repli sur getRandomValues.
+  if (!id) localStorage.setItem('install-id', id = crypto.randomUUID ? crypto.randomUUID()
+    : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+  const p = window.PC ? 'pc' : /Android/.test(navigator.userAgent) ? 'android' : 'ios';
+  const v = await call('version').catch(() => '?');
+  http('https://manage-everything-discord.manageeverything.workers.dev/ping', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, v: String(v), p }),
+  }).catch(() => { /* hors ligne : rien */ });
 }

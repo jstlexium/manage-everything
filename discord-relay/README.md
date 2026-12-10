@@ -15,6 +15,12 @@ npx.cmd wrangler deploy                       # affiche l'URL https://manage-eve
 
 Puis mettre cette URL dans `web/valorant.js` (`RELAY`).
 
+## Utilisateurs actifs (stats anonymes)
+
+L'app envoie toutes les 10 min `POST /ping { id aléatoire, version, plateforme }` (coupable dans Réglages). Rien d'autre n'est gardé.
+Mise en ligne : `npx.cmd wrangler secret put STATS_KEY` (mot de passe admin), puis `npx.cmd wrangler deploy` (crée le Durable Object `Presence`).
+Consulter : `https://manage-everything-discord.manageeverything.workers.dev/stats?key=<STATS_KEY>` (actifs maintenant, 24 h, 7 j, 30 j, par plateforme et version).
+
 ## Test
 
 `node test.mjs` (faux Discord, faux KV).

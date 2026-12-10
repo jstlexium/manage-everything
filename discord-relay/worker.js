@@ -9,12 +9,22 @@
 // Le token de liaison = HMAC(LINK_SECRET, id) : seul le propriétaire du compte Discord (qui a reçu le code)
 // peut l'obtenir, donc personne ne peut faire écrire le bot à quelqu'un d'autre.
 // Le texte du MP vient de valorant-api / fortnite-api (noms des cosmétiques), jamais du client.
+//
+// POST /ping  { id, v, p }   → présence anonyme (id = UUID tiré au hasard par l'app, v = version, p = pc/android/ios).
+//                              Ni IP, ni compte, ni pseudo gardés. Désactivable dans les Réglages de l'app.
+// GET  /stats?key=STATS_KEY  → utilisateurs actifs (maintenant, 24 h, 7 j, 30 j) par plateforme et version.
 
 const API = 'https://discord.com/api/v10';
 const UA = 'DiscordBot (https://github.com/jstlexium/track-anything, 1.0)';
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/stats' || url.pathname === '/ping') {
+      // Toutes les présences dans un seul Durable Object (SQLite) : KV gratuit = 1 000 écritures / jour, trop peu.
+      if (url.pathname === '/stats' && !(env.STATS_KEY && url.searchParams.get('key') === env.STATS_KEY)) return json({ error: 'clé' }, 403);
+      return env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(request);
+    }
     if (request.method !== 'POST') return json({ error: 'POST seulement' }, 405);
     let body;
     try { body = await request.json(); } catch { return json({ error: 'JSON invalide' }, 400); }
@@ -44,6 +54,38 @@ export default {
     if (!res.ok) throw new Error(`bump ${res.status} ${await res.text()}`);
   },
 };
+
+// Présences : une ligne par installation (dernier ping), effacée après 30 jours sans nouvelles.
+export class Presence {
+  constructor(ctx) {
+    this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, t INTEGER, v TEXT, p TEXT)');
+  }
+
+  async fetch(request) {
+    const now = Date.now();
+    if (new URL(request.url).pathname === '/ping') {
+      if (request.method !== 'POST') return json({ error: 'POST seulement' }, 405);
+      let b;
+      try { b = await request.json(); } catch { return json({ error: 'JSON invalide' }, 400); }
+      const id = String(b.id || '').toLowerCase();
+      if (!/^[0-9a-f-]{36}$/.test(id)) return json({ error: 'id' }, 400);
+      const p = ['pc', 'android', 'ios'].includes(b.p) ? b.p : '?';
+      const v = /^[\w.+-]{1,32}$/.test(String(b.v || '')) ? String(b.v) : '?';
+      this.sql.exec('INSERT OR REPLACE INTO seen VALUES (?, ?, ?, ?)', id, now, v, p);
+      return json({ ok: true });
+    }
+    this.sql.exec('DELETE FROM seen WHERE t < ?', now - 30 * 864e5);
+    // L'app pingue toutes les 10 min : vu depuis moins de 15 min = app ouverte (ou dans la zone de notification).
+    const count = (ms) => this.sql.exec('SELECT COUNT(*) AS n FROM seen WHERE t >= ?', now - ms).one().n;
+    const by = (col, ms) => Object.fromEntries(this.sql.exec(
+      `SELECT ${col} AS k, COUNT(*) AS n FROM seen WHERE t >= ? GROUP BY ${col} ORDER BY n DESC`, now - ms).toArray().map((r) => [r.k, r.n]));
+    return json({
+      maintenant: count(15 * 6e4), '24h': count(864e5), '7j': count(7 * 864e5), '30j': count(30 * 864e5),
+      maintenantParPlateforme: by('p', 15 * 6e4), '7jParPlateforme': by('p', 7 * 864e5), '7jParVersion': by('v', 7 * 864e5),
+    });
+  }
+}
 
 const BUMP_CHANNEL = '1579098284012863518';
 const BUMP_ROLE = '1579097185277186118';

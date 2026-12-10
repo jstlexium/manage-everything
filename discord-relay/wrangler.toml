@@ -11,4 +11,13 @@ crons = ["0 */2 * * *"]
 binding = "LIMITS"
 id = "4818224f782f436eac693bbd80b5bfe0"
 
-# Secrets (jamais dans ce fichier) : wrangler secret put DISCORD_TOKEN, wrangler secret put LINK_SECRET
+# Présences anonymes (/ping, /stats) : Durable Object SQLite (offre gratuite).
+[[durable_objects.bindings]]
+name = "PRESENCE"
+class_name = "Presence"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Presence"]
+
+# Secrets (jamais dans ce fichier) : wrangler secret put DISCORD_TOKEN, wrangler secret put LINK_SECRET, wrangler secret put STATS_KEY

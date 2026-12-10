@@ -80,6 +80,10 @@ const EN = {
   'Confirme l\'installation': 'Confirm the install',
   'Application': 'App', 'Rechercher une mise à jour': 'Check for updates', 'Tu as déjà la dernière version.': 'You already have the latest version.',
   'Version de développement : pas de mise à jour.': 'Development build: no updates.',
+  'Statistiques anonymes': 'Anonymous statistics', 'Envoyer des statistiques anonymes': 'Send anonymous statistics',
+  'Compte les utilisateurs actifs, rien d\'autre': 'Counts active users, nothing else',
+  'Un identifiant tiré au hasard, la version et la plateforme, toutes les 10 minutes : sert seulement à compter les utilisateurs actifs. Ni compte, ni pseudo, ni adresse IP gardés.':
+    'A random ID, the version and the platform, every 10 minutes: only used to count active users. No account, username or IP address is kept.',
   'Autorise « Track Anything » à installer des applications, puis appuie à nouveau sur Mettre à jour.': 'Allow "Track Anything" to install apps, then tap Update again.',
   'Aucune partie sur console pour ce compte.': 'No console matches on this account.',
   'Riot limite le nombre de demandes : le reste de l\'historique sera lu au prochain ↻.': 'Riot is rate limiting: the rest of the history loads on the next ↻.',

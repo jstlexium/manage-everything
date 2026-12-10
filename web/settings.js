@@ -93,7 +93,8 @@ async function renderSettings(ctx) {
       h('div.swatches', PALETTES.map((p) => h('button' + (PREFS.theme === p.id ? '.on' : ''), {
         onclick: () => { setPref('theme', p.id); applyTheme(p.id); refresh(); },
       }, h('span', { style: { background: p.accent, borderColor: p.bg } }), p.name)))),
-    NATIVE ? group('Application', row(null, 'Version', version || '?', upd)) : null,
+    NATIVE ? group('Application', row(null, 'Version', version || '?', upd),
+      row(null, 'Statistiques anonymes', 'Compte les utilisateurs actifs, rien d\'autre', statsBox())) : null,
   ];
 }
 
@@ -196,8 +197,13 @@ async function appSection() {
       btn.textContent = tr('Rechercher une mise à jour');
     },
   }, 'Rechercher une mise à jour');
-  return [h('h2', 'Application'), h('p.small.muted', `Version installée : ${version || '?'}`), btn];
+  return [h('h2', 'Application'), h('p.small.muted', `Version installée : ${version || '?'}`), btn,
+    h('label.row', { style: { gap: '8px', marginTop: '10px' } }, statsBox(), 'Envoyer des statistiques anonymes'),
+    h('p.small.muted', STATS_NOTE)];
 }
+
+const STATS_NOTE = 'Un identifiant tiré au hasard, la version et la plateforme, toutes les 10 minutes : sert seulement à compter les utilisateurs actifs. Ni compte, ni pseudo, ni adresse IP gardés.';
+const statsBox = () => h('input', { type: 'checkbox', checked: PREFS.stats, title: tr(STATS_NOTE), onchange: (e) => setPref('stats', e.target.checked) });
 
 /** Favoris Valorant / Fortnite en boutique : la notification part toujours ; ici, en plus, un MP du bot Discord (compte lié par un code). */
 function discordSection() {
