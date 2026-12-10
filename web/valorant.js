@@ -97,8 +97,13 @@ const Riot = {
     const acc = a.list.find((x) => x.puuid === puuid);
     if (!acc) return this.session();
     this.s = null;
-    // Choix explicite d'un compte Riot Client : refuse s'il n'est pas celui ouvert dans le client.
-    if (acc.client && window.PC) return this.session(false, await riotClientToken(puuid));
+    // Compte Riot Client : lu dans le client s'il y est ouvert ; sinon page Riot une fois, ses cookies le passent en bascule 1 clic.
+    if (acc.client && window.PC && !acc.cookies) {
+      const t = await riotClientToken(puuid).catch(() => null);
+      if (t) return this.session(false, t);
+      await call('riotCookies', { set: null });
+      return this.session(true);
+    }
     await call('riotCookies', { set: acc.cookies || null });
     a.active = puuid;
     await this.save(a);
@@ -135,7 +140,12 @@ const Riot = {
 
   async req(url, opts = {}) {
     const s = await this.session();
-    return http(url, { ...opts, headers: { ...s.headers, ...(opts.headers || {}) } });
+    const r = await http(url, { ...opts, headers: { ...s.headers, ...(opts.headers || {}) } });
+    // Jeton gardé refusé avant son heure (le Riot Client l'a renouvelé) : nouvelle session, un seul essai.
+    if (r.status !== 401) return r;
+    if (this.s === s) this.s = null;
+    const s2 = await this.session();
+    return http(url, { ...opts, headers: { ...s2.headers, ...(opts.headers || {}) } });
   },
   async get(url, opts) {
     return parseOk(await this.req(url, opts));
