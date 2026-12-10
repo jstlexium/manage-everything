@@ -323,5 +323,6 @@ async function renderGameCfgPage() {
   ];
 }
 
-GAMES.push({ id: 'gcfg', always: true, name: 'Réglages en jeu', label: 'Réglages jeux', glyph: '🛠️', fluent: 0xEC7A,
+// Téléphone : pas de page à part, déjà l'onglet « Réglages » de Valorant et Fortnite.
+if (window.PC) GAMES.push({ id: 'gcfg', always: true, name: 'Réglages en jeu', label: 'Réglages jeux', glyph: '🛠️', fluent: 0xEC7A,
   tabs: [{ id: 'main', label: 'Réglages', render: renderGameCfgPage }] });

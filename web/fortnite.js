@@ -645,5 +645,6 @@ GAMES.push({
     { id: 'account', label: 'Carrière', icon: '', render: renderFnCareer },
     { id: 'tracker', label: 'Tracker', icon: '', render: renderFnTracker },
     { id: 'cfg', label: 'Réglages', icon: '', render: () => renderGameCfg('fortnite') },
+    !window.PC && { id: 'sens', label: 'Sensi', render: () => renderSens('fortnite') }, // PC : page Sensi à part
   ].filter(Boolean),
 });

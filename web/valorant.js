@@ -1518,5 +1518,6 @@ GAMES.push({
     { id: 'tracker', label: 'Tracker', icon: '\uE721', render: renderTracker },
     { id: 'live', label: 'Tracker Live', icon: '\uE7FC', render: renderLive },
     { id: 'cfg', label: 'Réglages', icon: '\uE713', render: () => renderGameCfg('valorant') },
+    !window.PC && { id: 'sens', label: 'Sensi', render: () => renderSens('valorant') }, // PC : page Sensi à part
   ].filter(Boolean),
 });

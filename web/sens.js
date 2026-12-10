@@ -24,10 +24,12 @@ const SENS_GAMES = [
 const convertSens = (sens, dpiFrom, from, dpiTo, to) => sens * dpiFrom * from / (dpiTo * to);
 console.assert(Math.abs(convertSens(0.16, 1600, 0.07, 1600, 0.022) - 0.50909) < 1e-4, 'convertSens');
 
-function renderSens() {
+/** game : onglet « Sensi » d'un jeu (téléphone) : ce jeu en « De ». */
+function renderSens(game) {
   let s = {};
   try { s = JSON.parse(localStorage.getItem('sens')) || {}; } catch { /* défaut */ }
   s = { from: 'valorant', to: 'apex', sens: '0.16', dpi: '1600', dpiTo: '1600', ...s };
+  if (typeof game === 'string' && game !== s.from) { if (s.to === game) s.to = s.from; s.from = game; }
   const num = (v) => parseFloat(String(v).replace(',', '.'));
   const yaw = (id) => SENS_GAMES.find((g) => g[0] === id)[2];
   const pick = (key) => h('select', { onchange: (e) => { s[key] = e.target.value; draw(); } },
@@ -73,5 +75,6 @@ function renderSens() {
   ];
 }
 
-GAMES.push({ id: 'sens', always: true, name: 'Convertisseur de sensi', label: 'Sensi', glyph: '🎯', fluent: 0xE962,
+// Téléphone : pas de page à part, le convertisseur est un onglet « Sensi » de Valorant et Fortnite.
+if (window.PC) GAMES.push({ id: 'sens', always: true, name: 'Convertisseur de sensi', label: 'Sensi', glyph: '🎯', fluent: 0xE962,
   tabs: [{ id: 'main', label: 'Convertisseur', render: renderSens }] });
