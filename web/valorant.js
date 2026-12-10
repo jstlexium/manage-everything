@@ -258,7 +258,7 @@ function skinTile(cat, levelId, price, base, badge, owned) {
       h('div.ft', h('b', skin ? skin.name : 'Skin inconnu'), price ? priceTag(price, base) : null));
   }
   return h('button.tile' + (owned ? '.owned' : ''), {
-    style: tier.color ? { boxShadow: `inset 0 -3px 0 ${tier.color}` } : null,
+    style: tier.color ? { boxShadow: `inset 0 -3px 0 ${tier.color}`, '--tc': tier.color } : null,
     onclick: () => skin && skinSheet(skin),
   },
   h('div.pic', img(skin && skin.levels[0] && skin.levels[0].displayIcon || skin && skin.image)),
@@ -331,8 +331,10 @@ async function renderStore(ctx) {
         // Clé du marché comme sur PC : puuid + fin arrondie à l'heure, pour ne révéler qu'une fois par marché.
         const market = `${s.puuid}:${Math.round(end / 3600000)}:`;
         out.push(h('h2' + (window.PC ? '.vshd' : ''), 'Marché nocturne', h('span.muted', 'fin dans ', countdown(end))),
-          h('div.grid' + (window.PC ? '.vskins' : ''), bonus.BonusStoreOffers.map((o) => nightCard(market + offerItem(o.Offer || {}),
-            skinTile(cat, offerItem(o.Offer || {}), cost(o.DiscountCosts), cost((o.Offer || {}).Cost), `-${o.DiscountPercent}%`)))));
+          h('div.grid.nights' + (window.PC ? '.vskins' : ''), bonus.BonusStoreOffers.map((o) => {
+            const id = offerItem(o.Offer || {}), sk = cat.level[(id || '').toLowerCase()];
+            return nightCard(market + id, skinTile(cat, id, cost(o.DiscountCosts), cost((o.Offer || {}).Cost), `-${o.DiscountPercent}%`), !!sk && wishlist().has(sk.id));
+          })));
       } else {
         // Riot ne donne pas la date avant l'ouverture : tenue à la main dans docs/nightmarket.json du dépôt (comme sur PC).
         const next = await http('https://raw.githubusercontent.com/jstlexium/track-anything/main/docs/nightmarket.json')
@@ -353,10 +355,9 @@ async function renderStore(ctx) {
     const panel = store.SkinsPanelLayout || {};
     const daily = (panel.SingleItemStoreOffers || []).map((o) => [offerItem(o), cost(o.Cost)]);
     if (!daily.length) for (const id of panel.SingleItemOffers || []) daily.push([id, 0]);
-    // Favori du casier en vente (offres du jour ou marché nocturne) : gros encart en tête.
+    // Favori du casier en vente dans les offres du jour : gros encart en tête (marché nocturne exclu : surprise au retournement).
     const wish = wishlist();
-    const night = ((store.BonusStore || {}).BonusStoreOffers || []).map((o) => [offerItem(o.Offer || {}), cost(o.DiscountCosts)]);
-    const favs = [...daily, ...night].map(([id, price]) => [cat.level[(id || '').toLowerCase()], price]).filter(([sk]) => sk && wish.has(sk.id));
+    const favs = daily.map(([id, price]) => [cat.level[(id || '').toLowerCase()], price]).filter(([sk]) => sk && wish.has(sk.id));
     // Tracker un skin = l'ajouter aux favoris (catalogue du casier) : signalé quand il arrive dans la boutique.
     out.push(h('div.actions', { style: { marginTop: '10px' } }, h('button.btn.ghost.small', {
       onclick: async () => {
@@ -397,18 +398,23 @@ async function renderStore(ctx) {
   });
 }
 
-/** Carte du marché nocturne : dos violet, retournée au toucher (une seule fois par marché, gardé dans localStorage). */
-function nightCard(key, tile) {
+/** Carte du marché nocturne (verticale, dos aux couleurs de Valorant), retournée au toucher (une seule fois par marché, gardé dans localStorage). */
+function nightCard(key, tile, tracked) {
   let seen = [];
   try { seen = JSON.parse(localStorage.getItem('val-night')) || []; } catch { /* rien */ }
+  // Skin traqué (favori) : cadre doré et tampon « Traqué » ; révélation plus longue (tremblement, éclat doré, onde).
+  // Tampon dans la zone du nom (PC .ft, téléphone .meta) : jamais sur l'image du skin.
+  if (tracked) { tile.classList.add('tracked'); (tile.querySelector('.ft, .meta') || tile).prepend(h('div.night-stamp', '★ Traqué')); }
   if (seen.includes(key)) return tile;
-  const card = h('div.night', tile);
+  // Couleur de rareté de la vignette (--tc) pour l'éclat au retournement.
+  const card = h('div.night' + (tracked ? '.tracked' : ''), { style: { '--tc': tile.style.getPropertyValue('--tc') || '#8b7cf6' } }, tile);
   card.append(h('button.night-back', {
     onclick: () => {
       try { localStorage.setItem('val-night', JSON.stringify([...seen.slice(-50), key])); } catch { /* sans stockage */ }
       card.classList.add('open');
     },
-  }, h('div.q', '?'), h('div.small', window.PC ? 'Clique pour révéler' : 'Toucher pour révéler')));
+  }, img('icons/valorant.png'), h('div.t', 'Marché nocturne'), h('div.small', window.PC ? 'Clique pour révéler' : 'Toucher pour révéler')), h('div.night-flash'));
+  if (tracked) card.append(h('div.night-ring'));
   return card;
 }
 
@@ -984,6 +990,10 @@ async function careerBody(s, me) {
     }
     const { mmr, mastery } = saved;
     const rank = rankInfo(mmr, c);
+    if (me === s.puuid && !onConsole) {
+      const t = c.tier(c.currentAct, rank.tier);
+      presenceRank('valorant', t.name + (rank.tier ? ` · ${rank.rr} RR` : ''), t.icon || '');
+    }
     if (window.PC) return pcCareer({ s, me, c, saved, mmr, rank, mastery, limited, loadMatches, onConsole });
 
     const cur = c.tier(c.currentAct, rank.tier);

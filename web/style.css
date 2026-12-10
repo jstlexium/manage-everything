@@ -342,12 +342,65 @@ input.search { width: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius:
 .dot.w { background: var(--good); }
 .dot.l { background: var(--bad); }
 .pskins:not(:empty) { margin-top: 10px; }
-/* Marché nocturne : dos de carte violet, retourné au toucher (comme sur PC) */
+/* Marché nocturne : cartes verticales, dos aux couleurs de Valorant (bleu nuit, rouge #ff4655, coins coupés) ;
+   au toucher, la carte pivote (dos puis face) et éclate dans la couleur de rareté (--tc) */
+.nights { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.nights > * { aspect-ratio: 5 / 7; min-width: 0; }
+.nights > .night { display: grid; }
+.nights > * > :first-child, .nights > .vskin { overflow: hidden; }
+.nights .tile { display: flex; flex-direction: column; }
+.nights .tile .pic { flex: 1; aspect-ratio: auto; }
+/* Skin mis en avant : plus grand, incliné, halo de la couleur de rareté derrière */
+.nights .tile .pic, html.pc .nights .vskin .pic { background: radial-gradient(circle, color-mix(in srgb, var(--tc, #8b7cf6) 40%, transparent), transparent 70%); }
+.nights .tile .pic img { max-width: 100%; max-height: 100%; }
+.nights .pic { overflow: hidden; }
+.nights .pic img { filter: drop-shadow(0 6px 10px #000a); }
 .night { position: relative; perspective: 800px; }
-.night-back { position: absolute; inset: 0; border-radius: 14px; display: grid; place-content: center; gap: 4px; text-align: center;
-  background: linear-gradient(160deg, #6d5bf0, #2a1f6b); color: #fff; transition: transform .35s ease, opacity .35s ease; }
-.night-back .q { font-size: 40px; font-weight: 800; }
-.night.open .night-back { transform: rotateY(90deg); opacity: 0; pointer-events: none; }
+.night:not(.open) > :first-child { transform: rotateY(-90deg); } /* face cachée de profil jusqu'au retournement */
+.night-back { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; overflow: hidden; color: #ece8e1;
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+  background: linear-gradient(180deg, transparent 55%, #ff465526), repeating-linear-gradient(-45deg, #ffffff07 0 1px, transparent 1px 9px),
+    radial-gradient(circle at 50% 42%, #ff465538, transparent 55%), #0f1923; transition: transform .15s ease, filter .15s ease; }
+.night-back::after { content: ''; position: absolute; inset: 7px; pointer-events: none; border: 1px solid #ece8e11f;
+  background: linear-gradient(#ff4655, #ff4655) top left / 22px 2px no-repeat, linear-gradient(#ff4655, #ff4655) top left / 2px 22px no-repeat,
+    linear-gradient(#ff4655, #ff4655) bottom right / 22px 2px no-repeat, linear-gradient(#ff4655, #ff4655) bottom right / 2px 22px no-repeat; }
+.night-back img { width: 64px; height: 64px; filter: drop-shadow(0 0 14px #ff465599); }
+.night-back .t { font: 700 13px var(--display, sans-serif); letter-spacing: .22em; text-transform: uppercase; }
+.night-back .t::after { content: ''; display: block; width: 28px; height: 2px; margin: 9px auto 0; background: #ff4655; }
+.night-back .small { position: absolute; bottom: 16px; left: 0; right: 0; white-space: nowrap; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: #ece8e199; }
+.night-back::before { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, #fff3 50%, transparent 65%);
+  transform: translateX(-100%); animation: night-sheen 3s ease-in-out infinite; }
+.night-back:hover { transform: translateY(-3px); filter: brightness(1.2); }
+.night.open .night-back { animation: night-out .22s ease-in forwards; pointer-events: none; }
+.night.open > :first-child { animation: night-in .4s .22s cubic-bezier(.2, 1.5, .4, 1) backwards; }
+.night-flash { position: absolute; inset: 0; border-radius: 14px; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+  background: radial-gradient(circle, color-mix(in srgb, var(--tc), #fff 45%), transparent 70%); }
+.night.open .night-flash { animation: night-flash .9s .4s ease-out; }
+/* Skin traqué */
+.nights > .tracked:not(.night), .night.open > .tracked { outline: 2px solid #ffd84d; outline-offset: -2px; animation: night-glow 1.8s ease-in-out infinite alternate; }
+.night-stamp { align-self: flex-start; width: fit-content; margin-bottom: 4px; padding: 1px 8px; border-radius: 4px; white-space: nowrap;
+  background: linear-gradient(#ffe27a, #ffb800); color: #2a1a00; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; box-shadow: 0 2px 8px #0008; }
+/* Rien de doré avant le retournement (surprise) : cadre et lueur arrivent avec la face */
+.night.tracked.open > :first-child { outline-color: transparent; animation: night-in .4s .22s cubic-bezier(.2, 1.5, .4, 1) backwards, night-gold 0s .5s forwards, night-glow 1.8s .6s ease-in-out infinite alternate; }
+.night.tracked .night-flash { --tc: #ffd84d; }
+.night.tracked.open .night-flash { animation: night-flash 1.3s .4s ease-out; }
+.night.open .night-stamp { animation: night-stamp .45s .7s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+.night-ring { position: absolute; left: 50%; top: 50%; width: 100%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; border: 3px solid #ffd84d;
+  box-shadow: 0 0 18px #ffd84d, inset 0 0 18px #ffd84d; opacity: 0; pointer-events: none; }
+.night.open .night-ring { animation: night-ring .8s .4s ease-out; }
+@keyframes night-glow { from { filter: drop-shadow(0 0 4px #ffc83d66); } to { filter: drop-shadow(0 0 14px #ffc83d); } }
+@keyframes night-gold { to { outline-color: #ffd84d; } }
+@keyframes night-stamp { from { opacity: 0; scale: 3; rotate: -12deg; } }
+@keyframes night-ring { from { opacity: 1; scale: .3; } to { opacity: 0; scale: 1.8; } }
+@keyframes night-sheen { 60%, 100% { transform: translateX(100%); } }
+@keyframes night-out { to { transform: rotateY(90deg); opacity: 0; } }
+@keyframes night-in { from { transform: rotateY(-90deg) scale(.9); } }
+@keyframes night-flash { 15% { opacity: 1; box-shadow: 0 0 30px 6px var(--tc); } to { opacity: 0; box-shadow: 0 0 60px 16px transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .night-back::before { animation: none; }
+  .night.open .night-back, .night.open > :first-child, .night.open .night-flash, .night.open .night-ring, .night.open .night-stamp { animation-duration: .01s; animation-delay: 0s; }
+  .nights > .tracked:not(.night), .night.open > .tracked { animation: none; }
+}
 .night-soon { margin: 14px 0 4px; padding: 14px; border-radius: 14px; text-align: center;
   background: linear-gradient(160deg, #6d5bf044, #2a1f6b44); }
 .night-soon .big { font-size: 26px; font-weight: 750; margin: 4px 0; }
@@ -421,7 +474,7 @@ details.alerts .btn { margin: 4px 0 8px; }
 .sens .sens-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .sens-f { display: flex; flex-direction: column; gap: 4px; flex: 1 1 90px; min-width: 0; }
 .sens-f select, .sens-f input { width: 100%; height: 36px; }
-.sens .center { margin: 2px 0 10px; }
+.sens .center { margin: 2px 0 10px; display: flex; gap: 8px; justify-content: center; }
 .sens-res { margin-top: 6px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
 .sens-out { font-size: 34px; font-weight: 700; color: var(--accent); -webkit-user-select: text; user-select: text; }
 

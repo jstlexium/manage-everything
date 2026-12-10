@@ -22,6 +22,8 @@ pub mod optimize;
 #[cfg(desktop)]
 pub mod overlay;
 #[cfg(desktop)]
+pub mod presence;
+#[cfg(desktop)]
 pub mod reg;
 #[cfg(desktop)]
 pub mod shopwatch;
@@ -254,6 +256,11 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
             Ok(json!(true))
         }
         #[cfg(desktop)]
+        "presence" => {
+            presence::set_rank(s(&m, "game").unwrap_or_default(), s(&m, "text").unwrap_or_default(), s(&m, "icon").unwrap_or_default());
+            Ok(json!(true))
+        }
+        #[cfg(desktop)]
         "installedGames" => Ok(json!(["fortnite"])), // PC : tous les jeux, comme l'app C# ; Valorant ajouté par le JS
         #[cfg(desktop)]
         "video" => Err("video".into()), // le JS ouvre alors YouTube dans le navigateur
@@ -306,6 +313,7 @@ fn pc(app: &AppHandle, m: &Value) -> Result<Value, String> {
         "gc.find" => gamecfg::find(id, &strs(m, "keys").into_iter().map(|v| (v[0].clone(), v[1].clone())).collect::<Vec<_>>()),
         "gc.apply" => gamecfg::apply(id, &strs(m, "set").into_iter().filter(|v| v.len() == 3).map(|v| (v[0].clone(), v[1].clone(), v[2].clone())).collect::<Vec<_>>()),
         "gc.restore" => gamecfg::restore(id),
+        "gc.sens" => Ok(gamecfg::sens()),
         "net.connection" => Ok(network::connection()),
         "net.location" => Ok(json!(network::location_allowed())),
         "net.adapters" => Ok(network::adapters()),
@@ -462,6 +470,7 @@ pub fn run() {
             tray::build(app.handle())?;
             shopwatch::start(app.handle().clone());
             overlay::init(app.handle());
+            presence::start();
             Ok(())
         })
         // Fermer la fenêtre la range dans la zone de notification ; « Quitter » dans le menu de l'icône arrête l'app.

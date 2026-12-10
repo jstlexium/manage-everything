@@ -453,6 +453,20 @@ async function start() {
   try { saved = JSON.parse(localStorage.getItem('nav')) || []; } catch { /* rien */ }
   go(saved[0], saved[1]);
   if (NATIVE) { ping(); setInterval(ping, 10 * 6e4); }
+  if (window.PC) {
+    for (const g of ['valorant', 'fortnite']) {
+      let r = {};
+      try { r = JSON.parse(localStorage.getItem('presence-' + g)) || {}; } catch { /* ancien format : texte seul, relu à la prochaine Carrière */ }
+      presenceRank(g, r.text || '', r.icon || '');
+    }
+  }
+}
+
+/** PC : rang (texte + icône) montré dans la Rich Presence Discord quand le jeu tourne (rust/src/presence.rs), gardé pour le prochain lancement. */
+function presenceRank(game, text, icon) {
+  if (!window.PC) return;
+  localStorage.setItem('presence-' + game, JSON.stringify({ text, icon }));
+  call('presence', { game, text, icon }).catch(() => { /* ancienne app */ });
 }
 
 /** Statistiques anonymes : identifiant tiré au hasard (jamais lié au PC ni aux comptes) + version + plateforme,

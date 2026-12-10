@@ -415,6 +415,11 @@ async function fnCareerBody(id, name, me) {
   const [vbucks, stats, ranks] = await Promise.all([me ? epicVbucks().catch(() => null) : null, epicStats(id).catch((e) => e), epicRanks(id).catch(() => [])]);
   const best = ranks.filter((r) => r.currentDivision >= 0).sort((x, y) => y.currentDivision - x.currentDivision || y.promotionProgress - x.promotionProgress)[0];
   const peak = ranks.filter((r) => r.highestDivision >= 0).sort((x, y) => y.highestDivision - x.highestDivision)[0];
+  if (me && best) {
+    const d = best.currentDivision;
+    presenceRank('fortnite', `${tr(fnDivision(d))} · ${tr(fnQueueName(best.rankingType))}`,
+      `https://static.wikia.nocookie.net/fortnite/images/${FN_RANK_ICONS[Math.min(d, 17)]}_-_Icon_-_Fortnite.png/revision/latest/scale-to-width-down/128`);
+  }
   return (window.PC ? fnPcCareer : fnMobileCareer)({ name, me, vbucks, stats, ranks, best, peak });
 }
 

@@ -87,8 +87,7 @@ class ShopJob : JobService() {
             val panel = store.optJSONObject("SkinsPanelLayout") ?: JSONObject()
             val offers = mutableListOf<Pair<String, Int>>()
             panel.optJSONArray("SingleItemStoreOffers").objects().forEach { offers += item(it) to cost(it.optJSONObject("Cost")) }
-            store.optJSONObject("BonusStore")?.optJSONArray("BonusStoreOffers").objects()
-                .forEach { offers += item(it.optJSONObject("Offer")) to cost(it.optJSONObject("DiscountCosts")) }
+            // Marché nocturne exclu : un favori qui y sort reste une surprise (révélé en retournant la carte dans l'app).
             val hits = offers.filter { favs.has(it.first) }
             if (hits.isEmpty()) return
 

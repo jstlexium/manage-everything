@@ -171,8 +171,8 @@ async fn valorant(app: &AppHandle) -> Result<(), String> {
     };
     let cost = |o: &Value| o[VP].as_i64().unwrap_or(0);
     let panel = &store["SkinsPanelLayout"];
-    let mut offers: Vec<(String, i64)> = panel["SingleItemStoreOffers"].as_array().into_iter().flatten().map(|o| (item(o), cost(&o["Cost"]))).collect();
-    offers.extend(store["BonusStore"]["BonusStoreOffers"].as_array().into_iter().flatten().map(|o| (item(&o["Offer"]), cost(&o["DiscountCosts"]))));
+    let offers: Vec<(String, i64)> = panel["SingleItemStoreOffers"].as_array().into_iter().flatten().map(|o| (item(o), cost(&o["Cost"]))).collect();
+    // Marché nocturne exclu : un favori qui y sort reste une surprise (révélé en retournant la carte dans l'app).
     let hits: Vec<(String, i64)> = offers.into_iter().filter(|(id, _)| favs.contains_key(id)).collect();
     if hits.is_empty() {
         return Ok(());

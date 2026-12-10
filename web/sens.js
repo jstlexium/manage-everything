@@ -51,12 +51,22 @@ function renderSens() {
     localStorage.setItem('sens', JSON.stringify(s));
     refresh();
   } }, '⇅ Inverser');
+  // PC : sensi lue dans les fichiers du jeu (rust/src/gamecfg.rs sens) ; le jeu « De » choisi d'abord, sinon l'autre trouvé.
+  const imp = window.PC && h('button.btn.ghost.small', { onclick: async () => {
+    const found = await call('gc.sens').catch(() => ({}));
+    const id = found[s.from] ? s.from : ['valorant', 'apex'].find((g) => found[g]);
+    if (!id) return alert(tr('Aucune sensi trouvée sur ce PC (Valorant et Apex seulement).'));
+    s.from = id;
+    s.sens = String(+(+found[id]).toFixed(4));
+    localStorage.setItem('sens', JSON.stringify(s));
+    refresh();
+  } }, '⤓ Importer depuis le jeu');
   draw();
   return [
     h('p.muted', 'Garde la même visée d\'un jeu à l\'autre : même distance de souris pour faire un tour complet.'),
     h('div.pc-card.sens',
       h('div.cap', 'DE'), h('div.sens-row', lbl(tr('Jeu'), pick('from')), lbl(tr('Sensi'), field('sens')), lbl('DPI', field('dpi'))),
-      h('div.center', swap),
+      h('div.center', imp || '', swap),
       h('div.cap', 'VERS'), h('div.sens-row', lbl(tr('Jeu'), pick('to')), lbl('DPI', field('dpiTo'))),
       h('div.sens-res', h('span.small.muted', 'Nouvelle sensi'), out, info)),
     h('p.small.muted', 'Calcul au cm/360 avec les valeurs de la communauté. Fortnite = curseur en %. Garde le même champ de vision pour un ressenti identique.'),

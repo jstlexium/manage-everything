@@ -32,7 +32,8 @@ const EN = {
   'Ferme le jeu d\'abord : il réécrit ses réglages en quittant.': 'Close the game first: it rewrites its settings on exit.',
   // Convertisseur de sensi (sens.js)
   'Convertisseur de sensi': 'Sensitivity converter', 'Sensi': 'Sens', 'Convertisseur': 'Converter', 'Jeu': 'Game',
-  'DE': 'FROM', 'VERS': 'TO', 'Nouvelle sensi': 'New sensitivity', '⇅ Inverser': '⇅ Swap', 'Inverser': 'Swap',
+  'DE': 'FROM', 'VERS': 'TO', 'Nouvelle sensi': 'New sensitivity', '⇅ Inverser': '⇅ Swap', 'Inverser': 'Swap', '⤓ Importer depuis le jeu': '⤓ Import from game',
+  'Aucune sensi trouvée sur ce PC (Valorant et Apex seulement).': 'No sensitivity found on this PC (Valorant and Apex only).',
   'Entre une sensi et des DPI valides.': 'Enter a valid sensitivity and DPI.',
   'Garde la même visée d\'un jeu à l\'autre : même distance de souris pour faire un tour complet.': 'Keep the same aim from one game to another: same mouse distance for a full turn.',
   'Calcul au cm/360 avec les valeurs de la communauté. Fortnite = curseur en %. Garde le même champ de vision pour un ressenti identique.': 'cm/360 match using community values. Fortnite = slider in %. Keep the same FOV for an identical feel.',

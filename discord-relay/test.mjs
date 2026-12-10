@@ -59,5 +59,8 @@ assert.equal(st.maintenant, 2);
 assert.equal(st['7j'], 3);
 assert.deepEqual(st.maintenantParPlateforme, { pc: 1, '?': 1 });
 assert.equal(st['7jParVersion']['2.3.0'], 2);
+const page = await (await worker.fetch(new Request('https://w/stats?key=admin', { headers: { Accept: 'text/html' } }), env)).text();
+assert.match(page, /<b>2<\/b>/, 'page HTML : 2 en ligne');
+if (process.env.PAGE) (await import('node:fs')).writeFileSync(process.env.PAGE, page);
 console.log('worker : tous les tests OK');
 

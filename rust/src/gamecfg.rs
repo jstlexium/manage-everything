@@ -42,7 +42,7 @@ fn backup_path(id: &str) -> PathBuf {
     env("LOCALAPPDATA").join(r"ManageEverything\game-settings").join(format!("{id}.orig"))
 }
 
-fn running(exes: &[&str]) -> bool {
+pub(crate) fn running(exes: &[&str]) -> bool {
     use std::os::windows::process::CommandExt;
     let out = std::process::Command::new("tasklist").args(["/NH", "/FO", "CSV"]).creation_flags(0x0800_0000).output();
     let list = out.map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase()).unwrap_or_default();
@@ -93,6 +93,16 @@ pub fn restore(id: &str) -> Result<Value, String> {
     let path = locate(id).ok_or("Fichier de réglages introuvable.")?;
     fs::copy(backup_path(id), &path).map_err(|_| "Aucune sauvegarde pour ce jeu.")?;
     Ok(json!(true))
+}
+
+/// Sensi souris lue sur ce PC, pour le convertisseur (web/sens.js). Fortnite la garde dans le cloud Epic : absente.
+pub fn sens() -> Value {
+    let val = locate("valorant").and_then(|p| fs::read_to_string(p).ok())
+        .and_then(|t| get(&t, "ini", "Settings", "EAresFloatSettingName::MouseSensitivity"));
+    // Apex local\settings.cfg : clé sans guillemets, `mouse_sensitivity "0.518499"`.
+    let apex = fs::read_to_string(env("USERPROFILE").join(r"Saved Games\Respawn\Apex\local\settings.cfg")).ok()
+        .and_then(|t| t.lines().find_map(|l| l.trim().strip_prefix("mouse_sensitivity ")?.split('"').nth(1).map(str::to_string)));
+    json!({"valorant": val, "apex": apex})
 }
 
 fn nl(text: &str) -> &'static str {
@@ -157,6 +167,16 @@ fn put(text: &str, fmt: &str, sec: &str, key: &str, val: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Fichiers réels de ce PC (Valorant et Apex installés) : la sensi doit se lire.
+    #[test]
+    #[ignore]
+    fn real_sens() {
+        let v = sens();
+        println!("{v}");
+        assert!(v["valorant"].as_str().and_then(|s| s.parse::<f64>().ok()).is_some());
+        assert!(v["apex"].as_str().and_then(|s| s.parse::<f64>().ok()).is_some());
+    }
 
     #[test]
     fn ini_edit() {

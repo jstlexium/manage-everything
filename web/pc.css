@@ -421,7 +421,12 @@ html.pc .vskin .ft b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600;
 html.pc .vskin .price { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; white-space: nowrap; }
 html.pc .vskin .price img { width: 14px; height: 14px; }
 html.pc .vskin .price s { order: -1; font-size: 11px; color: var(--t3); }
-html.pc .night-back { border-radius: 10px; }
+html.pc .night-flash { border-radius: 10px; }
+html.pc .nights { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+html.pc .nights .vskin { height: auto; }
+html.pc .nights .vskin .pic { margin: 0 -14px; } /* skin sur toute la largeur de la carte */
+html.pc .nights .vskin .ft { flex-direction: column; align-items: flex-start; gap: 2px; }
+html.pc .nights .vskin .ft b { width: 100%; }
 html.pc .packs { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }
 html.pc .packs .hero { border-radius: 10px; border: 1px solid var(--border); transition: border-color .12s; }
 html.pc .packs .hero:hover { border-color: #fff; }
