@@ -148,18 +148,19 @@ const Riot = {
     await call('riotCookies', { set: a.list.length ? a.list[0].cookies : null });
   },
 
-  limitedUntil: 0,
+  limitedUntil: {}, // type de demande → fin de la pause
   async req(url, opts = {}) {
-    // Riot limite le débit de tout le compte (429, ~40 s) : pendant la pause, les demandes pd (rangs, parties, historique)
-    // échouent tout de suite en 429 au lieu de prolonger la limite. Les appels déjà prévus pour 429 attendent ou réessaient.
+    // Riot limite le débit par type de demande (429, ~40 s ; mesuré : « mmr » refusé pendant que « store », « personalization »
+    // et « match-details » répondent). Pendant la pause, seul ce type échoue tout de suite en 429 au lieu de prolonger la
+    // limite : lire des parties ne doit jamais bloquer la boutique ni le casier.
     // Pause partagée avec l'overlay (autre fenêtre, même localStorage) : sinon chacun relance la limite de l'autre.
-    const pd = /\/\/pd\./.test(url);
-    if (pd && Date.now() < Math.max(this.limitedUntil, +localStorage.getItem('riot-limited') || 0)) return { status: 429, text: '', url };
+    const kind = (/\/\/pd\.[^/]+\/([^/]+)/.exec(url) || [])[1];
+    if (kind && Date.now() < Math.max(this.limitedUntil[kind] || 0, +localStorage.getItem('riot-limited-' + kind) || 0)) return { status: 429, text: '', url };
     const s = await this.session();
     const r = await http(url, { ...opts, headers: { ...s.headers, ...(opts.headers || {}) } });
-    if (pd && r.status === 429) {
-      this.limitedUntil = Date.now() + 40e3;
-      try { localStorage.setItem('riot-limited', this.limitedUntil); } catch { /* sans stockage */ }
+    if (kind && r.status === 429) {
+      this.limitedUntil[kind] = Date.now() + 40e3;
+      try { localStorage.setItem('riot-limited-' + kind, this.limitedUntil[kind]); } catch { /* sans stockage */ }
     }
     // Jeton gardé refusé avant son heure (le Riot Client l'a renouvelé) : nouvelle session, un seul essai.
     if (r.status !== 401) return r;
@@ -1225,7 +1226,7 @@ function statsFor(s, c, puuid, ph) {
   return statsJobs[puuid];
 }
 
-// Riot limite le débit pour tout le compte (~40 s mesurées) : après un 429, ni stat, ni rang, ni groupe lu pendant 45 s.
+// Après un 429 (rangs ou parties), ni stat ni groupe lu pendant 45 s : les rangs passent avant (leur pause est dans Riot.req).
 let statsPausedUntil = 0;
 const pauseStats = () => { statsPausedUntil = Date.now() + 45e3; };
 
@@ -1419,9 +1420,6 @@ async function liveContent(s) {
   };
   const rankWorker = async () => {
     while (queue.length) {
-      // Riot limite le débit (429) : plus rien demandé jusqu'à la fin de la pause. Sinon l'actualisation toutes les
-      // 4-5 s redemande rangs et groupes des 10 joueurs et entretient elle-même la limite (rangs jamais lus).
-      if (Date.now() < statsPausedUntil) return;
       const p = queue.shift();
       if (!liveRanks[key(p)] || Date.now() - liveRanks[key(p)].at >= 600e3) {
         // Échec : l'ancien rang reste affiché ; 429 → stats en pause, les rangs passent avant.

@@ -244,7 +244,8 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
             let bytes = r.bytes().await.map_err(|e| format!("réseau : {e}"))?;
             let setup = std::env::temp_dir().join("TrackAnything-Setup.exe");
             fs::write(&setup, &bytes).map_err(|e| e.to_string())?;
-            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            // Chemin où le setup installe toujours ; current_exe() peut être l'ancien « Manage Everything », supprimé par le setup.
+            let exe = PathBuf::from(std::env::var("LOCALAPPDATA").map_err(|e| e.to_string())?).join(r"Programs\Track Anything\TrackAnything.exe");
             // Setup Inno (même que l'app C#) : il ferme l'app lui-même ; lancé détaché, il relance l'app à la fin.
             use std::os::windows::process::CommandExt;
             std::process::Command::new("cmd")
