@@ -69,8 +69,8 @@ if (window.PC) (() => {
         shape = now;
         chans.clear();
         const list = [];
-        if (st.master) { const c = channel('master', tr('Général'), '🔊', null); chans.set('master', c); list.push(c.el); }
-        for (const a of apps) { const c = channel(a.key, a.key === 'system' ? tr('Sons système') : a.name, a.key === 'system' ? '🔔' : '🎵', a.exe); chans.set(a.key, c); list.push(c.el); }
+        if (st.master) { const c = channel('master', tr('Général'), '', null); chans.set('master', c); list.push(c.el); }
+        for (const a of apps) { const c = channel(a.key, a.key === 'system' ? tr('Sons système') : a.name, a.key === 'system' ? '' : '🎵', a.exe); chans.set(a.key, c); list.push(c.el); }
         const empty = apps.length ? null : h('div', h('p.muted', 'Aucune application ne joue de son pour l\'instant.'), h('p.small.muted', 'Lance une vidéo ou de la musique : sa tranche apparaîtra ici.'));
         mixer.replaceChildren(...(horizontal ? [...list, empty] : [h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } }, ...list), empty]).filter(Boolean));
       }

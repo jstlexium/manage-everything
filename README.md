@@ -20,7 +20,7 @@ Sur PC, Android et iPhone.
 
 | 🖥️ Windows | 🤖 Android | 📱 iPhone |
 |:---:|:---:|:---:|
-| [**ManageEverything-Setup.exe**](https://github.com/jstlexium/track-anything/releases/latest/download/ManageEverything-Setup.exe) | [**ManageEverything.apk**](https://github.com/jstlexium/track-anything/releases?q=Android&expanded=true) | [**ManageEverything.ipa**](https://github.com/jstlexium/track-anything/releases?q=iPhone&expanded=true) |
+| [**TrackAnything-Setup.exe**](https://github.com/jstlexium/track-anything/releases/latest/download/TrackAnything-Setup.exe) | [**TrackAnything.apk**](https://github.com/jstlexium/track-anything/releases?q=Android&expanded=true) | [**TrackAnything.ipa**](https://github.com/jstlexium/track-anything/releases?q=iPhone&expanded=true) |
 | App complète | Valorant + Fortnite | Valorant + Fortnite |
 
 </div>
@@ -52,8 +52,8 @@ Boutiques, casier, carrière et Tracker de Valorant et Fortnite et alertes de sk
 
 ## Installation
 
-1. Télécharge [`ManageEverything-Setup.exe`](https://github.com/jstlexium/track-anything/releases/latest/download/ManageEverything-Setup.exe) (ou va sur la [dernière release](https://github.com/jstlexium/track-anything/releases/latest)).
-2. Lance-le. Pas besoin de droits administrateur : l'app s'installe pour ton compte dans `%LOCALAPPDATA%\Programs\Manage Everything`.
+1. Télécharge [`TrackAnything-Setup.exe`](https://github.com/jstlexium/track-anything/releases/latest/download/TrackAnything-Setup.exe) (ou va sur la [dernière release](https://github.com/jstlexium/track-anything/releases/latest)).
+2. Lance-le. Pas besoin de droits administrateur : l'app s'installe pour ton compte dans `%LOCALAPPDATA%\Programs\Track Anything`.
 
 > [!NOTE]
 > Le setup n'est pas signé. Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » : clique sur **Informations complémentaires** puis **Exécuter quand même**.
@@ -68,14 +68,14 @@ Boutiques, casier, carrière et Tracker de Valorant et Fortnite et alertes de sk
 
 Version iPhone : Valorant et Fortnite (pas les réglages du PC).
 
-1. Ouvrir les [releases iPhone](https://github.com/jstlexium/track-anything/releases?q=iPhone&expanded=true) et télécharger `ManageEverything.ipa` dans la release.
+1. Ouvrir les [releases iPhone](https://github.com/jstlexium/track-anything/releases?q=iPhone&expanded=true) et télécharger `TrackAnything.ipa` dans la release.
 2. L'ouvrir sur l'iPhone avec ton app d'installation d'IPA. Pas besoin de PC.
 
 ## Android
 
 Même version que l'iPhone : Valorant et Fortnite.
 
-1. Ouvrir les [releases Android](https://github.com/jstlexium/track-anything/releases?q=Android&expanded=true) et télécharger `ManageEverything.apk` dans la release.
+1. Ouvrir les [releases Android](https://github.com/jstlexium/track-anything/releases?q=Android&expanded=true) et télécharger `TrackAnything.apk` dans la release.
 2. L'ouvrir sur le téléphone (autoriser « Installer des apps inconnues » la première fois). Pas besoin de PC.
 
 ## Compiler depuis les sources
@@ -103,7 +103,7 @@ L'exe se trouve dans `rust/target/release/track-anything.exe`. Pour tester l'int
 | `docs/` | Logo, captures du README, `nightmarket.json` (lu par l'app : ne pas déplacer). |
 | `install.ps1` · `update.ps1` · `announce.ps1` | Compiler + installer · publier une version · annonces Discord. |
 
-Pour fabriquer l'installeur (`dist/ManageEverything-Setup.exe`, avec [Inno Setup 6](https://jrsoftware.org/isinfo.php)) :
+Pour fabriquer l'installeur (`dist/TrackAnything-Setup.exe`, avec [Inno Setup 6](https://jrsoftware.org/isinfo.php)) :
 
 ```powershell
 .\install.ps1 -NoInstall

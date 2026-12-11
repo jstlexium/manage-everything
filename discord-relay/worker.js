@@ -43,19 +43,6 @@ export default {
       return json({ error: String(e.message || e) }, 502);
     }
   },
-  // Cron (wrangler.toml, toutes les 2 h) : rappel /bump Disboard au rôle 🌷・Notif Bump dans 🌍・Bump.
-  // shortcut: horaire fixe, pas calé sur le dernier /bump réel ; lire les messages de DISBOARD si ça décale trop.
-  async scheduled(_event, env) {
-    const res = await fetch(`${API}/channels/${BUMP_CHANNEL}/messages`, {
-      method: 'POST',
-      headers: { Authorization: `Bot ${env.DISCORD_TOKEN}`, 'Content-Type': 'application/json', 'User-Agent': UA },
-      body: JSON.stringify({
-        content: `<@&${BUMP_ROLE}> ⏰ C'est l'heure de bump ! Tape \`/bump\` (DISBOARD) 🌷`,
-        allowed_mentions: { roles: [BUMP_ROLE] },
-      }),
-    });
-    if (!res.ok) throw new Error(`bump ${res.status} ${await res.text()}`);
-  },
 };
 
 // Présences : une ligne par installation (dernier ping), effacée après 30 jours sans nouvelles.
@@ -132,9 +119,6 @@ ${bars('7 derniers jours, par version', s['7jParVersion'])}
 <footer>Se met à jour toute seule chaque minute · « en ligne » = app ouverte depuis moins de 15 min</footer>
 </main></body></html>`;
 }
-
-const BUMP_CHANNEL = '1579098284012863518';
-const BUMP_ROLE = '1579097185277186118';
 
 async function link(env, id) {
   const key = `link:${id}`;

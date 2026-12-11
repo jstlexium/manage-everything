@@ -39,11 +39,11 @@ jobs:
         working-directory: rust
         run: npm run tauri -- ios build --target aarch64 --no-sign --ci
       - name: IPA
-        run: cp rust/gen/apple/build/arm64/*.ipa ManageEverything.ipa
+        run: cp rust/gen/apple/build/arm64/*.ipa TrackAnything.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ManageEverything-ipa
-          path: ManageEverything.ipa
+          name: TrackAnything-ipa
+          path: TrackAnything.ipa
       # Une release par build, comme celles du PC (tag ios-v<date-heure>), sans prendre la place de « Latest » (setup Windows).
       # Puis supprime les anciennes releases iPhone (et leur tag) : il n'en reste qu'une.
       - name: Publier l'IPA
@@ -53,7 +53,7 @@ jobs:
         run: |
           git log -1 --pretty=%B | grep -ivE '^(co-authored-by|skip-checks):' > notes.md
           gh release delete "ios-v$APP_VERSION" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "ios-v$APP_VERSION" ManageEverything.ipa --latest=false --target "$GITHUB_SHA" \
+          gh release create "ios-v$APP_VERSION" TrackAnything.ipa --latest=false --target "$GITHUB_SHA" \
             --title "Track Anything iPhone $APP_VERSION" --notes-file notes.md
           gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^ios-v' | grep -vx "ios-v$APP_VERSION" \
             | xargs -r -n1 gh release delete --yes --cleanup-tag

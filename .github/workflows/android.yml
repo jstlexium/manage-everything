@@ -44,11 +44,11 @@ jobs:
         working-directory: rust
         run: npm install && NDK_HOME="$ANDROID_NDK_LATEST_HOME" npm run tauri -- android build --apk --target aarch64 --target x86_64 --ci
       - name: APK
-        run: cp rust/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk ManageEverything.apk
+        run: cp rust/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk TrackAnything.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ManageEverything-apk
-          path: ManageEverything.apk
+          name: TrackAnything-apk
+          path: TrackAnything.apk
       # Une release par version (tag android-v<version>), sans prendre la place de « Latest » (setup Windows).
       # Rebuild sans nouvelle version : la release de même tag est remplacée. Puis supprime les anciennes : il n'en reste qu'une.
       - name: Publier l'APK
@@ -58,7 +58,7 @@ jobs:
         run: |
           git log -1 --pretty=%B | grep -ivE '^(co-authored-by|skip-checks):' > notes.md
           gh release delete "android-v$APP_VERSION" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "android-v$APP_VERSION" ManageEverything.apk --latest=false --target "$GITHUB_SHA" \
+          gh release create "android-v$APP_VERSION" TrackAnything.apk --latest=false --target "$GITHUB_SHA" \
             --title "Track Anything Android $APP_VERSION" --notes-file notes.md
           gh release list --limit 200 --json tagName -q '.[].tagName' | grep '^android-v' | grep -vx "android-v$APP_VERSION" \
             | xargs -r -n1 gh release delete --yes --cleanup-tag

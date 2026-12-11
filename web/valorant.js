@@ -47,7 +47,15 @@ const Riot = {
     // PC : un compte ajouté depuis le Riot Client se relit toujours là (pas de cookies Riot pour lui).
     // Sans puuid : si un autre compte est ouvert dans le Riot Client, l'app passe dessus (il devient le compte actif).
     const cur = window.PC && !token && !interactive ? await this.accounts().then((a) => a.list.find((x) => x.puuid === a.active)) : null;
-    const t = token || (cur && cur.client ? await riotClientToken() : await call('riotAuth', { interactive }));
+    let t = token || (cur && cur.client ? await riotClientToken().catch(() => null) : null);
+    if (!t && cur && cur.client) {
+      // Riot Client fermé : connexion par les cookies gardés de ce compte (page Riot faite une fois), sans le client.
+      this.clientClosed = !cur.cookies;
+      await call('riotCookies', { set: cur.cookies || null });
+      if (!cur.cookies) throw new Error('login');
+    }
+    t = t || await call('riotAuth', { interactive });
+    this.clientClosed = false;
     const auth = { Authorization: 'Bearer ' + t.access_token };
     const json = { ...auth, 'Content-Type': 'application/json' };
     const [ent, info, version] = await Promise.all([
@@ -75,8 +83,10 @@ const Riot = {
       },
     };
     // Cookies de ce compte gardés à chaque connexion (Riot peut les renouveler) : de quoi revenir dessus plus tard.
-    const cookies = t.client ? null : await call('riotCookies').catch(() => null);
+    // Compte lu dans le Riot Client : ses cookies d'avant restent (connexion sans le client quand il est fermé).
     const a = await this.accounts();
+    const old = a.list.find((x) => x.puuid === this.s.puuid);
+    const cookies = t.client ? (old && old.cookies) || null : await call('riotCookies').catch(() => null);
     a.list = a.list.filter((x) => x.puuid !== this.s.puuid).concat({ puuid: this.s.puuid, player: this.s.player, cookies, client: !!t.client });
     a.active = this.s.puuid;
     await this.save(a);
@@ -138,9 +148,19 @@ const Riot = {
     await call('riotCookies', { set: a.list.length ? a.list[0].cookies : null });
   },
 
+  limitedUntil: 0,
   async req(url, opts = {}) {
+    // Riot limite le débit de tout le compte (429, ~40 s) : pendant la pause, les demandes pd (rangs, parties, historique)
+    // échouent tout de suite en 429 au lieu de prolonger la limite. Les appels déjà prévus pour 429 attendent ou réessaient.
+    // Pause partagée avec l'overlay (autre fenêtre, même localStorage) : sinon chacun relance la limite de l'autre.
+    const pd = /\/\/pd\./.test(url);
+    if (pd && Date.now() < Math.max(this.limitedUntil, +localStorage.getItem('riot-limited') || 0)) return { status: 429, text: '', url };
     const s = await this.session();
     const r = await http(url, { ...opts, headers: { ...s.headers, ...(opts.headers || {}) } });
+    if (pd && r.status === 429) {
+      this.limitedUntil = Date.now() + 40e3;
+      try { localStorage.setItem('riot-limited', this.limitedUntil); } catch { /* sans stockage */ }
+    }
     // Jeton gardé refusé avant son heure (le Riot Client l'a renouvelé) : nouvelle session, un seul essai.
     if (r.status !== 401) return r;
     if (this.s === s) this.s = null;
@@ -178,6 +198,7 @@ async function withRiot(ctx, render) {
     return h('div.empty',
       h('div', { style: { fontSize: '40px' } }, '🔒'),
       h('p', 'Connecte ton compte Riot pour voir ta boutique, ton casier et ta carrière.'),
+      Riot.clientClosed ? h('p.small', 'Le Riot Client est fermé : connecte-toi une fois ici, ensuite l\'app marche aussi sans lui.') : null,
       h('p.small', 'La connexion se fait sur la page officielle de Riot : l\'app ne voit jamais ton mot de passe.'),
       h('button.btn', {
         onclick: async () => {
@@ -734,7 +755,9 @@ function cosmeticSheet(st, g, cosmetics, draw) {
 // ======================= Carrière =======================
 let cCat = null;
 const careerFresh = new Map(); // fichier → « Riot limite » de la mise à jour qui vient de finir
-const careerJobs = {}; // fichier → mise à jour en cours
+const careerJobs = {}; // fichier → mise à jour en cours { saved, known, partial, ready }
+const careerAt = {}; // fichier → heure de la dernière relecture finie (une toutes les 2 min au plus, sauf Actualiser)
+let careerShown = ''; // fichier de la carrière affichée en dernier
 async function careerCatalog() {
   if (cCat) return cCat;
   const q = `?language=${V.lang}`;
@@ -879,11 +902,11 @@ function parseMatch(root, me, c) {
 }
 
 async function renderCareer(ctx) {
-  return withRiot(ctx, (s) => careerBody(s, s.puuid));
+  return withRiot(ctx, (s) => careerBody(s, s.puuid, ctx.force));
 }
 
 /** Carrière de `me` (le compte connecté, ou un autre joueur pour l'onglet Tracker) : mêmes jetons, son puuid dans les adresses. */
-async function careerBody(s, me) {
+async function careerBody(s, me, force = false) {
   {
     const c = await careerCatalog();
     // PC ou console : même compte, historique et rangs séparés chez Riot (choisis par l'en-tête de plateforme).
@@ -891,8 +914,9 @@ async function careerBody(s, me) {
     const ph = onConsole ? { headers: { 'X-Riot-ClientPlatform': V.console } } : {};
     V.careerHeaders = ph.headers || {};
     const file = `val-career-${me}${onConsole ? '-console' : ''}.json`;
-    const saved = (await readJson(file)) || { matches: [] };
-    const known = Object.fromEntries(saved.matches.map((m) => [m.id, m]));
+    const disk = (await readJson(file)) || { matches: [] };
+    // Mise à jour en cours : ses données (pas encore toutes sur le disque), au lieu d'en lancer une deuxième.
+    const { saved, known } = careerJobs[file] || { saved: disk, known: Object.fromEntries(disk.matches.map((m) => [m.id, m])) };
 
     // Riot limite le débit pour tout le compte (429, ~30-40 s mesurées) : on attend la fin de la limite au lieu d'abandonner.
     // Une seule attente partagée (les 4 lecteurs de parties ne cumulent pas) ; au-delà de 60 s, message « Riot limite… ».
@@ -911,7 +935,7 @@ async function careerBody(s, me) {
       }
     };
     let xp = null;
-    const update = async () => {
+    const update = async (onRank, onFirstPage) => {
       // Toujours limité (la limite de Riot dure ~40 s) : rang gardé en cache, si on a déjà vu ce joueur.
       let mmrLimited = false;
       saved.mmr = await getRetry(`${s.pd}/mmr/v1/players/${me}`, ph)
@@ -924,10 +948,12 @@ async function careerBody(s, me) {
       // Autre joueur : account-xp répond 403 → niveau lu dans ses parties (accountLevel), gardé dans le cache.
       if (xp && xp.Progress) saved.level = xp.Progress.Level;
       if (mastery) saved.mastery = mastery;
+      onRank();
       // Stats sur tout l'historique gardé par Riot : toutes les pages lues d'un coup (parties déjà en cache non redemandées).
       let lim = mmrLimited;
       for (let i = 0; !lim; i += 20) {
         lim = await loadMatches(i);
+        if (!i) onFirstPage();
         if (i + 20 >= histTotal) break;
       }
       await writeJson(file, saved);
@@ -979,22 +1005,38 @@ async function careerBody(s, me) {
       return limited;
     };
     // Déjà vu : cache affiché tout de suite, Riot relu en arrière-plan puis l'onglet redessiné (depuis le cache à jour).
-    let limited = careerFresh.get(file) || false;
+    const limited = careerFresh.get(file) || false;
     const fresh = careerFresh.delete(file);
-    if (!saved.mmr) limited = await update();
-    else if (!fresh && !careerJobs[file]) {
-      const tok = state.token;
-      careerJobs[file] = update()
-        .then((lim) => { if (tok === state.token) { careerFresh.set(file, lim); refresh(); } })
-        .catch(() => {}).finally(() => { delete careerJobs[file]; });
+    careerShown = file;
+    if (!careerJobs[file] && (!saved.mmr || (!fresh && (force || !(Date.now() - (careerAt[file] || 0) < 120e3))))) {
+      // Redessine si cette carrière est toujours affichée : un clic sur Actualiser pendant la relecture ne doit pas la jeter.
+      const tab = state.tab;
+      const shown = () => state.tab === tab && careerShown === file;
+      // Jamais vu : affiché dès que le rang est lu, redessiné après les 20 premières parties puis à la fin
+      // (tout l'historique peut prendre plus d'une minute quand Riot limite le débit).
+      const partial = !saved.mmr;
+      let onRank;
+      const ranked = new Promise((r) => { onRank = r; });
+      const done = update(onRank, () => { if (partial && shown()) refresh(); });
+      const job = careerJobs[file] = { saved, known, partial, ready: Promise.race([ranked, done]) };
+      job.ready.catch(() => {}); // erreur avant le rang : affichée par le await plus bas
+      done.catch(async (e) => { if (!partial || !saved.mmr) throw e; await writeJson(file, saved); return true; }) // historique coupé en route : le reste au prochain ↻
+        .then((lim) => {
+          delete careerJobs[file]; // avant de redessiner
+          careerAt[file] = Date.now();
+          if (shown()) { careerFresh.set(file, lim); refresh(); }
+        })
+        .catch(() => { delete careerJobs[file]; });
     }
+    if (!saved.mmr) await careerJobs[file].ready;
+    const reading = careerJobs[file] && careerJobs[file].partial ? h('p.small.muted', 'Lecture de l\'historique des parties…') : null;
     const { mmr, mastery } = saved;
     const rank = rankInfo(mmr, c);
     if (me === s.puuid && !onConsole) {
       const t = c.tier(c.currentAct, rank.tier);
       presenceRank('valorant', t.name + (rank.tier ? ` · ${rank.rr} RR` : ''), t.icon || '');
     }
-    if (window.PC) return pcCareer({ s, me, c, saved, mmr, rank, mastery, limited, loadMatches, onConsole });
+    if (window.PC) return [reading, await pcCareer({ s, me, c, saved, mmr, rank, mastery, limited, loadMatches, onConsole })];
 
     const cur = c.tier(c.currentAct, rank.tier);
     const peak = c.tier(rank.peak.season, rank.peak.tier);
@@ -1002,6 +1044,7 @@ async function careerBody(s, me) {
       onclick: () => { localStorage.setItem('val-platform', value); refresh(); },
     }, label);
     const out = [
+      reading,
       h('div.seg', { style: { marginBottom: '10px' } }, platform('pc', 'PC'), platform('console', 'Console')),
       h('div.card.pad',
         h('div.rank', img(cur.icon),
@@ -1142,6 +1185,8 @@ function matchRow(m, c, puuid) {
 // ======================= Partie en cours =======================
 // Rangs (clé plateforme:puuid, 10 min) et stats de l'acte (puuid → progression), gardés le temps de la session.
 const liveRanks = {};
+let liveRankError = ''; // dernière erreur de lecture d'un rang (429 = Riot limite), montrée à côté de « Rang non lu »
+const liveNames = {}; // puuid → Riot ID ('' : caché)
 const liveAct = {};
 const liveOpen = new Set(); // joueurs dont on a déplié les skins
 let liveLoadoutCache = { id: null, at: 0, map: null };
@@ -1180,9 +1225,9 @@ function statsFor(s, c, puuid, ph) {
   return statsJobs[puuid];
 }
 
-// Riot limite le débit pour tout le compte (~40 s mesurées) : après un 429, aucune stat lue pendant 60 s (les rangs passent avant).
+// Riot limite le débit pour tout le compte (~40 s mesurées) : après un 429, ni stat, ni rang, ni groupe lu pendant 45 s.
 let statsPausedUntil = 0;
-const pauseStats = () => { statsPausedUntil = Date.now() + 60e3; };
+const pauseStats = () => { statsPausedUntil = Date.now() + 45e3; };
 
 /** K/D, ACS, HS % des 20 dernières parties compétitives de l'acte en cours (tous agents). Riot ne donne pas ces totaux :
  * chaque partie est lue (détails gardés en fichier, comme la carrière). L'acte entier des 10 joueurs = des centaines
@@ -1286,8 +1331,13 @@ function playerSkins(cat, items) {
   return out.length ? h('div.grid3', out) : h('p.muted.small', 'Que des skins standard.');
 }
 
+// Rang pas encore lu (Riot limite le débit) : « Rang non lu », pas « Non classé ».
+const liveTier = (c, rk) => rk ? c.tier(c.currentAct, rk.tier) : { ...c.tier(c.currentAct, 0), name: tr('Rang non lu') + (liveRankError ? ` (${liveRankError})` : '') };
+
 async function renderLive(ctx) {
   clearTimeout(liveTimer);
+  // Actualiser : rangs et skins relus tout de suite (sinon gardés 10 min / 1 min) ; si Riot refuse (429), l'ancien rang reste.
+  if (ctx.force) { for (const r of Object.values(liveRanks)) r.at = 0; liveLoadoutCache.at = 0; }
   let next = 10e3; // pas de partie : on regarde toutes les 10 s
   try {
     return await withRiot(ctx, async (s) => {
@@ -1298,8 +1348,10 @@ async function renderLive(ctx) {
   } finally {
     // Actualisation sans écran de chargement, tant que l'onglet est affiché : 4 s en sélection d'agents (changement d'agent).
     if (Riot.s) {
-      liveTimer = setTimeout(async () => {
+      liveTimer = setTimeout(async function tick() {
         if (!ctx.live()) return;
+        // Fenêtre cachée ou réduite (l'overlay a sa propre boucle) : pas de demandes, on regarde de nouveau dans 5 s.
+        if (document.hidden) { liveTimer = setTimeout(tick, 5e3); return; }
         try {
           const nodes = await renderLive({ ...ctx, extra: h('div') });
           if (ctx.live()) $('main').replaceChildren(...[nodes].flat(Infinity).filter(Boolean));
@@ -1320,6 +1372,16 @@ async function liveContent(s) {
   let id = await matchId('core-game');
   if (!id) { inGame = false; id = await matchId('pregame'); }
   if (!id) {
+    // PC : session gardée d'un autre compte (overlay créé au démarrage, changement de compte) → relue si le Riot Client joue sur un autre.
+    const rc = window.PC ? await call('riotLocal', { path: '/entitlements/v1/token' }).catch(() => null) : null;
+    if (rc && rc.subject !== s.puuid) {
+      // Tracker Live suit le compte qui joue : l'app passe sur le compte ouvert dans le Riot Client.
+      const s2 = await riotClientToken().then((t) => Riot.session(false, t)).catch(() => null);
+      if (s2 && s2.puuid !== s.puuid) return liveContent(s2);
+      return { next: 10e3, nodes: h('div.empty', h('div', { style: { fontSize: '40px' } }, '🎮'),
+        h('p', 'Le Riot Client est ouvert sur un autre compte que celui choisi dans Track Anything.'),
+        h('button.btn.ghost', { onclick: () => refresh(true) }, 'Actualiser')) };
+    }
     return { next: 10e3, nodes: h('div.empty', h('div', { style: { fontSize: '40px' } }, '🎮'),
       h('p', 'Tu n\'es ni en sélection d\'agents ni en partie.'),
       h('button.btn.ghost', { onclick: () => refresh(true) }, 'Actualiser')) };
@@ -1332,10 +1394,12 @@ async function liveContent(s) {
   const onConsole = isConsoleMatch(match, queueId, players);
   const ph = onConsole ? { headers: { 'X-Riot-ClientPlatform': V.console } } : {};
   const ids = raw.map((x) => x.p.Subject);
-  const names = {};
-  try {
-    for (const n of await Riot.get(`${s.pd}/name-service/v2/players`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ids) })) {
-      if (n.GameName) names[n.Subject] = n.TagLine ? `${n.GameName}#${n.TagLine}` : n.GameName;
+  // Noms gardés le temps de la session : demandés une fois par joueur, pas à chaque actualisation (4-30 s).
+  const names = liveNames;
+  const unnamed = ids.filter((x) => !(x in names));
+  if (unnamed.length) try {
+    for (const n of await Riot.get(`${s.pd}/name-service/v2/players`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(unnamed) })) {
+      names[n.Subject] = n.GameName ? (n.TagLine ? `${n.GameName}#${n.TagLine}` : n.GameName) : '';
     }
   } catch { /* noms facultatifs */ }
   // Ton groupe (duo, trio, five) : même couleur que toi.
@@ -1346,20 +1410,29 @@ async function liveContent(s) {
   } catch { /* groupe facultatif */ }
   // Rangs : 3 demandes à la fois, gardés 10 min.
   const key = (p) => (onConsole ? 'console:' : 'pc:') + p;
+  // Tous les rangs d'abord (ce qu'on regarde en premier), puis les groupes : sinon les derniers rangs attendaient
+  // derrière 2 demandes de groupe par joueur et tombaient dans la limite de Riot.
   const queue = [...ids];
+  const partyQueue = [...ids];
+  const partyWorker = async () => {
+    while (partyQueue.length && Date.now() >= statsPausedUntil) await liveParty(s, c, partyQueue.shift(), ph);
+  };
   const rankWorker = async () => {
     while (queue.length) {
+      // Riot limite le débit (429) : plus rien demandé jusqu'à la fin de la pause. Sinon l'actualisation toutes les
+      // 4-5 s redemande rangs et groupes des 10 joueurs et entretient elle-même la limite (rangs jamais lus).
+      if (Date.now() < statsPausedUntil) return;
       const p = queue.shift();
       if (!liveRanks[key(p)] || Date.now() - liveRanks[key(p)].at >= 600e3) {
         // Échec : l'ancien rang reste affiché ; 429 → stats en pause, les rangs passent avant.
-        const mmr = await Riot.get(`${s.pd}/mmr/v1/players/${p}`, ph).catch((e) => { if (e.status === 429) pauseStats(); return null; });
+        const mmr = await Riot.get(`${s.pd}/mmr/v1/players/${p}`, ph).catch((e) => { liveRankError = e.status || e.message; if (e.status === 429) pauseStats(); return null; });
         if (mmr) liveRanks[key(p)] = { at: Date.now(), ...rankInfo(mmr, c) };
       }
-      // Groupe probable dès le premier affichage (sélection d'agents comprise), pas après les stats. Déjà lu : rien.
-      await liveParty(s, c, p, ph);
     }
   };
   await Promise.all([rankWorker(), rankWorker(), rankWorker()]);
+  // Groupe probable dès le premier affichage (sélection d'agents comprise), pas après les stats. Déjà lu : rien.
+  await Promise.all([partyWorker(), partyWorker()]);
   const cat = await vCatalog();
 
   // Groupes, comme le PC : badge « DUO », « TON TRIO »… + bande de couleur, membres côte à côte ; joueur seul = rien.
@@ -1397,7 +1470,7 @@ async function liveContent(s) {
     const me = p.Subject === s.puuid;
     const ident = p.PlayerIdentity || {};
     const rk = liveRanks[key(p.Subject)];
-    const t = c.tier(c.currentAct, rk ? rk.tier : 0);
+    const t = liveTier(c, rk);
     const peak = rk && rk.peak.tier ? c.tier(rk.peak.season, rk.peak.tier) : null;
     const agent = c.agent[(p.CharacterID || '').toLowerCase()] || {};
     // Sélection d'agents : tant que l'agent n'est pas verrouillé, c'est un survol qui peut encore changer.
@@ -1430,7 +1503,7 @@ async function liveContent(s) {
           hidden || !names[p.Subject]
             ? h('div.pname.ellipsis', name)
             : h('button.pname.link.ellipsis', {
-              onclick: (e) => { e.stopPropagation(); localStorage.setItem('val-tracker', JSON.stringify({ puuid: p.Subject, player: name })); go('valorant', 'tracker'); },
+              onclick: (e) => { e.stopPropagation(); openTracker(p.Subject, name); },
             }, name),
           // Même badge, même couleur pour tous les membres du groupe (affichés côte à côte).
           label ? h('span.pparty', { style: { color: col, borderColor: col, background: `${col}2e` } }, label) : null),
@@ -1482,6 +1555,13 @@ async function liveContent(s) {
 // ---- Tracker : carrière d'un autre joueur, cherché par son Riot ID (Pseudo#TAG) ----
 // Riot ID → puuid : api.account.riotgames.com/aliases/v1/aliases (jeton du compte connecté, sans Riot Client).
 // Son casier est refusé par Riot (entitlements / playerloadout des autres = 403).
+// Ouvre le Tracker sur ce joueur. Oublie la page gardée de l'onglet : sinon l'ancien joueur reste affiché pendant tout le chargement.
+function openTracker(puuid, player) {
+  localStorage.setItem('val-tracker', JSON.stringify({ puuid, player }));
+  shownPages.delete(GAMES.find((g) => g.id === 'valorant').tabs.find((t) => t.id === 'tracker'));
+  go('valorant', 'tracker');
+}
+
 async function renderTracker(ctx) {
   return withRiot(ctx, async (s) => {
     let target = null;
@@ -1496,15 +1576,14 @@ async function renderTracker(ctx) {
         const hits = await Riot.get(`https://api.account.riotgames.com/aliases/v1/aliases?gameName=${encodeURIComponent(name.trim())}&tagLine=${encodeURIComponent(tag.trim())}`);
         const hit = Array.isArray(hits) && hits[0];
         if (!hit || !hit.puuid) { msg.textContent = tr('Joueur introuvable. Écris son Riot ID complet : Pseudo#TAG.'); return; }
-        localStorage.setItem('val-tracker', JSON.stringify({ puuid: hit.puuid, player: `${hit.alias.game_name}#${hit.alias.tag_line}` }));
-        refresh();
+        openTracker(hit.puuid, `${hit.alias.game_name}#${hit.alias.tag_line}`);
       } catch (e) { msg.textContent = errorText(e); }
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
     const bar = [h('div.row', { style: { gap: '8px', marginBottom: '6px' } }, input, h('button.btn', { onclick: search }, 'Chercher')), msg];
     if (!target) return bar;
     // Erreur affichée sous la barre : sinon la page entière plante et on ne peut plus chercher un autre joueur.
-    const body = await careerBody(s, target.puuid).catch((e) => h('div.error', errorText(e)));
+    const body = await careerBody(s, target.puuid, ctx.force).catch((e) => h('div.error', errorText(e)));
     return [bar, window.PC ? null : h('h2', target.player), body];
   });
 }

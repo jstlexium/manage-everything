@@ -90,12 +90,13 @@ const EN = {
   'Riot limite le nombre de demandes : le reste de l\'historique sera lu au prochain ↻.': 'Riot is rate limiting: the rest of the history loads on the next ↻.',
   // Partie en cours
   'Tu n\'es ni en sélection d\'agents ni en partie.': 'You are not in agent select or in a match.',
+  'Le Riot Client est ouvert sur un autre compte que celui choisi dans Track Anything.': 'The Riot Client is signed in to a different account than the one selected in Track Anything.',
   'Ton équipe': 'Your team', 'Adversaires': 'Enemies', 'Joueur caché': 'Hidden player', 'Carte': 'Map',
   // Détail de partie
   'Victoire': 'Victory', 'Défaite': 'Defeat', 'Égalité': 'Draw', 'Attaque': 'Attack', 'Défense': 'Defense', 'Déroulé': 'Timeline',
   'Analyse': 'Analysis', 'Point fort': 'Strength', 'À travailler': 'To work on', 'Attaque / Défense': 'Attack / Defense',
-  'Kills par arme': 'Kills by weapon', 'Manche par manche': 'Round by round', 'Performance': 'Performance', 'Tracker Score': 'Tracker Score',
-  'sur 10': 'out of 10', 'Duels': 'Duels', 'Clutchs': 'Clutches', 'Survie': 'Survival', '1ers kills / morts': 'First kills / deaths',
+  'Lecture de l\'historique des parties…': 'Reading match history…', 'Kills par arme': 'Kills by weapon', 'Manche par manche': 'Round by round', 'Performance': 'Performance', 'Tracker Score': 'Tracker Score',
+  'sur 10': 'out of 10', 'Duels': 'Duels', 'Clutchs': 'Clutches', 'Survie': 'Survival', 'Le Riot Client est fermé : connecte-toi une fois ici, ensuite l\'app marche aussi sans lui.': 'The Riot Client is closed: sign in here once, then the app also works without it.', 'Rang non lu': 'Rank not read', 'Dégâts': 'Damage', 'Tête': 'Head', 'corps': 'body', 'jambes': 'legs', '1ers kills': 'First kills', 'Plants': 'Plants', 'Désamorçages': 'Defuses', '1ers kills / morts': 'First kills / deaths',
   'Dégâts ±': 'Damage ±', 'Achat complet': 'Full buy', 'Semi-achat': 'Half buy', 'Semi-éco': 'Half eco', 'Éco': 'Eco', 'Pistolet': 'Pistol',
   'Spike posé': 'Spike planted', 'Spike désamorcé': 'Spike defused', 'Spike explosé': 'Spike detonated', 'Temps écoulé': 'Time ran out',
   'Élimination': 'Elimination', 'Désamorçage': 'Defuse', 'Abandon': 'Surrender', 'Capacité': 'Ability', 'Ultime': 'Ultimate',

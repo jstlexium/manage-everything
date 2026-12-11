@@ -1,6 +1,6 @@
 ﻿# Compile Track Anything en Release, fabrique l'installeur à partager
-# (dist\ManageEverything-Setup.exe) puis l'installe sur ce PC pour l'utilisateur courant
-# (%LOCALAPPDATA%\Programs\Manage Everything, raccourci du menu Démarrer, entrée dans « Applications installées »).
+# (dist\TrackAnything-Setup.exe) puis l'installe sur ce PC pour l'utilisateur courant
+# (%LOCALAPPDATA%\Programs\Track Anything, raccourci du menu Démarrer, entrée dans « Applications installées »).
 # Relancer ce script = nouvelle version : le setup du dossier dist est régénéré avec les dernières fonctions.
 #   -NoInstall : fabrique seulement le setup, sans toucher à la version installée sur ce PC.
 #   -Version 1.2 : numéro posé dans l'app et le setup (update.ps1 le passe) ; sans lui, celui du fichier VERSION.
@@ -8,8 +8,8 @@
 param([switch]$NoInstall, [string]$Version)
 
 $ErrorActionPreference = 'Stop'
-$iss     = Join-Path $PSScriptRoot 'installer\ManageEverything.iss'
-$setup   = Join-Path $PSScriptRoot 'dist\ManageEverything-Setup.exe'
+$iss     = Join-Path $PSScriptRoot 'installer\TrackAnything.iss'
+$setup   = Join-Path $PSScriptRoot 'dist\TrackAnything-Setup.exe'
 
 # Numéro de version : 1.0, 1.1, 1.1.1… (fichier VERSION = dernière version publiée, augmenté par update.ps1).
 $versionFile = Join-Path $PSScriptRoot 'VERSION'
@@ -21,18 +21,18 @@ $cargo = Join-Path $rust 'Cargo.toml'
 $semver = (@($Version.Split('.')) + @('0', '0'))[0..2] -join '.'
 $toml = [IO.File]::ReadAllText($cargo)
 [IO.File]::WriteAllText($cargo, ([regex]'(?m)^version = ".*"').Replace($toml, "version = `"$semver`"", 1))  # UTF-8 sans BOM
-Get-Process track-anything, ManageEverything -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$rust\*" } | Stop-Process -Force
+Get-Process track-anything, TrackAnything, ManageEverything -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$rust\*" } | Stop-Process -Force
 Push-Location $rust
 # Par cmd : PowerShell 5.1 prend la sortie stderr de cargo (sa progression) pour des erreurs.
 try { cmd /c "cargo build --release 2>&1" | Select-Object -Last 3 } finally { Pop-Location }
 if ($LASTEXITCODE -ne 0) { throw 'La compilation a échoué.' }
 
-# Dossier installé : l'exe garde le nom de l'app C# (raccourcis et épingles de la barre des tâches restent valides),
+# Dossier installé : exe TrackAnything.exe (ex-ManageEverything.exe, l'ancien est supprimé par le setup),
 # l'icône du setup et des raccourcis, et les fonds intégrés (lus à côté de l'exe).
 $output = Join-Path $PSScriptRoot 'dist\stage'
 if (Test-Path $output) { Remove-Item $output -Recurse -Force }
 New-Item -ItemType Directory -Force (Join-Path $output 'Assets') | Out-Null
-Copy-Item (Join-Path $rust 'target\release\track-anything.exe') (Join-Path $output 'ManageEverything.exe')
+Copy-Item (Join-Path $rust 'target\release\track-anything.exe') (Join-Path $output 'TrackAnything.exe')
 Copy-Item (Join-Path $rust 'icons\icon.ico') (Join-Path $output 'Assets\AppIcon2.ico')
 Copy-Item (Join-Path $rust 'assets\Wallpapers') (Join-Path $output 'Wallpapers') -Recurse
 
@@ -55,4 +55,4 @@ if ($NoInstall) { return }
 # Installe ce même setup ici, en silencieux (il ferme l'app si elle tourne, pas de raccourci Bureau).
 $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/MERGETASKS="!desktopicon"' -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "L'installation a échoué (code $($p.ExitCode))." }
-Write-Host "Installé : $env:LOCALAPPDATA\Programs\Manage Everything (version $version)"
+Write-Host "Installé : $env:LOCALAPPDATA\Programs\Track Anything (version $version)"

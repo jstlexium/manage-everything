@@ -2,9 +2,9 @@ name = "manage-everything-discord"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
-# Rappel /bump Disboard (worker.js scheduled) : toutes les 2 h, à heure paire UTC + 15 min (bump dispo 1 min avant).
+# Pas de cron : le rappel /bump est fait par un autre bot. « crons = [] » retire l'ancien cron au déploiement.
 [triggers]
-crons = ["15 */2 * * *"]
+crons = []
 
 # Limite des demandes de code (1 / 2 min par ID). Id rempli après « wrangler kv namespace create LIMITS ».
 [[kv_namespaces]]

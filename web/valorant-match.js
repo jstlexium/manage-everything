@@ -176,7 +176,7 @@ function analyzeMatch(root, me, c) {
       id, name: nameOf[id], tag: p.tagLine || '', isMe: id === me, isAlly: team[id] === myTeam,
       agent: agentOf(id).name, agentIcon: agentOf(id).icon, tierName: tier.name, tierIcon: tier.icon,
       kills: st.kills || 0, deaths: st.deaths || 0, assists: st.assists || 0, score: st.score || 0, rounds: a.rounds,
-      damage: a.damage, taken: a.taken, head: a.head, firstKills: a.firstKills, firstDeaths: a.firstDeaths,
+      damage: a.damage, taken: a.taken, head: a.head, body: a.body, legs: a.legs, firstKills: a.firstKills, firstDeaths: a.firstDeaths,
       kastRounds: a.kast, survived: a.survived, two: a.multi[2], three: a.multi[3], four: a.multi[4], aces: a.multi[5],
       clutchesWon: a.clutchesWon, clutchesPlayed: a.clutchesPlayed, plants: a.plants, defuses: a.defuses,
       acs: (st.score || 0) / r, adr: a.damage / r, kd: (st.kills || 0) / Math.max(1, st.deaths || 0),
@@ -290,6 +290,23 @@ async function matchSheet(id, puuid) {
   }
 }
 
+// Détail d'un joueur sous son nom : visée, impact, multi-kills, clutchs, objectifs.
+function playerDetails(p) {
+  const shots = p.head + p.body + p.legs;
+  const part = (n) => Math.round(100 * n / shots);
+  const multi = [[p.two, '2K'], [p.three, '3K'], [p.four, '4K'], [p.aces, 'ACE']].filter(([n]) => n).map(([n, k]) => `${n}×${k}`).join(' ');
+  return [
+    shots ? `${tr('Tête')} ${part(p.head)} % · ${tr('corps')} ${part(p.body)} % · ${tr('jambes')} ${part(p.legs)} %` : null,
+    `K/D ${dec(p.kd)}`, `KAST ${Math.round(p.kast)} %`,
+    `${tr('1ers kills')} ${p.firstKills}/${p.firstDeaths}`,
+    `${tr('Dégâts')} ${p.damage} / ${p.taken}`,
+    multi || null,
+    p.clutchesPlayed ? `${tr('Clutchs')} ${p.clutchesWon}/${p.clutchesPlayed}` : null,
+    p.plants ? `${tr('Plants')} ${p.plants}` : null, p.defuses ? `${tr('Désamorçages')} ${p.defuses}` : null,
+    p.rounds ? `${tr('Survie')} ${Math.round(100 * p.survived / p.rounds)} %` : null,
+  ].filter(Boolean).join(' · ');
+}
+
 function renderMatch(r) {
   const me = r.me;
   const resultText = r.result > 0 ? 'Victoire' : r.result < 0 ? 'Défaite' : 'Égalité';
@@ -305,11 +322,10 @@ function renderMatch(r) {
     img(p.agentIcon, 'ticon'),
     // Touche le nom → son tracker (comme dans Tracker Live). Pseudos déjà relus par name-service (matchSheet).
     h('div.grow', h('button.pname.link.ellipsis', { style: { fontWeight: 650, display: 'block', maxWidth: '100%' }, onclick: () => {
-      const player = p.name ? `${p.name}${p.tag ? '#' + p.tag : ''}` : p.agent;
-      localStorage.setItem('val-tracker', JSON.stringify({ puuid: p.id, player }));
-      closeSheet(); go('valorant', 'tracker');
+      closeSheet(); openTracker(p.id, p.name ? `${p.name}${p.tag ? '#' + p.tag : ''}` : p.agent);
     } }, p.name ? `${p.name}${p.tag ? '#' + p.tag : ''}` : p.agent),
-      h('div.k.row', img(p.tierIcon, 'tiericon'), `${p.tierName} · ACS ${Math.round(p.acs)} · ADR ${Math.round(p.adr)}`)),
+      h('div.k.row', img(p.tierIcon, 'tiericon'), `${p.tierName} · ACS ${Math.round(p.acs)} · ADR ${Math.round(p.adr)}`),
+      h('div.k', playerDetails(p))),
     h('div.small', { style: { textAlign: 'right' } }, h('b', `${p.kills}/${p.deaths}/${p.assists}`),
       r.hasRounds ? h('div.k', `TS ${dec(p.tracker, 1)} · n° ${p.trackerRank}`) : null))))];
   const out = [

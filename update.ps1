@@ -1,5 +1,5 @@
 ﻿# Met tout à jour d'un coup :
-#   1. install.ps1 : nouveau dist\ManageEverything-Setup.exe + installation sur ce PC ;
+#   1. install.ps1 : nouveau dist\TrackAnything-Setup.exe + installation sur ce PC ;
 #   2. commit + push de tout le dossier sur GitHub ;
 #   3. nouvelle release GitHub (tag v<version>) avec le setup en pièce jointe.
 #   .\update.ps1 -Message "Ce qui a changé"
@@ -26,7 +26,7 @@ if (Test-Path $versionFile) {
 
 & (Join-Path $PSScriptRoot 'install.ps1') -NoInstall:$NoInstall -Version $version
 [IO.File]::WriteAllText($versionFile, $version)  # après la compilation : un échec ne saute pas de numéro
-$setup = Join-Path $PSScriptRoot 'dist\ManageEverything-Setup.exe'
+$setup = Join-Path $PSScriptRoot 'dist\TrackAnything-Setup.exe'
 
 # git écrit ses avertissements (LF/CRLF…) sur stderr, que PowerShell 5.1 prend pour des erreurs : les échecs sont vus par $LASTEXITCODE.
 $ErrorActionPreference = 'Continue'
@@ -43,7 +43,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Le push a échoué.' }
 $gh = (Get-Command gh -ErrorAction SilentlyContinue).Source
 if (-not $gh) { $gh = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\GitHub.cli_Microsoft.Winget.Source_8wekyb3d8bbwe\bin\gh.exe" }
 # Notes = message entier (une ligne = un point du pop-up « Nouveautés » de l'app). Fichier : un argument multiligne passe mal en PowerShell 5.1.
-$notes = Join-Path $env:TEMP 'manage-everything-notes.md'
+$notes = Join-Path $env:TEMP 'track-anything-notes.md'
 [IO.File]::WriteAllText($notes, (($Message -split "`r?`n") -notmatch '^\s*Co-Authored-By:' -join "`n").Trim())  # UTF-8 sans BOM
 & $gh release create "v$version" $setup --title "Track Anything PC $version" --notes-file $notes --target (git rev-parse HEAD)
 if ($LASTEXITCODE -ne 0) { throw 'La release GitHub a échoué.' }

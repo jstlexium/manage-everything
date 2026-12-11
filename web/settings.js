@@ -263,7 +263,7 @@ const newer = (a, b) => {
 // Releases de la plateforme : android-v2.2 (APK) ou ios-v2.2 (IPA).
 // Releases GitHub : android-v…, ios-v…, et v… pour le PC.
 const TAG = window.android ? 'android-v' : window.PC ? 'v' : 'ios-v';
-const GH_HEADERS = { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ManageEverything-Android' } };
+const GH_HEADERS = { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'TrackAnything-Android' } };
 // Premier lancement d'une nouvelle version : nouveautés (notes de sa release GitHub, une ligne = un point), une seule fois.
 async function showChangelog(current) {
   if (localStorage.getItem('last-version') === current) return;

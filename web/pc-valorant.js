@@ -283,7 +283,7 @@ function pcLive({ s, c, cat, match, map, inGame, id, raw, party, key, names, que
     const me = p.Subject === s.puuid;
     const ident = p.PlayerIdentity || {};
     const rk = liveRanks[key(p.Subject)];
-    const t = c.tier(c.currentAct, rk ? rk.tier : 0);
+    const t = liveTier(c, rk);
     const peak = rk && rk.peak.tier ? c.tier(rk.peak.season, rk.peak.tier) : null;
     const agent = c.agent[(p.CharacterID || '').toLowerCase()] || {};
     const locked = inGame || p.CharacterSelectionState === 'locked';
@@ -311,7 +311,7 @@ function pcLive({ s, c, cat, match, map, inGame, id, raw, party, key, names, que
         h('div.ag', { title: agent.name || '' }, img(agent.icon, locked ? null : 'dim')),
         h('div.who',
           h('div', names[p.Subject] && !hidden
-            ? h('button.nm', { title: tr('Ouvrir sa carrière dans le Tracker'), onclick: () => { localStorage.setItem('val-tracker', JSON.stringify({ puuid: p.Subject, player: nameText })); go('valorant', 'tracker'); } }, nameText)
+            ? h('button.nm', { title: tr('Ouvrir sa carrière dans le Tracker'), onclick: () => openTracker(p.Subject, nameText) }, nameText)
             : h('span.nm', nameText),
           h('div.sub', sub)),
           label ? h('span.party', { style: { color: col, borderColor: col, background: `${col}2e` } }, label) : null),
