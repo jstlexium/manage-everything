@@ -217,7 +217,7 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
         "overlay.setKey" => overlay::set_key(&app, s(&m, "key").unwrap_or_default()).map(|_| json!(true)),
         #[cfg(desktop)]
         "overlay.open" => {
-            overlay::open(&app, s(&m, "game").unwrap_or_default(), s(&m, "tab").unwrap_or_default());
+            overlay::open(&app, s(&m, "puuid").unwrap_or_default(), s(&m, "player").unwrap_or_default());
             Ok(json!(true))
         }
         #[cfg(desktop)]

@@ -44,8 +44,8 @@ if (window.PC) (() => {
   const subt = h('div.subt');
   $('title').after(subt);
   const work = h('div', { id: 'pcwork' }, $('top'), $('sub'), $('main'));
-  // Clic sur un pseudo dans l'overlay (rust/src/overlay.rs, action overlay.open) : ouvre l'onglet ici.
-  window.TAURI.event.listen('go', ({ payload: p }) => go(p.game, p.tab));
+  // Clic sur un pseudo dans l'overlay (rust/src/overlay.rs, action overlay.open) : ouvre son Tracker ici.
+  window.TAURI.event.listen('go', ({ payload: p }) => openTracker(p.puuid, p.player));
 
   // ---- Barre d'état ----
   const item = (glyph, page) => {

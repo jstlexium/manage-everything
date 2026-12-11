@@ -1236,7 +1236,7 @@ async function playerStats(s, c, a, puuid, ph) {
   if (Date.now() < statsPausedUntil) return actSnapshot(a);
   if (!a.ids && (await actIds(s, c, a, puuid, ph)) === 429) return actSnapshot(a);
   if (!a.ids) return actSnapshot(a);
-  for (; a.next < a.ids.length; a.next++) {
+  for (; a.next < a.ids.length && Date.now() >= statsPausedUntil; a.next++) {
     const root = await matchJson(s, a.ids[a.next], ph);
     if (root === 429) break;
     if (!root) continue;

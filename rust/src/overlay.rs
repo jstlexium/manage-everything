@@ -60,10 +60,14 @@ pub fn init(app: &AppHandle) {
     tauri::async_runtime::spawn(async move { create(&app) });
 }
 
-/// Clic sur un pseudo dans l'overlay : la fenêtre principale revient et ouvre l'onglet (pc-shell.js écoute « go »).
-pub fn open(app: &AppHandle, game: &str, tab: &str) {
+/// Clic sur un pseudo dans l'overlay : la fenêtre principale revient et ouvre son Tracker (pc-shell.js écoute « go »).
+/// L'overlay, toujours devant, la couvrirait : caché (le raccourci le ramène).
+pub fn open(app: &AppHandle, puuid: &str, player: &str) {
     crate::tray::show(app);
-    _ = app.emit_to("main", "go", serde_json::json!({ "game": game, "tab": tab }));
+    if app.get_webview_window("overlay").is_some_and(|w| w.is_visible().unwrap_or(false)) {
+        toggle(app);
+    }
+    _ = app.emit_to("main", "go", serde_json::json!({ "puuid": puuid, "player": player }));
 }
 
 /// Verre (acrylique : le jeu se voit flouté derrière) ou opaque. Choix gardé par overlay.html (localStorage).

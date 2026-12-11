@@ -56,8 +56,9 @@
 <script src="valorant-match.js"></script>
 <script src="pc-valorant.js"></script>
 <script>
-// Clic sur un pseudo (pc-valorant.js : val-tracker + go) : la fenêtre principale s'ouvre sur sa carrière.
-go = (game, tab) => call('overlay.open', { game, tab });
+// Clic sur un pseudo (pc-valorant.js) : la fenêtre principale s'ouvre sur sa carrière. Le joueur part avec la demande
+// (localStorage arrive en retard d'une fenêtre à l'autre). Stats d'ici en pause : sinon elles prennent le débit Riot du Tracker.
+openTracker = (puuid, player) => { pauseStats(); return call('overlay.open', { puuid, player }); };
 call('overlay.key').then((k) => { $('ovkey').textContent = `${k} pour fermer`; }).catch(() => {});
 $('ovclose').onclick = () => window.TAURI.window.getCurrentWindow().close(); // caché par lib.rs, pas détruit
 // Verre par défaut ; choix gardé ici.
