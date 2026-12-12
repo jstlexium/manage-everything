@@ -163,7 +163,8 @@ const Riot = {
       try { localStorage.setItem('riot-limited-' + kind, this.limitedUntil[kind]); } catch { /* sans stockage */ }
     }
     // Jeton gardé refusé avant son heure (le Riot Client l'a renouvelé) : nouvelle session, un seul essai.
-    if (r.status !== 401) return r;
+    // Riot répond alors 401, ou 400 « BAD_CLAIMS ».
+    if (r.status !== 401 && !(r.status === 400 && (r.text || '').includes('BAD_CLAIMS'))) return r;
     if (this.s === s) this.s = null;
     const s2 = await this.session();
     return http(url, { ...opts, headers: { ...s2.headers, ...(opts.headers || {}) } });
